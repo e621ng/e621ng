@@ -1,6 +1,20 @@
 # frozen_string_literal: true
 
 module WikiPagesHelper
+  # Sortable columns of the wiki page index, see IndexSortHelper.
+  WIKI_PAGE_INDEX_SORTS = {
+    id: { "id_desc" => "descending", "id_asc" => "ascending" },
+    title: { "title" => "ascending", "title_desc" => "descending" },
+    post_count: { "post_count" => "descending", "post_count_asc" => "ascending" },
+    updated_at: { "updated_at" => "descending", "updated_at_asc" => "ascending" },
+  }.freeze
+
+  # "time" is the older name of the default order, the last edited pages first.
+  def wiki_page_sort_link(column, label, classes)
+    current = current_index_order(WIKI_PAGE_INDEX_SORTS, default: "updated_at", aliases: { "time" => "updated_at" })
+    index_sort_link(WIKI_PAGE_INDEX_SORTS, column, label, classes, current: current)
+  end
+
   def link_to_wiki_or_new(text, tag = text)
     link_to(text, show_or_new_wiki_pages_path(title: tag))
   end

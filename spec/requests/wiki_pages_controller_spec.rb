@@ -55,6 +55,76 @@ RSpec.describe WikiPagesController do
       get wiki_pages_path, params: { search: { title: wiki_page.title }, page: 2 }
       expect(response).to have_http_status(:ok)
     end
+
+    describe "sortable list" do
+      let!(:listed_page) { create(:wiki_page, title: "listed_page") }
+
+      # A second page, as the index redirects to a single result
+      before { create(:wiki_page, title: "other_listed_page") }
+
+      def sort_link(column)
+        response.parsed_body.at_css(".index-list-header a.wl-#{column}")
+      end
+
+      def sort_link_order(column)
+        uri = URI.parse(sort_link(column)["href"])
+        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
+      end
+
+      # The direction the list is sorted by this column, or nil when it is sorted by another one.
+      def sorted(column)
+        link = sort_link(column)
+        return nil unless link["aria-current"] == "true"
+        link["aria-label"][/sorted (\w+)\z/, 1]
+      end
+
+      it "renders the page's id, title, post count and history link" do
+        create(:tag, name: "listed_page", post_count: 1234)
+        get wiki_pages_path
+        item = response.parsed_body.at_css("li#wiki-page-#{listed_page.id}.wiki-list-item")
+        expect(item.at_css(".wl-id").text.strip).to eq("##{listed_page.id}")
+        expect(item.at_css(".wl-title a")["href"]).to eq(wiki_page_path(listed_page))
+        expect(item.at_css(".wl-posts").text.strip).to eq("1,234 posts")
+        expect(item.at_css(".wl-history a")["href"]).to eq(wiki_page_versions_path(search: { wiki_page_id: listed_page.id }))
+      end
+
+      it "marks the last edited column as sorted by default, and its link reverses the order" do
+        get wiki_pages_path
+        expect(sorted(:edited)).to eq("descending")
+        expect(sort_link_order(:edited)).to eq("updated_at_asc")
+        expect(sorted(:title)).to be_nil
+        expect(sort_link_order(:title)).to eq("title")
+      end
+
+      it "reverses the order of the sorted column" do
+        get wiki_pages_path, params: { search: { order: "title" } }
+        expect(sorted(:title)).to eq("ascending")
+        expect(sort_link_order(:title)).to eq("title_desc")
+        expect(sorted(:edited)).to be_nil
+      end
+
+      it "treats the older time order as the last edited column" do
+        get wiki_pages_path, params: { search: { order: "time" } }
+        expect(sorted(:edited)).to eq("descending")
+      end
+
+      it "offers every sort link order in the search form" do
+        get wiki_pages_path
+        options = response.parsed_body.css("select#search_order option").pluck("value")
+        expect(options).to include(*WikiPagesHelper::WIKI_PAGE_INDEX_SORTS.values.flat_map(&:keys))
+      end
+
+      it "keeps the other search params and drops the page" do
+        get wiki_pages_path, params: { search: { title: "*listed*", order: "post_count" }, page: 2, limit: 10 }
+        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:posts)["href"]).query)
+        expect(params).to eq("search" => { "title" => "*listed*", "order" => "post_count_asc" }, "limit" => "10")
+      end
+
+      it "keeps the search form closed when the list is only sorted" do
+        get wiki_pages_path, params: { search: { order: "title" } }
+        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
+      end
+    end
   end
 
   # ---------------------------------------------------------------------------

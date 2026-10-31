@@ -1,4 +1,4 @@
-<%= form_search(path: wiki_pages_path) do |f| %>
+<%= form_search(path: wiki_pages_path, ignore_for_display: %i[order]) do |f| %>
   <%= f.input :title, label: "Title", hint: "Use * for wildcard searches", autocomplete: "wiki-page" %>
   <%= f.input :body_matches, label: "Body" %>
   <%= f.user :creator %>
@@ -6,5 +6,5 @@
   <%= f.input :other_names_match, label: "Other names", hint: "Use * for wildcard searches" %>
   <%= f.input :other_names_present, collection: %w[Yes No], include_blank: "Any" %>
   <%= f.input :hide_deleted, collection: %w[Yes No] %>
-  <%= f.input :order, collection: [%w[Name title], %w[Date time], %w[Posts post_count]] %>
+  <%= f.input :order, collection: [["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "title_desc"], ["Name (asc)", "title"]] %>
 <% end %>

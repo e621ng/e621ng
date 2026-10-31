@@ -119,8 +119,14 @@ class WikiPage < ApplicationRecord
       case params[:order]
       when "title"
         q = q.order("title")
+      when "title_desc"
+        q = q.order("title desc")
       when "post_count"
         q = q.includes(:tag).order("tags.post_count desc nulls last").references(:tags)
+      when "post_count_asc"
+        q = q.includes(:tag).order("tags.post_count asc nulls first").references(:tags)
+      when "updated_at_asc"
+        q = q.order(updated_at: :asc)
       else
         q = q.apply_basic_order(params)
       end
