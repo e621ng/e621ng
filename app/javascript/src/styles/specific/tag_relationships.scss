@@ -1,0 +1,54 @@
+@use "colors/theme";
+@use "base/breakpoints";
+
+// The tag alias and implication columns of the index list (common/index_list.scss).
+// Scoped to the list, not a page, as the list also shows on the tag MetaSearch and the admin dashboard.
+.tag-relationship-list {
+  .tag-relationship-item {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "from    from    from     status"
+      "to      to      to       to"
+      "id      creator approver forum"
+      "votes   votes   actions  actions";
+
+    .trl-from, .trl-to { overflow-wrap: anywhere; }
+    .trl-status, .trl-forum, .trl-actions { justify-self: end; }
+
+    // The votes share the last line with the actions.
+    .trl-actions { text-align: right; }
+
+    // On a card, the consequent hangs under the antecedent ("➥ to_tag").
+    .trl-to { padding-left: 1ch; }
+  }
+
+  .trl-id { grid-area: id; }
+  .trl-votes { grid-area: votes; }
+
+  // A request without a forum post has nothing to vote on: its counters are zeros, muted and uncoloured.
+  .trl-no-votes { color: theme.color("text-muted"); }
+  .trl-from { grid-area: from; min-width: 0; }
+  .trl-to { grid-area: to; min-width: 0; }
+  .trl-creator { grid-area: creator; }
+  .trl-approver { grid-area: approver; min-width: 0; }
+  .trl-status { grid-area: status; }
+  .trl-forum { grid-area: forum; }
+  .trl-actions { grid-area: actions; }
+
+  // The columns size to their content (.index-list-fit), as the actions differ per user (up to
+  // Show | Approve | Reject | Edit | Flip for admins) and per font.
+  @include breakpoints.above(70rem) {
+    & {
+      grid-template-columns: max-content max-content minmax(0, 1fr) minmax(0, 1fr) max-content fit-content(10rem) fit-content(10rem) max-content max-content;
+    }
+
+    .index-list-header, .tag-relationship-item {
+      grid-template-areas: "id votes from to forum creator approver status actions";
+    }
+
+    .trl-id { justify-self: end; }
+    .tag-relationship-item .trl-status, .tag-relationship-item .trl-forum { justify-self: start; }
+    .tag-relationship-item .trl-to { padding-left: 0; }
+    .trl-creator, .trl-approver { overflow-wrap: anywhere; }
+  }
+}

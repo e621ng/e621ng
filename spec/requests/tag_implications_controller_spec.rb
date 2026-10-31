@@ -19,6 +19,10 @@ RSpec.describe TagImplicationsController do
   # ---------------------------------------------------------------------------
 
   describe "GET /tag_implications" do
+    describe "sortable list" do
+      it_behaves_like "tag_relationship sortable list", :tag_implication, :tag_implications_path
+    end
+
     it "returns 200 for anonymous" do
       get tag_implications_path
       expect(response).to have_http_status(:ok)
