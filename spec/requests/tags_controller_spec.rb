@@ -20,6 +20,91 @@ RSpec.describe TagsController do
       expect(response).to have_http_status(:ok)
     end
 
+    describe "sortable list" do
+      let!(:listed_tag) { create(:tag, name: "listed_tag", post_count: 1234) }
+
+      def sort_link(column)
+        response.parsed_body.at_css(".index-list-header a.tl-#{column}")
+      end
+
+      def sort_link_order(column)
+        uri = URI.parse(sort_link(column)["href"])
+        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
+      end
+
+      # The direction the list is sorted by this column, or nil when it is sorted by another one.
+      def sorted(column)
+        link = sort_link(column)
+        return nil unless link["aria-current"] == "true"
+        link["aria-label"][/sorted (\w+)\z/, 1]
+      end
+
+      it "renders the tag's id, category and post count" do
+        get tags_path
+        item = response.parsed_body.at_css("li#tag-#{listed_tag.id}.tag-list-item")
+        expect(item.at_css(".tl-id").text.strip).to eq("##{listed_tag.id}")
+        expect(item.at_css(".tl-name.category-#{listed_tag.category} a:last-child")["href"]).to eq(posts_path(tags: listed_tag.name))
+        expect(item.at_css(".tl-category").text.strip).to eq(Tag.category_for_value(listed_tag.category))
+        expect(item.at_css(".tl-posts").text.strip).to eq("1,234 posts")
+        expect(item.at_css(".tl-actions").text).to include("history")
+      end
+
+      it "marks the posts column as sorted by default, and its link reverses the order" do
+        get tags_path
+        expect(sorted(:posts)).to eq("descending")
+        expect(sort_link_order(:posts)).to eq("count_asc")
+        expect(sorted(:name)).to be_nil
+        expect(sort_link_order(:name)).to eq("name")
+      end
+
+      it "reverses the order of the sorted column" do
+        get tags_path, params: { search: { order: "name" } }
+        expect(sorted(:name)).to eq("ascending")
+        expect(sort_link_order(:name)).to eq("name_desc")
+        expect(sorted(:posts)).to be_nil
+      end
+
+      it "treats the older order names as their columns" do
+        get tags_path, params: { search: { order: "date" } }
+        expect(sorted(:id)).to eq("descending")
+        get tags_path, params: { search: { order: "post_count" } }
+        expect(sorted(:posts)).to eq("descending")
+      end
+
+      it "marks no column as sorted for the similarity order" do
+        get tags_path, params: { search: { order: "similarity", fuzzy_name_matches: "listed" } }
+        expect(%i[id name posts].map { |column| sorted(column) }).to all(be_nil)
+      end
+
+      it "offers every sort link order in the search form" do
+        get tags_path
+        options = response.parsed_body.css("select#search_order option").pluck("value")
+        expect(options).to include(*TagsHelper::TAG_INDEX_SORTS.values.flat_map(&:keys))
+      end
+
+      it "keeps the other search params and drops the page" do
+        get tags_path, params: { search: { category: "0", order: "count" }, page: 2, limit: 10 }
+        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:posts)["href"]).query)
+        expect(params).to eq("search" => { "category" => "0", "order" => "count_asc" }, "limit" => "10")
+      end
+
+      it "keeps the search form closed when the list is only sorted" do
+        get tags_path, params: { search: { order: "name" } }
+        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
+      end
+
+      it "does not count every tag when the list is only sorted" do
+        get tags_path, params: { search: { order: "name" } }
+        expect(response).to have_http_status(:ok)
+        expect(controller.instance_variable_get(:@tags).total_count).to eq(1_000_000)
+      end
+
+      it "counts the tags when a filter narrows the list" do
+        get tags_path, params: { search: { name_matches: "listed*", order: "name" } }
+        expect(controller.instance_variable_get(:@tags).total_count).to eq(1)
+      end
+    end
+
     context "with search params" do
       let!(:matching_tag) { create(:tag, name: "fluffy_tail", post_count: 5) }
       let!(:artist_tag)   { create(:artist_tag, post_count: 5) }

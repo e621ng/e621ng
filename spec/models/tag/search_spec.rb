@@ -143,6 +143,16 @@ RSpec.describe Tag do
         result = Tag.search(name_matches: "search_*").map(&:post_count)
         expect(result).to eq(result.sort.reverse)
       end
+
+      it "orders by name descending when order is 'name_desc'" do
+        result = Tag.search(name_matches: "search_*", order: "name_desc").map(&:name)
+        expect(result).to eq(result.sort.reverse)
+      end
+
+      it "orders by post_count ascending when order is 'count_asc'" do
+        result = Tag.search(name_matches: "search_*", order: "count_asc").map(&:post_count)
+        expect(result).to eq(result.sort)
+      end
     end
   end
 end
