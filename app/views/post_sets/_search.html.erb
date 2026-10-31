@@ -1,9 +1,9 @@
-<%= form_search path: post_sets_path do |f| %>
+<%= form_search path: post_sets_path, ignore_for_display: %i[order] do |f| %>
   <%= f.input :name, label: "Name" %>
   <%= f.input :shortname, label: "Short Name" %>
   <%= f.user :creator %>
   <% if CurrentUser.is_moderator? %>
     <%= f.input :is_public, label: "Public?", collection: [["Yes", true], ["No", false]], include_blank: "Any" %>
   <% end %>
-  <%= f.input :order, collection: [%w[Name name], ['Short Name', 'shortname'], ['Post Count', 'post_count'], %w[Created created_at], %w[Updated updated_at]], include_blank: false %>
+  <%= f.input :order, collection: [["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name_desc"], ["Name (asc)", "name"], ["Short name", "shortname"]], include_blank: false %>
 <% end %>

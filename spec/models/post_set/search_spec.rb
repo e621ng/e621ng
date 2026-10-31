@@ -128,6 +128,28 @@ RSpec.describe PostSet do
       ids    = result.map(&:id)
       expect(ids).to eq(ids.sort.reverse)
     end
+
+    it "orders by id ascending when order is 'id_asc'" do
+      ids = PostSet.search(order: "id_asc").map(&:id)
+      expect(ids).to eq(ids.sort)
+    end
+
+    it "orders by name descending when order is 'name_desc'" do
+      names = PostSet.search(order: "name_desc").map(&:name)
+      expect(names).to eq(names.sort.reverse)
+    end
+
+    it "orders by post_count ascending when order is 'post_count_asc'" do
+      counts = PostSet.search(order: "post_count_asc").map(&:post_count)
+      expect(counts).to eq(counts.sort)
+    end
+
+    it "orders by updated_at ascending when order is 'updated_at_asc'" do
+      set_alpha.update_columns(updated_at: 3.days.ago)
+      set_beta.update_columns(updated_at: 1.day.ago)
+      set_gamma.update_columns(updated_at: 2.days.ago)
+      expect(PostSet.search(order: "updated_at_asc").to_a).to eq([set_alpha, set_gamma, set_beta])
+    end
   end
 
   # -------------------------------------------------------------------------

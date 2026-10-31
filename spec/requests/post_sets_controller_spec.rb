@@ -32,6 +32,110 @@ RSpec.describe PostSetsController do
       expect(response.parsed_body).to be_an(Array)
     end
 
+    describe "sortable list" do
+      before { public_set }
+
+      def sort_link(column)
+        response.parsed_body.at_css(".index-list-header a.sl-#{column}")
+      end
+
+      def sort_link_order(column)
+        uri = URI.parse(sort_link(column)["href"])
+        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
+      end
+
+      # The direction the list is sorted by this column, or nil when it is sorted by another one.
+      def sorted(column)
+        link = sort_link(column)
+        return nil unless link["aria-current"] == "true"
+        link["aria-label"][/sorted (\w+)\z/, 1]
+      end
+
+      it "renders the set's id, names, post count and status" do
+        get post_sets_path
+        item = response.parsed_body.at_css("li#set-#{public_set.id}.set-list-item")
+        expect(item.at_css(".sl-id").text.strip).to eq("##{public_set.id}")
+        expect(item.at_css(".sl-name a")["href"]).to eq(post_set_path(public_set))
+        expect(item.at_css(".sl-shortname a")["href"]).to eq(posts_path(tags: "set:#{public_set.shortname}"))
+        expect(item.at_css(".sl-posts").text.strip).to eq("#{public_set.post_count} #{'post'.pluralize(public_set.post_count)}")
+        expect(item.at_css(".sl-status .set-status-public")).not_to be_nil
+      end
+
+      it "crowns the sets the user owns" do
+        sign_in_as owner
+        get post_sets_path
+        crown = response.parsed_body.at_css("li#set-#{public_set.id} .sl-status .set-status-owner")
+        expect(crown["aria-label"]).to eq("You own this set")
+        expect(crown.at_css("svg[name='crown']")).not_to be_nil
+        sign_in_as other_member
+        get post_sets_path
+        expect(response.parsed_body.at_css("li#set-#{public_set.id} .set-status-owner")).to be_nil
+      end
+
+      it "links the maintainer, invited and blocked icons to the invites" do
+        { approved_post_set_maintainer: %w[maintainer shield], post_set_maintainer: %w[invited mail], blocked_post_set_maintainer: %w[blocked ban] }.each do |factory, (status, icon)|
+          create(factory, post_set: public_set, user: other_member)
+          sign_in_as other_member
+          get post_sets_path
+          link = response.parsed_body.at_css("li#set-#{public_set.id} .sl-status a.set-status-#{status}")
+          expect(link["href"]).to eq(post_set_maintainers_path)
+          expect(link["aria-label"]).to be_present
+          expect(link.at_css("svg[name='#{icon}']")).not_to be_nil
+          PostSetMaintainer.where(post_set: public_set).delete_all
+        end
+      end
+
+      it "marks the id column as sorted by default, and its link reverses the order" do
+        get post_sets_path
+        expect(sorted(:id)).to eq("descending")
+        expect(sort_link_order(:id)).to eq("id_asc")
+        expect(sorted(:name)).to be_nil
+        expect(sort_link_order(:name)).to eq("name")
+      end
+
+      it "reverses the order of the sorted column" do
+        get post_sets_path, params: { search: { order: "post_count" } }
+        expect(sorted(:posts)).to eq("descending")
+        expect(sort_link_order(:posts)).to eq("post_count_asc")
+        expect(sorted(:id)).to be_nil
+      end
+
+      it "treats the older order names as their columns, and marks none for the short name" do
+        get post_sets_path, params: { search: { order: "created_at" } }
+        expect(sorted(:id)).to eq("ascending")
+        get post_sets_path, params: { search: { order: "update" } }
+        expect(sorted(:updated)).to eq("descending")
+        get post_sets_path, params: { search: { order: "shortname" } }
+        expect(%i[id name posts updated].map { |column| sorted(column) }).to all(be_nil)
+      end
+
+      it "offers every sort link order in the search form" do
+        get post_sets_path
+        options = response.parsed_body.css("select#search_order option").pluck("value")
+        expect(options).to include(*PostSetsHelper::POST_SET_INDEX_SORTS.values.flat_map(&:keys))
+      end
+
+      it "keeps the other search params and drops the page" do
+        get post_sets_path, params: { search: { name: "set", order: "name" }, page: 2, limit: 10 }
+        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:name)["href"]).query)
+        expect(params).to eq("search" => { "name" => "set", "order" => "name_desc" }, "limit" => "10")
+      end
+
+      it "keeps the search form closed when the list is only sorted" do
+        get post_sets_path, params: { search: { order: "name" } }
+        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
+      end
+
+      it "has no sort links on the sets of a post, which ignore the order" do
+        post = create(:post)
+        public_set.update_columns(post_ids: [post.id])
+        get post_sets_path(post_id: post.id)
+        page = response.parsed_body
+        expect(page.css(".set-list .index-sort-link")).to be_empty
+        expect(page.at_css(".set-list .index-list-header .sl-name").text.strip).to eq("Name")
+      end
+    end
+
     context "with a post_id param" do
       let!(:post) { create(:post) }
       let!(:containing_set)      { create(:public_post_set, creator: owner, post_ids: [post.id]) }
