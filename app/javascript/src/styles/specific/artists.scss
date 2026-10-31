@@ -1,8 +1,47 @@
-
+@use "base/breakpoints";
 
 div#c-artists {
   ul ul {
     margin-left: 1em;
+  }
+
+  // The artist columns of the index list (common/index_list.scss).
+  div#a-index {
+    .artist-list-item {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name  name    posts"
+        "other other   other"
+        "id    updated updated";
+
+      .al-name, .al-other { overflow-wrap: anywhere; }
+      .al-other {
+        // Some artists have dozens of other names.
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        &:empty { display: none; }
+      }
+      .al-posts, .al-updated { justify-self: end; }
+    }
+
+    .al-id { grid-area: id; }
+    .al-name { grid-area: name; min-width: 0; }
+    .al-other { grid-area: other; min-width: 0; }
+    .al-posts { grid-area: posts; }
+    .al-updated { grid-area: updated; }
+
+    @include breakpoints.desktop {
+      .index-list-header, .artist-list-item {
+        grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 2fr) 5rem 9rem;
+        grid-template-areas: "id name other posts updated";
+      }
+
+      .al-id, .al-posts { justify-self: end; }
+      .index-list-header .al-updated, .artist-list-item .al-updated { justify-self: start; }
+    }
   }
 
   div#a-edit, div#a-new {

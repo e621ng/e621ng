@@ -267,5 +267,27 @@ RSpec.describe Artist do
       ids = Artist.search(order: "post_count").pluck(:id)
       expect(ids.index(artist_alpha.id)).to be < ids.index(artist_beta.id)
     end
+
+    it "orders by name descending when order is name_desc" do
+      ids = Artist.search(name: "search_*", order: "name_desc").ids
+      names = Artist.where(id: ids).order(Arel.sql("name desc")).ids
+      expect(ids).to eq(names)
+    end
+
+    it "orders by updated_at ascending when order is updated_at_asc" do
+      artist_alpha.update_columns(updated_at: 2.hours.ago)
+      artist_beta.update_columns(updated_at: 1.hour.ago)
+
+      ids = Artist.search(name: "search_*", order: "updated_at_asc").ids
+      expect(ids.index(artist_alpha.id)).to be < ids.index(artist_beta.id)
+    end
+
+    it "orders by post_count ascending when order is post_count_asc" do
+      Tag.find_by(name: artist_alpha.name).update_columns(post_count: 10)
+      Tag.find_by(name: artist_beta.name).update_columns(post_count: 1)
+
+      ids = Artist.search(order: "post_count_asc").pluck(:id)
+      expect(ids.index(artist_beta.id)).to be < ids.index(artist_alpha.id)
+    end
   end
 end
