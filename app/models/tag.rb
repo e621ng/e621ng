@@ -395,6 +395,10 @@ class Tag < ApplicationRecord
       case params[:order]
       when "name"
         q = q.order(:name)
+      when "name_desc"
+        q = q.order(name: :desc)
+      when "count_asc"
+        q = q.order(post_count: :asc, name: :asc)
       when "similarity"
         q = q.order_similarity(params[:fuzzy_name_matches]) if params[:fuzzy_name_matches].present?
       when "id_asc"
