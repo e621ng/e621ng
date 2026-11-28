@@ -1919,6 +1919,42 @@ ALTER SEQUENCE public.post_sets_id_seq OWNED BY public.post_sets.id;
 
 
 --
+-- Name: post_translations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.post_translations (
+    id bigint NOT NULL,
+    post_id integer NOT NULL,
+    staff_file_id bigint NOT NULL,
+    creator_id integer NOT NULL,
+    language character varying(2) NOT NULL,
+    permission_reference text NOT NULL,
+    published_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: post_translations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.post_translations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: post_translations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.post_translations_id_seq OWNED BY public.post_translations.id;
+
+
+--
 -- Name: post_versions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3721,6 +3757,13 @@ ALTER TABLE ONLY public.post_sets ALTER COLUMN id SET DEFAULT nextval('public.po
 
 
 --
+-- Name: post_translations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.post_translations ALTER COLUMN id SET DEFAULT nextval('public.post_translations_id_seq'::regclass);
+
+
+--
 -- Name: post_versions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4385,6 +4428,14 @@ ALTER TABLE ONLY public.post_set_maintainers
 
 ALTER TABLE ONLY public.post_sets
     ADD CONSTRAINT post_sets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: post_translations post_translations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.post_translations
+    ADD CONSTRAINT post_translations_pkey PRIMARY KEY (id);
 
 
 --
@@ -5652,6 +5703,34 @@ CREATE INDEX index_post_sets_on_post_ids ON public.post_sets USING gin (post_ids
 
 
 --
+-- Name: index_post_translations_on_creator_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_post_translations_on_creator_id ON public.post_translations USING btree (creator_id);
+
+
+--
+-- Name: index_post_translations_on_post_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_post_translations_on_post_id ON public.post_translations USING btree (post_id);
+
+
+--
+-- Name: index_post_translations_on_post_id_and_language; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_post_translations_on_post_id_and_language ON public.post_translations USING btree (post_id, language);
+
+
+--
+-- Name: index_post_translations_on_staff_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_post_translations_on_staff_file_id ON public.post_translations USING btree (staff_file_id);
+
+
+--
 -- Name: index_post_versions_on_post_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6607,6 +6686,14 @@ ALTER TABLE ONLY public.appeals
 
 
 --
+-- Name: post_translations fk_rails_5d3a24a870; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.post_translations
+    ADD CONSTRAINT fk_rails_5d3a24a870 FOREIGN KEY (staff_file_id) REFERENCES public.staff_files(id);
+
+
+--
 -- Name: user_ip_addresses fk_rails_5ea8388355; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6703,11 +6790,27 @@ ALTER TABLE ONLY public.mascots
 
 
 --
+-- Name: post_translations fk_rails_9e19ddbdd8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.post_translations
+    ADD CONSTRAINT fk_rails_9e19ddbdd8 FOREIGN KEY (creator_id) REFERENCES public.users(id);
+
+
+--
 -- Name: user_sessions fk_rails_9fa262d742; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.user_sessions
     ADD CONSTRAINT fk_rails_9fa262d742 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: post_translations fk_rails_a4cc3b19c7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.post_translations
+    ADD CONSTRAINT fk_rails_a4cc3b19c7 FOREIGN KEY (post_id) REFERENCES public.posts(id);
 
 
 --
@@ -6829,6 +6932,7 @@ ALTER TABLE ONLY public.oauth_access_tokens
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261128030000'),
 ('20261120180646'),
 ('20261120180642'),
 ('20261117142430'),

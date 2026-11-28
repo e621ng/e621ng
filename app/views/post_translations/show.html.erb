@@ -1,0 +1,42 @@
+<div id="c-posts"><div id="a-show">
+  <div class="post-display" id="post-show-display">
+    <div class="search">
+      <%= render "posts/partials/common/search", title: "Posts", tags: params[:q] %>
+      <%= render "posts/partials/index/controls" %>
+    </div>
+
+    <aside class="sidebar" id="post-show-tags">
+      <section id="tag-list">
+        <%= render "posts/partials/show/sidebar/tag_list", post: @post, query: params[:q] %>
+      </section>
+      <section id="post-information">
+        <h3>Information</h3>
+        <ul class="post-sidebar-info">
+          <li>Translation: <%= @translation.language_name %></li>
+          <li>Original: <%= link_to "Post ##{@post.id}", post_path(@post) %></li>
+          <li>Rating: <%= pretty_html_rating(@post) %></li>
+          <li>Status: <%= @translation.published? ? "Published" : "Unpublished" %></li>
+        </ul>
+      </section>
+    </aside>
+
+    <div class="content">
+      <p><%= link_to "← Original Post", post_path(@post) %> · <%= @translation.language_name %> translation</p>
+      <% unless @translation.published? %><p class="notice">Staff preview — this translation is not public.</p><% end %>
+      <section id="image-container" aria-label="Translated image">
+        <%= image_tag @translation.staff_file.file_url, id: "image", alt: "#{@translation.language_name} translation of Post ##{@post.id}", style: "max-width: 100%; height: auto" %>
+      </section>
+      <% if CurrentUser.is_staff? %>
+        <p>Permission reference: <%= @translation.permission_reference %></p>
+        <% if @translation.published? %>
+          <%= button_to "Unpublish translation", unpublish_post_translation_path(@translation) %>
+        <% else %>
+          <%= button_to "Publish translation", publish_post_translation_path(@translation) %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div></div>
+
+<% content_for(:page_title) { "Post ##{@post.id}-#{@translation.language}" } %>
+<%= render "posts/partials/common/secondary_links" %>

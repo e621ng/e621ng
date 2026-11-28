@@ -347,6 +347,14 @@ Rails.application.routes.draw do
   resources :deleted_posts, only: %i[index]
   resources :p, only: %i[show], controller: "posts_short"
   get "/a/:name" => "artists_short#show", as: :short_artist, format: false, constraints: { name: /.+/ }
+  get "/posts/:post_id-:language", to: "post_translations#show", as: :translated_post, format: false,
+                                   constraints: { post_id: /\d+/, language: /[A-Za-z]{2}/ }
+  resources :post_translations, only: %i[new create] do
+    member do
+      post :publish
+      post :unpublish
+    end
+  end
   resources :posts, only: %i[index show update] do
     resources :replacements, only: %i[index new create], controller: "post_replacements"
     resource :votes, controller: "post_votes", only: %i[create destroy]

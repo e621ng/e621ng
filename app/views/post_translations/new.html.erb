@@ -1,0 +1,24 @@
+<div id="c-post-translations"><div id="a-new">
+  <h2>Translate Post #<%= @post.id %></h2>
+  <p><%= link_to "View original Post", post_path(@post) %></p>
+
+  <% if @translation.errors.any? %>
+    <div class="notice notice-error"><%= @translation.errors.full_messages.to_sentence %></div>
+  <% end %>
+
+  <%= form_with url: post_translations_path, method: :post, multipart: true do %>
+    <%= hidden_field_tag :post_id, @post.id %>
+    <p><%= label_tag :language, "Translation language" %><br>
+      <%= select_tag :language, options_for_select(PostTranslation::LANGUAGES.map { |code, name| [name, code] }, @translation.language), prompt: "Choose a language", required: true %></p>
+    <p><%= label_tag :image, "Translated image" %><br>
+      <%= file_field_tag :image, accept: "image/png,image/jpeg,image/webp,image/gif", required: true %></p>
+    <p><%= label_tag :permission_reference, "Artist permission reference" %><br>
+      <%= text_area_tag :permission_reference, @translation.permission_reference, required: true %></p>
+    <p><%= check_box_tag :permission_confirmed, "1", false, required: true %>
+      <%= label_tag :permission_confirmed, "I checked permission from the original artist" %></p>
+    <%= submit_tag "Publish translation" %>
+  <% end %>
+</div></div>
+
+<% content_for(:page_title) { "Translate Post ##{@post.id}" } %>
+<%= render "posts/partials/common/secondary_links" %>
