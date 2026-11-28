@@ -1,83 +1,90 @@
 @use "colors/theme";
 
-ul.sortable {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--thumb-image-size, 150px));
-  gap: 0.5rem;
-
-  li.sortable-thumbnail {
-    position: relative;
-    width: var(--thumb-image-size, 150px);
-    height: calc(var(--thumb-image-size, 150px) + 1.5rem);
-    overflow: hidden;
-
-    &.dragging {
-      display: none;
-      pointer-events: none;
-    }
-
-    article.thumbnail {
-      a.thm-link { border-radius: 0 0 0.25rem 0.25rem; }
-      img {
-        width: var(--thumb-image-size, 150px);
-        height: var(--thumb-image-size, 150px);
-        object-fit: cover;
-      }
-      .desc { display: none; }
-    }
-  }
-
-  .sortable-placeholder {
-    width: var(--thumb-image-size, 150px);
-    height: calc(var(--thumb-image-size, 150px) + 1.5rem);
-    box-sizing: border-box;
-
-    background: rgba(0, 124, 186, 0.1);
-    border: 2px dashed #007cba;
-    border-radius: 0.25rem;
-    pointer-events: auto;
-  }
+.sortable-placeholder {
+  background: rgba(0, 124, 186, 0.1);
+  border: 2px dashed #007cba;
+  border-radius: 0.25rem;
+  pointer-events: auto;
 }
 
-// Ghost clone appended to <body> while dragging — sized via inline styles by JS
+// Ghost clone appended to <body> while dragging, sized via inline styles by JS.
+// It lives outside the posts container, so the cloned card is stretched to fill it.
 .sortable-ghost {
   list-style: none;
   overflow: hidden;
   opacity: 0.85;
   cursor: grabbing;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  border-radius: 0.25rem;
 
   article.thumbnail {
-    a { cursor: grabbing; }
-    img {
+    width: 100%;
+
+    a.thm-link, .thm-desc {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
+      max-width: none;
     }
-    .desc { display: none; }
+
+    a { cursor: grabbing; }
   }
 }
 
-.sortable-ghost, .sortable-thumbnail {
+// Move handle: a small pill floating over the top-right of the card.
+// Only the handle starts a drag, so the card keeps its normal tap, click and long-press.
+.sortable-thumbnail,
+.sortable-ghost {
   .sortable-handle {
-    display: flex;
-    justify-content: center;
-    height: 1.5rem;
-    line-height: 1.5rem;
-    font-size: 1rem;
-    border-radius: 0 0 0.25rem 0.25rem;
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 6; // Above the thumbnail badges
 
-    background: theme.color("section-lighten-5");
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+
+    color: theme.color("text");
+    background: theme.color("section");
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    opacity: 0.9;
+
     cursor: grab;
     touch-action: none; // required for pointermove to fire on touch instead of scrolling
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 
-    // Six-dot grip icon
+    // Extends the touch target to ~36px without enlarging the visible pill
     &::before {
-      content: ":::";
-      display: block;
-      color: theme.color("text-muted");
+      content: "";
+      position: absolute;
+      inset: -4px;
     }
 
-    &:active { cursor: grabbing; }
+    svg { pointer-events: none; }
+
+    &:active {
+      cursor: grabbing;
+      background: theme.color("section-lighten-5");
+    }
+  }
+}
+
+.sortable-ghost .sortable-handle {
+  cursor: grabbing;
+  background: theme.color("section-lighten-5");
+}
+
+@media (hover: hover) {
+  .sortable-thumbnail .sortable-handle {
+    transition: opacity 0.15s ease;
+  }
+
+  .sortable-thumbnail:hover .sortable-handle {
+    opacity: 1;
   }
 }
