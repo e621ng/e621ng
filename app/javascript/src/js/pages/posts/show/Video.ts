@@ -42,7 +42,15 @@ class VideoPlayer {
     this.storeSettings();
   };
 
-  public storeSettings () {
+  public play () {
+    return this.videoElement.play();
+  }
+
+  public pause () {
+    this.videoElement.pause();
+  }
+
+  public async storeSettings () {
     // muted != volume set to 0. we store both states to allow muting and unmuting while retaining vol.
     LStorage.Posts.Video.Volume = this.videoElement.volume;
     LStorage.Posts.Video.Muted = this.videoElement.muted;
@@ -50,11 +58,15 @@ class VideoPlayer {
     LStorage.Posts.Video.Loop = this.videoElement.loop;
   }
 
-  public loadSettings () {
+  public async loadSettings () {
     this.videoElement.volume = LStorage.Posts.Video.Volume;
     this.videoElement.muted = LStorage.Posts.Video.Muted;
     this.videoElement.playbackRate = LStorage.Posts.Video.PlaybackRate;
     this.videoElement.loop = LStorage.Posts.Video.Loop;
+  }
+
+  get isBlacklisted () {
+    return this.containerElement.parentElement.classList.contains("blacklisted");
   }
 }
 
@@ -146,17 +158,17 @@ class CustomVideoPlayer extends VideoPlayer {
     }, { pointer: "touch", action: "toggleControls" });
   }
 
-  public loadSettings () {
+  public async loadSettings () {
     // load settings after initializing videojs since it does override some previously set stuff
-    this.loadingVideoJsPromise.then(() => {
-      super.loadSettings();
-      this.updateLoopState();
-      this.timeSwitchElement.type = LStorage.Posts.Video.TimeSwitchMode;
-    });
+    await this.loadingVideoJsPromise;
+
+    await super.loadSettings();
+    this.updateLoopState();
+    this.timeSwitchElement.type = LStorage.Posts.Video.TimeSwitchMode;
   }
 
-  public storeSettings () {
-    super.storeSettings();
+  public async storeSettings () {
+    await super.storeSettings();
     LStorage.Posts.Video.TimeSwitchMode = this.timeSwitchElement.dataset.type as "duration" | "remaining";
   }
 }
@@ -180,20 +192,25 @@ export default class PostVideo {
     return PostVideo._instance;
   }
 
-
-  /* ============================== */
-  /* ======= Initialization ======= */
-  /* ============================== */
-
-  private constructor () {
-    if (PostVideo._instance)
-      throw new Error("PostVideo is a singleton class. Use PostVideo.instance to access the instance.");
-
+  private async init () {
     // only do anything here if there's a video in the page
     const videoContainer = $<VideoPlayerElement>(".video-player")[0];
     if (videoContainer === undefined) return;
 
     const player = new (getPlayerType())(videoContainer);
-    player.loadSettings();
+    await player.loadSettings();
+
+    if (LStorage.Posts.VideoAutoPlay && !player.isBlacklisted)
+      player.play().catch(() => {});
+  }
+
+  /* ============================== */
+  /* ======= Initialization ======= */
+  /* ============================== */
+  private constructor () {
+    if (PostVideo._instance)
+      throw new Error("PostVideo is a singleton class. Use PostVideo.instance to access the instance.");
+
+    this.init();
   }
 }
