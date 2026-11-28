@@ -297,7 +297,7 @@ const StorageKeys: StorageConfig<LStorage> = {
     Recommendations: "e6.posts.recommended.type",
     AutocompleteCache: "e6.posts.acache",
     VideoPlayer: "e6.posts.video_player",
-    VideoAutoPlay: "e6.posts.video.auto_play",
+    VideoAutoPlay: "e6.posts.video_autoplay",
 
     Video: {
       Volume: "e6.posts.video.volume",
