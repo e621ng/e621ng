@@ -28,5 +28,31 @@ RSpec.describe PostReportReason do
         expect(PostReportReason.for_radio).to eq([reason3, reason2, reason1, reason0])
       end
     end
+
+    describe "cache invalidation" do
+      before do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      end
+
+      it "invalidates the cache after create" do
+        PostReportReason.for_radio # warm cache
+        reason = create(:post_report_reason)
+        expect(PostReportReason.for_radio).to include(reason)
+      end
+
+      it "invalidates the cache after save" do
+        reason = create(:post_report_reason, description: "original text")
+        PostReportReason.for_radio # warm cache
+        reason.update!(description: "updated text")
+        expect(PostReportReason.for_radio.find { |r| r.id == reason.id }.description).to eq("updated text")
+      end
+
+      it "invalidates the cache after destroy" do
+        reason = create(:post_report_reason)
+        PostReportReason.for_radio # warm cache
+        reason.destroy!
+        expect(PostReportReason.for_radio).not_to include(reason)
+      end
+    end
   end
 end
