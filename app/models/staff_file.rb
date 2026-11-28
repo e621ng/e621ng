@@ -2,6 +2,7 @@
 
 class StaffFile < ApplicationRecord
   belongs_to_creator
+  has_one :post_translation, dependent: :restrict_with_error
 
   attr_accessor :file
 

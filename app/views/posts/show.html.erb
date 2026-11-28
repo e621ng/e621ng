@@ -79,6 +79,15 @@
         <% end %>
       </div>
 
+      <% if @post.is_image? && (post_translations = PostTranslation.published.where(post_id: @post.id).order(:language)).any? %>
+        <p class="post-translations">
+          Translations:
+          <% post_translations.each do |translation| %>
+            <%= link_to translation.language_name, translated_post_path(post_id: @post.id, language: translation.language) %>
+          <% end %>
+        </p>
+      <% end %>
+
       <%= render "posts/partials/show/content/toolbar", post: @post %>
 
       <div class="bottom-notices">

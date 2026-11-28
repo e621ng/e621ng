@@ -4,6 +4,9 @@
   <%# Add to Pool / Set %>
   <li id="add-to-pool-list"><%= link_to "Add to pool", "#", class: "add-to-pool" %></li>
   <li id="add-to-set-list"><%= link_to "Add to set", "#", class: "add-to-set" %></li>
+  <% if CurrentUser.is_staff? && post.is_image? && !post.is_deleted? && !post.is_pending? %>
+    <li><%= link_to "Add translation", new_post_translation_path(post_id: post.id) %></li>
+  <% end %>
   <li><%= link_to "Set as avatar", "javascript:void", id: "set-as-avatar-link", data: { post_id: post.id } %></li>
   <li>&nbsp;</li>
 
