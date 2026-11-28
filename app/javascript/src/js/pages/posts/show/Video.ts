@@ -66,7 +66,7 @@ class VideoPlayer {
   }
 
   get isBlacklisted () {
-    return this.containerElement.parentElement.classList.contains("blacklisted")
+    return this.containerElement.parentElement.classList.contains("blacklisted");
   }
 }
 
@@ -192,7 +192,7 @@ export default class PostVideo {
     return PostVideo._instance;
   }
 
-  private async init() {
+  private async init () {
     // only do anything here if there's a video in the page
     const videoContainer = $<VideoPlayerElement>(".video-player")[0];
     if (videoContainer === undefined) return;
