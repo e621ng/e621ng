@@ -66,6 +66,37 @@ RSpec.describe TakedownsController do
       get takedown_path(takedown, code: takedown.vericode)
       expect(response).to have_http_status(:ok)
     end
+
+    it "returns the takedown as JSON" do
+      get takedown_path(takedown, format: :json)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to be_a(Hash)
+      expect(response.parsed_body).to include("id" => takedown.id, "status" => "pending")
+    end
+
+    it "does not expose hidden attributes in JSON, even when the vericode matches" do
+      get takedown_path(takedown, code: takedown.vericode, format: :json)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.keys).not_to include(
+        "source", "vericode", "email", "reason", "instructions", "post_ids", "del_post_ids", "creator_id", "notes", "creator_ip_addr"
+      )
+    end
+
+    it "renders the post editor rows and row template for an admin" do
+      td = create(:takedown_with_post, source: "http://example.com")
+      post_id = td.post_array.first
+      td.update_columns(del_post_ids: post_id.to_s)
+      sign_in_as create(:admin_user)
+
+      get takedown_path(td)
+
+      page = Nokogiri::HTML(response.body)
+      label = page.at_css("label[for='takedown_posts_#{post_id}']")
+      expect(label[:class]).to include("takedown-post-delete")
+      expect(label.at_css("span").text).to eq("Delete")
+      expect(page.at_css("#takedown_posts_#{post_id}")[:checked]).to be_present
+      expect(page.at_css("#takedown-post-template .takedown-post")).to be_present
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -287,6 +318,15 @@ RSpec.describe TakedownsController do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to include("matched_post_count")
     end
+
+    it "excludes deleted posts, matching add_by_tags" do
+      sign_in_as bd_staff
+      query = instance_double(DocumentStore::Response, count_only: 7)
+      allow(Post).to receive(:tag_match_system).and_return(query)
+      post count_matching_posts_takedowns_path(format: :json), params: { post_tags: "tagme" }, as: :json
+      expect(Post).to have_received(:tag_match_system).with("tagme -status:deleted")
+      expect(response.parsed_body).to eq("matched_post_count" => 7)
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -306,6 +346,29 @@ RSpec.describe TakedownsController do
       sign_in_as bd_staff
       post remove_by_ids_takedown_path(td_with_post, format: :json), params: { post_ids: "" }
       expect(response).to have_http_status(:no_content)
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # POST /takedowns/:id/clear_posts — clear_posts
+  # ---------------------------------------------------------------------------
+
+  describe "POST /takedowns/:id/clear_posts" do
+    let(:td_with_post) { create(:takedown_with_post) }
+
+    it "returns 403 for a member" do
+      sign_in_as member
+      post clear_posts_takedown_path(td_with_post, format: :json)
+      expect(response).to have_http_status(:forbidden)
+      expect(td_with_post.reload.post_array).not_to be_empty
+    end
+
+    it "removes every post and returns the count for bd_staff" do
+      sign_in_as bd_staff
+      post clear_posts_takedown_path(td_with_post, format: :json)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq("removed_count" => 1)
+      expect(td_with_post.reload.post_array).to be_empty
     end
   end
 end

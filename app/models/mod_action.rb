@@ -86,6 +86,9 @@ class ModAction < ApplicationRecord
     upload_whitelist_create: { domain: :string, path: :string, note: :string, hidden: :boolean },
     upload_whitelist_update: { domain: :string, path: :string, note: :string, old_domain: :string, old_path: :string, hidden: :boolean },
     upload_whitelist_delete: { domain: :string, path: :string, note: :string, hidden: :boolean },
+    upload_url_rule_create: { label: :string, pattern: :string, replacement: :string, handling: :string, message: :string, enabled: :boolean },
+    upload_url_rule_update: { label: :string, pattern: :string, replacement: :string, handling: :string, message: :string, enabled: :boolean, old_label: :string, old_pattern: :string, old_replacement: :string, old_handling: :string },
+    upload_url_rule_delete: { label: :string, pattern: :string, replacement: :string, handling: :string, message: :string, enabled: :boolean },
     user_avatar_clear: { user_id: :integer },
     user_profile_clear: { user_id: :integer },
     user_comments_hide: { user_id: :integer },
@@ -102,7 +105,7 @@ class ModAction < ApplicationRecord
     user_level_change: { user_id: :integer, level: :string, level_was: :string },
     user_name_change: { user_id: :integer },
     totp_reset: { user_id: :integer },
-    password_reset: { user_id: :integer, invalidated: :boolean },
+    password_reset: { user_id: :integer, invalidated: :boolean, credentials_revoked: :boolean },
     user_delete: { user_id: :integer },
     user_ban: { user_id: :integer, duration: :integer, reason: :string },
     user_ban_update: { user_id: :integer, ban_id: :integer, expires_at: :datetime, expires_at_was: :datetime, reason: :string, reason_was: :string },
@@ -187,7 +190,30 @@ class ModAction < ApplicationRecord
       if value.include?("*")
         where("lower(#{qualified_column}) LIKE :value ESCAPE E'\\\\'", value: value.downcase.to_escaped_for_sql_like)
       else
-        where("to_tsvector(:ts_config, #{qualified_column}) @@ plainto_tsquery(:ts_config, :value)", ts_config: "english", value: value)
+        tsquery_matches(qualified_column, value)
+      end
+    end
+
+    # The jsonb value keys +user+ is allowed to filter on for +action+. Mirrors the
+    # per-level stripping in #values so that search never exposes a value the viewer
+    # cannot already read on the row (E6SEC-501). Where #values narrows per row (e.g.
+    # upload_whitelist hides "note" once an entry is hidden), search cannot see the row,
+    # so it exposes only the always-public keys.
+    def searchable_value_keys(action, user)
+      keys = KnownActions[action.to_sym]&.keys&.map(&:to_s) || []
+      return keys if user.is_admin?
+
+      case action.to_sym
+      when :ip_ban_create, :ip_ban_delete
+        []
+      when :upload_whitelist_create, :upload_whitelist_update, :upload_whitelist_delete
+        keys & %w[hidden]
+      when :ticket_update
+        user.is_moderator? ? keys : keys & %w[ticket_id]
+      when :appeal_update
+        user.is_staff? ? keys : keys & %w[appeal_id]
+      else
+        keys
       end
     end
 
@@ -199,9 +225,15 @@ class ModAction < ApplicationRecord
 
       if params[:action].present? && KnownActions.key?(params[:action].to_sym)
         field_types = KnownActions[params[:action].to_sym]
-        valid_params = params.slice(*field_types.keys.map(&:to_s))
+        # Only allow filtering on value keys the viewer can actually see. Without this, the
+        # jsonb filters act as an oracle: a non-staff user who cannot read a ticket_update
+        # response (or a hidden ip_ban reason) could still recover it character by character
+        # with a wildcard search (E6SEC-501). Kept in lockstep with #values.
+        searchable = searchable_value_keys(params[:action], CurrentUser.user)
+        valid_params = params.slice(*(field_types.keys.map(&:to_s) & searchable))
 
         field_types.each do |key, type|
+          next unless searchable.include?(key.to_s)
           next if valid_params[key.to_s].blank?
 
           case type

@@ -101,7 +101,8 @@ class ModActionDecorator < ApplicationDecorator
     when "artist_delete"
       "Deleted artist ##{vals['artist_id']} (#{vals['artist_name']})"
     when "artist_page_rename"
-      "Renamed artist page (\"#{vals['old_name']}\":/artists/show_or_new?name=#{vals['old_name']} → \"#{vals['new_name']}\":/artists/show_or_new?name=#{vals['new_name']})"
+      routes = Rails.application.routes.url_helpers
+      "Renamed artist page (\"#{vals['old_name']}\":#{routes.short_artist_path(vals['old_name'])} → \"#{vals['new_name']}\":#{routes.short_artist_path(vals['new_name'])})"
     when "artist_page_lock"
       "Locked artist page artist ##{vals['artist_page']}"
     when "artist_page_unlock"
@@ -185,7 +186,9 @@ class ModActionDecorator < ApplicationDecorator
     when "totp_reset"
       "Removed two-factor authentication from #{user}"
     when "password_reset"
-      if vals["invalidated"]
+      if vals["credentials_revoked"]
+        "Reset password for #{user}, invalidated their old password, and revoked their API keys and app access"
+      elsif vals["invalidated"]
         "Reset password for #{user} and invalidated their old password"
       else
         "Reset password for #{user}"
@@ -457,6 +460,21 @@ class ModActionDecorator < ApplicationDecorator
       else
         "Deleted whitelist entry '#{vals['note']}'"
       end
+
+      ### Upload URL rules ###
+
+    when "upload_url_rule_create"
+      "Created upload URL rule \"#{vals['label']}\" (#{vals['handling']}): `#{vals['pattern']}` → `#{vals['replacement']}`"
+
+    when "upload_url_rule_update"
+      text = "Edited upload URL rule \"#{vals['label']}\" (#{vals['handling']}#{', disabled' unless vals['enabled']}): `#{vals['pattern']}` → `#{vals['replacement']}`"
+      if vals.values_at("old_label", "old_handling", "old_pattern", "old_replacement") != vals.values_at("label", "handling", "pattern", "replacement")
+        text += "\nPreviously \"#{vals['old_label']}\" (#{vals['old_handling']}): `#{vals['old_pattern']}` → `#{vals['old_replacement']}`"
+      end
+      text
+
+    when "upload_url_rule_delete"
+      "Deleted upload URL rule \"#{vals['label']}\" (#{vals['handling']}): `#{vals['pattern']}` → `#{vals['replacement']}`"
 
       ### Help ###
 

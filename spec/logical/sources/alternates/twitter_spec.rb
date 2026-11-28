@@ -140,6 +140,10 @@ RSpec.describe Sources::Alternates::Twitter do
   # #original_url — x.com tracking parameter removal
   # -------------------------------------------------------------------------
   describe "#original_url — x.com tracking parameter removal" do
+    it "removes the 'a' tracking param" do
+      expect(transform("https://x.com/user/status/123456789?a=1bO9MXNv_b73dBccgzg")).to eq("https://x.com/user/status/123456789")
+    end
+
     it "removes the 's' tracking param" do
       expect(transform("https://x.com/user/status/123456789?s=20")).to eq("https://x.com/user/status/123456789")
     end
@@ -162,6 +166,32 @@ RSpec.describe Sources::Alternates::Twitter do
 
     it "does not alter an x.com URL with no query string" do
       url = "https://x.com/user/status/123456789"
+      expect(transform(url)).to eq(url)
+    end
+  end
+
+  # -------------------------------------------------------------------------
+  # #original_url — #m fragment removal
+  # -------------------------------------------------------------------------
+  describe "#original_url — #m fragment removal" do
+    it "removes #m from an x.com status URL" do
+      expect(transform("https://x.com/Likethisevenma1/status/2038961572245021137#m")).to eq("https://x.com/Likethisevenma1/status/2038961572245021137")
+    end
+
+    it "removes #m from a nitter status URL" do
+      expect(transform("https://nitter.net/user/status/123456789#m")).to eq("https://x.com/user/status/123456789")
+    end
+
+    it "removes #m from an xcancel status URL" do
+      expect(transform("https://xcancel.com/user/status/123456789#m")).to eq("https://x.com/user/status/123456789")
+    end
+
+    it "removes #m alongside tracking params" do
+      expect(transform("https://x.com/user/status/123456789?s=20#m")).to eq("https://x.com/user/status/123456789")
+    end
+
+    it "preserves other fragments" do
+      url = "https://x.com/user/status/123456789#foo"
       expect(transform(url)).to eq(url)
     end
   end

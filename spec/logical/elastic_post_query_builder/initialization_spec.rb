@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe ElasticPostQueryBuilder do
   include_context "as member"
 
-  def build_query(query_string, **opts)
-    ElasticPostQueryBuilder.new(query_string, resolve_aliases: false, **opts)
+  def build_query(query_string, **)
+    ElasticPostQueryBuilder.new(query_string, resolve_aliases: false, **)
   end
 
   describe "initialization" do
@@ -68,6 +68,12 @@ RSpec.describe ElasticPostQueryBuilder do
       allow(CurrentUser).to receive(:safe_mode?).and_return(true)
       builder = build_query("")
       expect(builder.instance_variable_get(:@enable_safe_mode)).to be(true)
+    end
+
+    it "reads required_tags from CurrentSite by default" do
+      allow(CurrentSite).to receive(:required_tags).and_return(%w[my_little_pony])
+      builder = build_query("")
+      expect(builder.instance_variable_get(:@required_tags)).to eq(%w[my_little_pony])
     end
 
     it "accepts an explicit enable_safe_mode: true override" do

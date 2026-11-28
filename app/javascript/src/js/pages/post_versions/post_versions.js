@@ -1,6 +1,7 @@
 import ToastManager from "@/utility/Toast";
-import Post from "@/pages/posts/posts";
+import BulkActions from "@/pages/posts/BulkActions";
 import TaskQueue from "@/utility/TaskQueue";
+import TagScript, { TagScriptError } from "@/pages/posts/TagScript";
 
 let PostVersion = {};
 
@@ -45,7 +46,7 @@ PostVersion.undo_selected = function (event) {
     let id = $(row).data("post-version-id");
 
     promises.push(TaskQueue.add(() => {
-      $.ajax(`/post_versions/${id}/undo.json`, {method: "PUT"});
+      $.ajax(`/post_versions/${id}/undo.json`, { method: "PUT" });
 
       toast.message = `${++PostVersion.updated} / ${selected_rows.length} changes undone.`;
     }, { name: "PostVersion.undo_selected" }));
@@ -70,15 +71,31 @@ PostVersion.tag_script_selected = function (event) {
   if (!script)
     return;
 
+  let commands;
+  try {
+    commands = TagScript.parse(script);
+  } catch (error) {
+    if (!(error instanceof TagScriptError)) throw error;
+    ToastManager.alert(error.message);
+    return;
+  }
+  // Rows don't carry the posts' current tags, so conditions can't be checked here
+  if (TagScript.hasConditionals(commands)) {
+    ToastManager.alert("Conditional [if ...] commands are only supported in the post index tag script mode.");
+    return;
+  }
+  const changes = TagScript.evaluate(commands, new Set());
+  if (!changes.length)
+    return;
+
   const toast = ToastManager.create("Applying tag script...", { timeout: 0 });
   const promises = [];
   for (let row of selected_rows) {
     let id = $(row).data("post-id");
 
     promises.push(TaskQueue.add(() => {
-      Post.tagScript(id, script, reason);
-
       toast.message = `${++PostVersion.updated} / ${selected_rows.length} changes applied.`;
+      return BulkActions.applyTagDiff(id, changes, reason);
     }, { name: "PostVersion.tag_script_selected" }));
   }
   Promise.all(promises).then(() => {

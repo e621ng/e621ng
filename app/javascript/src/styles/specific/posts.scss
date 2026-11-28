@@ -1,5 +1,6 @@
-
-
+@use "colors/palette";
+@use "colors/theme";
+@use "base/breakpoints";
 
 #has-parent-relationship-preview, #has-children-relationship-preview {
   display: flex;
@@ -20,9 +21,9 @@ div#c-posts, div#c-uploads, div#c-post-replacements {
     white-space: nowrap;
     max-width: 90vw;
 
-    @include window-larger-than(50rem) {
+    @include breakpoints.desktop {
       &:hover {
-        a, s { background: themed("color-background"); }
+        a, s { background: theme.color("background"); }
         z-index: 2;
         overflow: visible;
         position: relative;
@@ -30,7 +31,7 @@ div#c-posts, div#c-uploads, div#c-post-replacements {
       }
     }
 
-    .source-invalid { color: palette("text-red"); }
+    .source-invalid { color: palette.color("text-red"); }
   }
 }
 
@@ -38,10 +39,10 @@ div#c-posts {
 
   div.parent-children {
     display: flex;
-    margin: 0 (-$padding-025);
-    margin-bottom: $padding-025;
+    margin: 0 (-0.25rem);
+    margin-bottom: 0.25rem;
     div.notice {
-      margin: 0 $padding-025;
+      margin: 0 0.25rem;
     }
     div.notice-parent {
       flex-grow: 1;
@@ -49,7 +50,7 @@ div#c-posts {
   }
 
   div.notice {
-    border-radius: $border-radius-half;
+    border-radius: 0.25rem;
     padding: 0.5em;
     margin-bottom: 0.5em;
     overflow: hidden;
@@ -67,14 +68,52 @@ div#c-posts {
       font-weight: bold;
     }
 
-    &.notice-parent, &.notice-child, &.notice-pending, &.notice-resized {
-      background-color: themed("color-section");
-      border: 1px solid themed("color-foreground");
+    .flag-notice-details {
+      > summary {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker { display: none; }
+
+        svg {
+          width: 1.25rem;
+          height: 1.25rem;
+          margin: -0.125rem;
+        }
+      }
+
+      .flag-notice-hint {
+        color: theme.color("text-muted");
+      }
+
+      &[open] {
+        > summary {
+          margin-bottom: 0.5em;
+          svg { transform: rotate(90deg); }
+        }
+
+        .flag-notice-hint { display: none; }
+      }
     }
 
-    &.notice-no-shortcuts, &.notice-flagged, &.notice-deleted {
-      background-color: themed("color-danger-darken-10");
-      border: 1px solid themed("color-foreground");
+    &.notice-parent, &.notice-child, &.notice-pending, &.notice-resized {
+      background-color: theme.color("section");
+      border: 1px solid theme.color("foreground");
+    }
+
+    &.notice-deleted {
+      background-color: theme.color("danger-darken-10");
+      border: 1px solid theme.color("foreground");
+    }
+
+    &.notice-flagged {
+      background-color: theme.color("section");
+      max-width: 50rem;
+      box-sizing: border-box;
+      border-left: 0.25rem solid theme.color("danger-darken-5");
     }
 
     .delete-with-reason-link[data-move-favs="true"] {
@@ -88,7 +127,7 @@ div#c-posts {
         font-size: 0.75rem;
         bottom: -0.75rem;
         line-height: 0.75rem;
-        color: var(--color-text-muted);
+        color: theme.color("text-muted");
         right: 0;
         text-align: center;
         pointer-events: none;
@@ -101,8 +140,8 @@ div#c-posts {
     flex-flow: column;
     gap: 0.125rem;
 
-    margin-bottom: $padding-050;
-    background-color: themed('color-section');
+    margin-bottom: 0.5rem;
+    background-color: theme.color("section");
     position: relative;
 
     p {
@@ -112,13 +151,13 @@ div#c-posts {
   }
 
   aside#sidebar #tag-list h2 {
-    font-size: $h4_size;
+    font-size: 1em;
   }
 
   div#a-index {
     menu#post-sections {
       margin-bottom: 0.5em;
-      font-size: $h3-size;
+      font-size: 1.16667em;
 
       li {
         padding: 0 1em 0.5em 0;
@@ -137,7 +176,7 @@ div#c-posts {
 
     menu#post-sections {
       margin: 0;
-      font-size: $h3-size;
+      font-size: 1.16667em;
 
       li {
         padding: 0 1em 0 0;
@@ -194,7 +233,7 @@ div#c-posts {
         position: sticky;
         bottom: 0;
 
-        background: themed("color-section");
+        background: theme.color("section");
         width: min-content;
         padding: 1rem 1rem 1rem 0.5rem;
         margin: 0;
@@ -207,7 +246,7 @@ div#c-posts {
       }
       div#tag-string-editor.pending textarea {
         min-height: 5rem;
-        background: themed("color-text-muted");
+        background: theme.color("text-muted");
         border-radius: 2px;
         color: black;
         font-family: monospace;
@@ -216,20 +255,20 @@ div#c-posts {
       }
 
       #post_rating_e:checked + label {
-        background-color: themed("color-rating-explicit");
+        background-color: theme.color("rating-explicit");
       }
 
       #post_rating_q:checked + label {
-        background-color: themed("color-rating-questionable");
+        background-color: theme.color("rating-questionable");
       }
 
       #post_rating_s:checked + label {
-        background-color: themed("color-rating-safe");
+        background-color: theme.color("rating-safe");
       }
     }
 
     .nav-block {
-      background: themed("color-section");
+      background: theme.color("section");
 
       li {
         display: flex;
@@ -247,7 +286,7 @@ div#c-posts {
           }
         }
         a.nav-link:hover {
-          background: themed("color-section-lighten-5");
+          background: theme.color("section-lighten-5");
         }
         span.nav-name {
           flex-grow: 2;
@@ -278,24 +317,36 @@ div#c-posts {
       width:100%
     }
   }
+}
 
-  div#quick-edit-div {
-    @include st-max-width;
-    textarea {
-      width: 100%;
-      height: 4em;
-      display: block;
-    }
+// Shared by posts#index and favorites#index
+div#quick-edit-div {
+  max-width: 50rem;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s ease-out;
+  &.open { grid-template-rows: 1fr; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+
+  .quick-edit-body {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  textarea {
+    width: 100%;
+    height: 4em;
+    display: block;
   }
 }
 
 div#avoid-posting-notice {
   font-size: 1.25rem;
   line-height: 1.5rem;
-  padding: $padding-025 $padding-050;
+  padding: 0.25rem 0.5rem;
 
-  background-color: themed("color-section");
-  border: 1px solid themed("color-foreground");
+  background-color: theme.color("section");
+  border: 1px solid theme.color("foreground");
 
   ul {
     list-style: disc;
@@ -323,17 +374,31 @@ div#c-post-versions, div#c-artist-versions {
 }
 
 div#c-popular {
-  a.desc {
-    font-weight: bold;
-    margin: 0 0.5em;
-  }
 
   #popular-nav-links {
-    text-align: center;
-  }
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.5rem;
 
-  .period {
-    margin: 0 4.75em;
+    span.period {
+      display: flex;
+      box-shadow: 0 0 0.5rem -0.25rem black;
+
+      a.popular-prev { border-radius: 0.25rem 0 0 0.25rem; }
+      a.popular-next { border-radius: 0 0.25rem 0.25rem 0; }
+      a.popular-desc {
+        font-weight: bold;
+        border-radius: 0;
+        min-width: 5rem;
+      }
+    }
+
+    @include breakpoints.desktop {
+      flex-direction: row;
+    }
   }
 }
 
@@ -359,7 +424,7 @@ textarea[data-autocomplete="tag-edit"] {
 
 .image-vote-buttons {
   .post-score {
-    padding: 0 $padding-050;
+    padding: 0 0.5rem;
   }
 }
 
@@ -390,7 +455,12 @@ body[data-user-can-approve-posts="true"] .notice {
     .button {
       font-size: 1.25rem;
       line-height: 1.5rem;
-      padding: $padding-025 $padding-050;
+      padding: 0.25rem 0.5rem;
     }
   }
+}
+
+body[data-user-can-approve-posts="true"] div#c-posts div.notice.notice-flagged {
+  background-color: theme.color("danger-darken-10");
+  max-width: unset;
 }

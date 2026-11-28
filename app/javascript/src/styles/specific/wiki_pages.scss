@@ -18,24 +18,15 @@
     margin: 0.25em 0 0.5em;
   }
 
-  #tag-subscription-toggle {
+  .tag-subscription-toggle {
     margin-left: 0.5rem;
     padding: 0.125rem 0.5rem;
     font-size: 0.875rem;
     vertical-align: middle;
   }
 
-  #copy-tag {
-    background: transparent;
-    display: inline-flex;
+  .copy-button {
     vertical-align: baseline;
-    border-radius: 0;
-    padding: 0.25rem;
-    color: themed("color-link");
-
-    &:hover, &:active {
-      color: themed("color-link-hover");
-    }
 
     svg {
       height: 1.25rem;

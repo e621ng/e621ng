@@ -7,6 +7,7 @@ class TagAlias < TagRelationship
   validates :antecedent_name, uniqueness: { conditions: -> { duplicate_relevant } }, unless: :is_deleted?
   validates :antecedent_name, tag_name: { disable_secondary_validations: true, disable_ascii_check: true }, if: :antecedent_name_changed?
   validate :absence_of_transitive_relation, unless: :is_deleted?
+  validate :antecedent_is_not_site_required, if: :antecedent_name_changed?
 
   module ApprovalMethods
     def approve!(update_topic: true, approver: CurrentUser.user)
@@ -133,8 +134,21 @@ class TagAlias < TagRelationship
   def self.to_aliased_with_originals(names)
     names = Array(names).map(&:to_s)
     return {} if names.empty?
-    aliases = active.where(antecedent_name: names).map { |ta| [ta.antecedent_name, ta.consequent_name] }.to_h
-    names.map { |tag| [tag, tag] }.to_h.merge(aliases)
+    preloaded = RequestStore[:preloaded_tag_aliases] || {}
+    missing = names.reject { |tag| preloaded.key?(tag) }
+    aliases = missing.empty? ? {} : active.where(antecedent_name: missing).to_h { |ta| [ta.antecedent_name, ta.consequent_name] }
+    names.index_with { |tag| preloaded.fetch(tag, tag) }.merge(aliases)
+  end
+
+  # Resolves `names` in one query up front so callers parsing many queries in the block
+  # (saved-search badges) don't look aliases up once per query. Unlisted names still hit the DB.
+  def self.with_preloaded(names)
+    previous = RequestStore[:preloaded_tag_aliases]
+    names = Array(names).map(&:to_s).uniq
+    RequestStore[:preloaded_tag_aliases] = (previous || {}).merge(names.empty? ? {} : to_aliased_with_originals(names))
+    yield
+  ensure
+    RequestStore[:preloaded_tag_aliases] = previous
   end
 
   def self.to_aliased(names)
@@ -420,6 +434,13 @@ class TagAlias < TagRelationship
     if TagAlias.active.exists?(antecedent_name: consequent_name)
       errors.add(:base, "A tag alias for #{consequent_name} already exists")
     end
+  end
+
+  # Aliasing away a tag-locked site's required tag would empty that site (doc 38 §10).
+  def antecedent_is_not_site_required
+    sites = CurrentSite.profiles_requiring(antecedent_name)
+    return if sites.empty?
+    errors.add(:antecedent_name, "'#{antecedent_name}' is a required tag of #{sites.map(&:id).join(', ')} and cannot be aliased away")
   end
 
   def move_aliases_and_implications

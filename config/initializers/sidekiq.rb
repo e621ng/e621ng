@@ -3,8 +3,11 @@
 require "sidekiq-unique-jobs"
 require "sidekiq-cron"
 require_relative "../../lib/sidekiq_capsules"
+require_relative "../../lib/json_log_formatter"
 
 Sidekiq.logger.level = Logger::WARN if Rails.env.test?
+# Same one-line JSON as Rails.logger (see production.rb); the default formatter emits ANSI colours.
+Sidekiq.logger.formatter = JsonLogFormatter.new if ENV["RAILS_LOG_TO_STDOUT"].present?
 
 # The four tag jobs defer enqueue to transaction commit via TransactionalEnqueue
 # (client_class: TransactionAwareClient). transactional_push! would strip client_class
@@ -60,6 +63,12 @@ Sidekiq.configure_server do |config| # rubocop:disable Metrics/BlockLength
       "cron" => "30 * * * *", # Every hour at minute 30
       "class" => "SearchTrendAggregateJob",
       "description" => "Aggregate unprocessed hourly search trends into daily totals",
+    },
+    "UploadSweepJob" => {
+      "cron" => "*/5 * * * *",
+      "class" => "UploadSweepJob",
+      "queue" => "low_prio",
+      "description" => "Re-enqueue uploads whose processing job was lost; fail them on the second loss",
     },
     "SearchTrendCacheWarmJob" => {
       "cron" => "*/15 * * * *",
@@ -138,6 +147,12 @@ Sidekiq.configure_server do |config| # rubocop:disable Metrics/BlockLength
       "class" => "UserIpAddressPruneJob",
       "queue" => "low_prio",
       "description" => "Prune user IP address rows unseen for the retention period",
+    },
+    "UserSessionPruneJob" => {
+      "cron" => "10 2 * * *", # Every day at 2:10 AM
+      "class" => "UserSessionPruneJob",
+      "queue" => "low_prio",
+      "description" => "Prune revoked, expired and never-used login sessions",
     },
   }
 

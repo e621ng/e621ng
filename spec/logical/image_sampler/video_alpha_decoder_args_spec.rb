@@ -13,21 +13,21 @@ RSpec.describe ImageSampler do
   describe ".video_alpha_decoder_args" do
     context "with a VP8 WebM that has alpha" do
       it "selects the libvpx decoder" do
-        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp8.webm").to_s)
+        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp8.webm").to_s, "webm")
         expect(args).to eq(["-vcodec", "libvpx"])
       end
     end
 
     context "with a VP9 WebM that has alpha" do
       it "selects the libvpx-vp9 decoder" do
-        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp9.webm").to_s)
+        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp9.webm").to_s, "webm")
         expect(args).to eq(["-vcodec", "libvpx-vp9"])
       end
     end
 
     context "with a video that has no alpha channel" do
       it "returns no extra decoder args" do
-        args = described_class.video_alpha_decoder_args(file_fixture("animated.mp4").to_s)
+        args = described_class.video_alpha_decoder_args(file_fixture("animated.mp4").to_s, "mp4")
         expect(args).to eq([])
       end
     end
@@ -36,36 +36,41 @@ RSpec.describe ImageSampler do
       it "returns no extra decoder args" do
         fake_status = instance_double(Process::Status)
         allow(fake_status).to receive(:==).with(0).and_return(false)
-        allow(Open3).to receive(:capture3).and_return([+"", +"boom", fake_status])
+        allow(ExternalCommand).to receive(:run).and_return([+"", +"boom", fake_status])
 
-        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp9.webm").to_s)
+        args = described_class.video_alpha_decoder_args(file_fixture("animated-transparent-vp9.webm").to_s, "webm")
         expect(args).to eq([])
       end
     end
   end
 
   # -------------------------------------------------------------------------
-  # .image_from_path
+  # .with_still_image
   #
   # End-to-end: decoding a transparent WebM into a snapshot must preserve the
   # alpha plane, otherwise the generated thumbnails get an opaque background.
   # -------------------------------------------------------------------------
-  describe ".image_from_path" do
+  describe ".with_still_image" do
     shared_examples "a transparent video snapshot" do |fixture|
-      let(:image) { described_class.image_from_path(file_fixture(fixture).to_s, is_video: true) }
+      # The snapshot is deleted after the block, so inspect it inside.
+      let(:snapshot) do
+        described_class.with_still_image(file_fixture(fixture).to_s, file_ext: "webm") do |path|
+          { dimensions: image_dimensions(path), bands: image_bands(path), alpha_range: band_range(path, 3) }
+        end
+      end
 
-      it "returns a Vips::Image" do
-        expect(image).to be_a(Vips::Image)
+      it "produces an image" do
+        expect(snapshot[:dimensions]).to all(be_positive)
       end
 
       it "preserves the alpha channel" do
-        expect(image.bands).to eq(4)
+        expect(snapshot[:bands]).to eq(4)
       end
 
       it "contains fully transparent pixels" do
         # All frames of the fixture are partially transparent, so the alpha
         # band must reach 0 somewhere. A value > 0 would mean alpha was dropped.
-        expect(image[3].min).to eq(0)
+        expect(snapshot[:alpha_range].first).to eq(0)
       end
     end
 

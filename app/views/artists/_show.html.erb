@@ -5,6 +5,7 @@
       <% if @artist.is_locked? %>
         (locked)
       <% end %>
+      <%= render "wiki_pages/subscribe_button", tag: @artist.tag %>
     </h1>
 
     <% if @artist.is_dnp? %>
@@ -36,7 +37,7 @@
       </div>
     <% end %>
 
-    <% if @artist.notes.present? && @artist.visible? %>
+    <% if @artist.notes.present? %>
       <div class="dtext-container">
         <%= format_text(@artist.notes, allow_color: true) %>
       </div>
@@ -47,6 +48,7 @@
     <% end %>
 
     <%= render "tags/alias_and_implication_list", tag: @artist.tag %>
+    <%= render "alias_leftovers" %>
     <%= yield %>
 
     <%= render "recent_posts" %>

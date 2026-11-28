@@ -1,38 +1,17 @@
 # frozen_string_literal: true
 
 require "simplecov"
-require "simplecov_json_formatter"
 SimpleCov.start "rails" do
   project_name "e621ng"
 
   # Note that this is only applicable to tests running locally.
   # If any changes are made, synchronize with the SimpleCov configuration in `.github/workflows/run-checks.yml`.
   enable_coverage :branch
-  formatter SimpleCov::Formatter::MultiFormatter.new([
-    SimpleCov::Formatter::HTMLFormatter,
-    SimpleCov::Formatter::JSONFormatter,
-  ])
   command_name "RSpec-#{ENV.fetch('TEST_ENV_NUMBER', 'main')}"
 
-  add_group "Components", ["app/blueprints", "app/components"]
-  add_group "Decorators", ["app/decorators", "app/presenters", "app/inputs"]
-  add_group "Logical", ["app/concerns", "app/indexes", "app/logical"]
-
-  # Remove groups that are unused in this project
-  groups.delete("Channels")
-end
-
-# Suppress the "Coverage report generated..." console output printed by the
-# formatters in each parallel worker. Reports are still written to disk.
-if ENV.key?("TEST_ENV_NUMBER")
-  require "stringio"
-  SimpleCov.at_exit do
-    original = $stdout
-    $stdout = StringIO.new
-    SimpleCov.result.format!
-  ensure
-    $stdout = original
-  end
+  group "Components", ["app/blueprints", "app/components"]
+  group "Decorators", ["app/decorators", "app/presenters", "app/inputs"]
+  group "Logical", ["app/concerns", "app/indexes", "app/logical"]
 end
 
 require "spec_helper"
@@ -78,16 +57,27 @@ RSpec.configure do |config|
   # Stale cached values (e.g. takedowns_disabled=true) would then bleed into later tests.
   config.after do
     Setting.clear_cache
+    UploadUrlRule.clear_cache
+  end
+
+  # The resolved site (doc 38) and safe mode live in RequestStore; only requests clear them.
+  config.after do
+    RequestStore.delete(:current_site)
+    RequestStore.delete(:site_safe_mode)
+    CurrentUser.safe_mode = nil
   end
 
   config.include ActiveSupport::Testing::TimeHelpers
 
   config.before(:suite) do
-    # Ensure the OpenSearch indices exist for this process. Under parallel_test each
+    # Recreate the OpenSearch indices for this process. Under parallel_test each
     # process resolves a distinct, TEST_ENV_NUMBER-suffixed index name (see
-    # DocumentStore::Model), so this creates the per-process index with the correct
-    # mappings. Idempotent: create_index! is a no-op when the index already exists.
-    [Post, PostVersion].each { |model| model.document_store.create_index! }
+    # DocumentStore::Model), so no two workers touch the same index. Index writes
+    # are not rolled back with the DB transaction, so a reused index accumulates
+    # stale documents across runs; once a schema reload resets the DB sequences
+    # those documents outrank fresh posts in id:> searches. Dropping the index
+    # also picks up mapping changes without a manual delete.
+    [Post, PostVersion].each { |model| model.document_store.create_index!(delete_existing: true) }
 
     # Sometimes, a schema rebuild may run on test databases, which can clear seeded data.
     # Here, we make sure that the very basic records are present - without these, tests will fail.

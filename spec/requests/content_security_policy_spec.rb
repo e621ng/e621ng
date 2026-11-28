@@ -21,4 +21,10 @@ RSpec.describe "Content Security Policy" do
   it "includes a per-request nonce in script-src" do
     expect(script_src).to match(/'nonce-[^']+'/)
   end
+
+  it "blocks all plugin content via object-src" do
+    get furid_path
+    object_src = response.headers["Content-Security-Policy"].split(";").map(&:strip).find { |directive| directive.start_with?("object-src ") }
+    expect(object_src.split).to contain_exactly("object-src", "'none'")
+  end
 end

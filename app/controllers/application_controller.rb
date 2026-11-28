@@ -3,6 +3,11 @@
 class ApplicationController < ActionController::Base
   class APIThrottled < StandardError; end
   class FeatureUnavailable < StandardError; end
+  class ParamTooLongError < StandardError; end
+
+  # Max byte length of a GET/HEAD parameter value. GET params are normally bounded by the URL-length
+  # cap, but POST + `X-HTTP-Method-Override: GET` can smuggle an oversized value in via the body. See E6SEC-101.
+  MAX_GET_PARAMETER_LENGTH = 16.kilobytes
 
   # CSRF is skipped only for API-authenticated requests (clients that don't support CSRF tokens).
   #
@@ -31,6 +36,7 @@ class ApplicationController < ActionController::Base
   before_action :sanitize_cookies
   before_action :set_current_user
   around_action :set_time_zone
+  before_action :check_oversized_get_params
   before_action :validate_pagination_param_types
   before_action :normalize_search
   before_action :api_check
@@ -51,10 +57,10 @@ class ApplicationController < ActionController::Base
   # here, so calling `rescue_exception` would cause a double render error.
   rescue_from ActionController::InvalidCrossOriginRequest, with: -> {}
 
-  # Raised when HTTP_CLIENT_IP and HTTP_X_FORWARDED_FOR disagree.
+  # Raised when HTTP_CLIENT_IP, HTTP_FORWARDED and HTTP_X_FORWARDED_FOR disagree.
   # Likely scanner probes. Not actionable - no need to send these to the exception log.
   rescue_from ActionDispatch::RemoteIp::IpSpoofAttackError, with: -> {
-    Rails.logger.warn("IP spoof attempt: CLIENT_IP=#{request.env['HTTP_CLIENT_IP'].inspect} XFF=#{request.env['HTTP_X_FORWARDED_FOR'].inspect} UA=#{request.user_agent.inspect}")
+    Rails.logger.warn("IP spoof attempt: CLIENT_IP=#{request.env['HTTP_CLIENT_IP'].inspect} FORWARDED=#{request.env['HTTP_FORWARDED'].inspect} XFF=#{request.env['HTTP_X_FORWARDED_FOR'].inspect} UA=#{request.user_agent.inspect}")
     head 400
   }
 
@@ -136,9 +142,11 @@ class ApplicationController < ActionController::Base
     when SessionLoader::LevelBelowMinimum
       response.set_header("WWW-Authenticate", %(Bearer error="invalid_token", error_description="user level below application minimum"))
       render_expected_error(401, "Account level below application minimum")
+    when SessionLoader::SessionInvalid
+      SessionCreator.clear_login(session, cookies)
+      render_expected_error(401, exception.message)
     when SessionLoader::AuthenticationFailure
-      session.delete(:user_id)
-      cookies.delete :remember
+      # Failed API credentials leave the cookie login alone (E6SEC-506).
       render_expected_error(401, exception.message)
     when ActionController::InvalidAuthenticityToken
       render_expected_error(403, "ActionController::InvalidAuthenticityToken. Did you properly authorize your request?")
@@ -150,7 +158,7 @@ class ApplicationController < ActionController::Base
       render_unsupported_format
     when Danbooru::Paginator::PaginationError
       render_expected_error(410, exception.message)
-    when TagQuery::CountExceededError, TagQuery::DepthExceededError, TagQuery::InvalidTagError, ParseValue::InvalidDateError, PostSet::PostLimitError
+    when ParamTooLongError, TagQuery::CountExceededError, TagQuery::DepthExceededError, TagQuery::InvalidTagError, ParseValue::InvalidDateError, PostSet::PostLimitError
       render_expected_error(422, exception.message)
     when Regexp::TimeoutError
       # See TagQuery.group_depth_exceeded?
@@ -167,6 +175,12 @@ class ApplicationController < ActionController::Base
     when OpenSearch::Transport::Transport::Errors::InternalServerError
       if exception.message.include?("time_exceeded_exception")
         render_expected_error(422, "The search timed out. Try using fewer or simpler tags.")
+      else
+        render_error_page(500, exception)
+      end
+    when OpenSearch::Transport::Transport::Errors::BadRequest
+      if exception.message.include?("maxClauseCount")
+        render_expected_error(422, "Your query was too complex to process. Try simplifying it.")
       else
         render_error_page(500, exception)
       end
@@ -253,14 +267,15 @@ class ApplicationController < ActionController::Base
   def reset_current_user
     CurrentUser.user = nil
     CurrentUser.ip_addr = nil
-    CurrentUser.safe_mode = Danbooru.config.safe_mode?
+    CurrentUser.safe_mode = CurrentSite.safe_mode?
     CurrentUser.oauth_token = nil
+    CurrentUser.user_session = nil
   end
 
   def requires_reauthentication
     return redirect_to(new_session_path(url: request.fullpath)) if CurrentUser.user.is_logged_out?
-    last_authenticated_at = session[:last_authenticated_at]
-    if last_authenticated_at.blank? || Time.zone.parse(last_authenticated_at) < 1.hour.ago
+    # The timestamp belongs to the cookie login, not to API credentials on this request.
+    unless session[:user_id] == CurrentUser.id && SessionLoader.recently_authenticated?(session)
       if request.get?
         return_to = request.fullpath
       else
@@ -292,7 +307,7 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  %i[is_bd_staff is_bd_auditor can_view_staff_notes can_handle_takedowns can_edit_avoid_posting_entries].each do |role|
+  %i[is_bd_staff is_bd_auditor can_view_staff_notes can_handle_takedowns can_edit_avoid_posting_entries can_manage_oauth_applications].each do |role|
     define_method("#{role}_only") do
       user_access_check("#{role}?")
     end
@@ -319,6 +334,27 @@ class ApplicationController < ActionController::Base
   def reject_bearer_auth
     if CurrentUser.oauth_token.present?
       render_expected_error(:forbidden, "This action requires browser authentication")
+    end
+  end
+
+  # Reject GET/HEAD requests whose parameter values exceed MAX_GET_PARAMETER_LENGTH, recursing into
+  # arrays and nested params. Guards against oversized values smuggled in via `X-HTTP-Method-Override: GET`.
+  def check_oversized_get_params
+    return unless request.get? || request.head?
+
+    params.except(:controller, :action, :format).each do |name, value|
+      check_param_length!(name.to_s, value)
+    end
+  end
+
+  def check_param_length!(name, value)
+    case value
+    when String
+      raise ParamTooLongError, "#{name} parameter is too long (max: #{MAX_GET_PARAMETER_LENGTH} bytes)" if value.bytesize > MAX_GET_PARAMETER_LENGTH
+    when ActionController::Parameters
+      value.each_value { |item| check_param_length!(name, item) }
+    when Array
+      value.each { |item| check_param_length!(name, item) }
     end
   end
 

@@ -32,8 +32,8 @@ tmp/*
 tmp/*.jpg
 tmp/*.png
 public/data
-public/sitemap.*
 .overmind.sock
+db/exports/*.csv.gz
 
 # Test output
 test/reports

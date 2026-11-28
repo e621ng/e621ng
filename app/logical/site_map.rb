@@ -152,6 +152,12 @@ module SiteMap
   page :posts, :uploads, "Upload Listing", level: UserLevel::STAFF
   page :posts, :help_page, "Help", params: { id: "posts" }
 
+  # --- Saved Searches ---
+  group :saved_searches, "Saved Searches"
+  page :saved_searches, :saved_searches, "Listing", level: UserLevel::MEMBER
+  page :saved_searches, :new_saved_search, "New", level: UserLevel::MEMBER
+  page :saved_searches, :tag_subscriptions, "Subscriptions", level: UserLevel::MEMBER
+
   # --- Post Events ---
   group :post_events, "Post Events"
   page :post_events, :post_events, "Listing"
@@ -224,7 +230,8 @@ module SiteMap
 
   # --- Forum ---
   group :forum, "Forum"
-  page :forum, :forum_topics, "Listing"
+  page :forum, :forums, "Index"
+  page :forum, :forum_topics, "All topics"
   page :forum, :forum_categories, "Categories", level: UserLevel::ADMIN
   page :forum, :help_page, "Help", params: { id: "forum" }
 
@@ -260,6 +267,8 @@ module SiteMap
   group :staff, "Staff"
   page :staff, :mod_actions, "Mod Actions"
   page :staff, :upload_whitelists, "Upload Whitelist"
+  page :staff, :upload_url_rules, "Upload URL Rules",
+       gate: { inline: "logged-in only" }, visible: ->(u) { u.is_logged_in? }
   page :staff, :edit_histories, "Edit Histories", level: UserLevel::MODERATOR
   page :staff, :staff_automod_dmails, "AutoMod DMails", level: UserLevel::STAFF
   page :staff, :staff_notes, "Staff Notes",
@@ -312,7 +321,7 @@ module SiteMap
   # posting changes) are plausible future additions, deferred to keep this
   # change behaviour-preserving.
   # ---------------------------------------------------------------------------
-  exclude :api_keys, :saved_searches, :tag_subscriptions, reason: :requires_context
+  exclude :api_keys, :user_sessions, reason: :requires_context
   exclude :forum_posts, reason: :main_nav
   exclude :avoid_posting_versions, :search_trend_blacklists, :search_trend_hourlies,
           :staff_wiki_versions, :post_set_maintainers, reason: :utility

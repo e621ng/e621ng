@@ -1,18 +1,24 @@
+@use "colors/theme";
+@use "base/breakpoints";
+
 .profile-user-info {
   display: grid;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
   grid-template-columns: 1fr;
   grid-template-rows: repeat(auto-fit, minmax(min-content, 5rem));
-  background: themed("color-section");
-  @include st-radius;
+  background: theme.color("section");
+  border-radius: 0.25rem;
 
-  @include window-larger-than(38rem) { grid-template-columns: 1fr 1fr; }
-  @include window-larger-than(50rem) { grid-template-columns: 1fr; }
+  @include breakpoints.above(38rem) { grid-template-columns: 1fr 1fr; }
+  @include breakpoints.desktop { grid-template-columns: 1fr; }
 
   .profile-line {
     display: grid;
     grid-template-columns: 1fr min-content;
     padding: 1rem 0;
-    border-bottom: 2px solid themed("color-foreground");
+    border-bottom: 2px solid theme.color("foreground");
 
     h4 {
       // Not necessary, but it aligns
@@ -46,7 +52,7 @@
     &-extra {
       grid-column: 1 / -1;
       font-size: 90%;
-      color: themed("color-text-muted");
+      color: theme.color("text-muted");
 
       margin-left: 1.25em;
     }
@@ -61,7 +67,7 @@
       .entry {
         text-align: center;
         width: 5rem;
-        & > span { color: themed("color-text-muted"); }
+        & > span { color: theme.color("text-muted"); }
       }
     }
 
@@ -73,7 +79,7 @@
       a:not(:last-child)::after {
         content: "•";
         margin-left: 0.25rem;
-        color: themed("color-text-muted");
+        color: theme.color("text-muted");
       }
     }
 

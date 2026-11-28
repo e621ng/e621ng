@@ -1,8 +1,13 @@
+@use "colors/theme";
+@use "base/breakpoints";
+
 #c-users #a-edit {
 
+  // Rows and groups set their own display, which would otherwise override [hidden]
+  [hidden] { display: none !important; }
+
+  // Background and padding come from .settings-content
   form.simple_form {
-    background: unset;
-    padding: unset;
     margin: unset;
 
     input[type="text"], input[type="number"], textarea, select {
@@ -15,110 +20,145 @@
     }
   }
 
-  #settings-account-buttons tab-body {
+  // Fix for #2573.
+  #settings-filtering textarea {
+    resize: vertical;
+  }
+
+
+  // Layout, mirroring the posts#index sidebar
+  .settings-layout {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.5rem;
+    grid-template-areas:
+      "sidebar"
+      "content";
+    grid-template-columns: 1fr;
+    grid-template-rows: min-content 1fr;
 
-    .st-button {
-      white-space: nowrap;
-      justify-content: center;
-    }
+    flex: 1; // See the page shell below
   }
 
-  tab-submit {
-    input[type="submit"] {
-      background: themed("color-tag-artist");
-      font-size: 1.25rem;
-      padding: 0.25rem 1rem;
-      margin: 0.5rem;
+  // Spans the full height, so the separator reaches the bottom; the nav inside it is what sticks
+  .settings-sidebar {
+    grid-area: sidebar;
+
+    padding: 0.5rem 0.75rem;
+    box-shadow: inset 0px -0.25rem 0.25rem -0.25rem theme.color("background");
+  }
+
+  .settings-nav {
+    display: flex;
+    flex-flow: column;
+    gap: 1em;
+
+    h1 {
+      font-size: 1.16667em;
+      line-height: 1.5rem;
+    }
+
+    // Match the posts searchbox
+    input[name="find"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: unset;
       border-radius: 0.25rem;
+      padding: 0.5rem;
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1rem;
+      height: 2rem; // Inputs ignore line-height below the font's natural height; posts uses a textarea
+    }
 
-      &:hover, &:active { background: themed("color-tag-artist-alt"); }
+    // Match the posts mode menu
+    select {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 0.25rem;
+      padding: 0.5em;
+      font-family: inherit;
+      font-size: 1.05em;
     }
   }
-}
 
+  .settings-nav-list {
+    display: none;
+    flex-flow: column;
+    list-style: none;
+    margin: 0;
 
+    a {
+      display: block;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.25rem;
+      font-size: 1rem;
+      line-height: 1rem;
 
-
-// Tabs section
-tabs-menu {
-  margin-top: 0.5rem;
-  display: flex;
-  width: 100%;
-  max-width: 50rem;
-  flex-wrap: wrap;
-
-  // TODO Smooth drag when overflowing
-  overflow: auto;
-
-  & > button {
-    background: unset;
-    color: themed("color-link");
-    padding: 0.5rem 1rem;
-    border-bottom: 2px solid themed("color-section");
-    font-size: 1rem;
-    line-height: 1rem;
-
-    &.active {
-      background: themed("color-section");
-      border-radius: 0.25rem 0.25rem 0 0;
-      &:first-child {
-        border-bottom-left-radius: 0.25rem;
+      &[aria-current="true"] {
+        background: theme.color("section");
+        color: theme.color("text");
       }
     }
   }
 
-  span.spacer {
-    flex: 1;
-    border-bottom: 2px solid themed("color-section");
+  .settings-nav-select {
+    display: flex;
+    gap: 0.5rem;
   }
 
-  input[name="search"] {
-    border-radius: 0 0 0.25rem 0.25rem;
-    font-size: 1rem;
-    line-height: 1rem;
-    padding: 0.25rem;
-    width: 100%;
-    box-sizing: border-box;
+  .settings-content {
+    grid-area: content;
+
+    display: flex;
+    flex-flow: column;
+
+    // Imported from #page, same as the posts#index content area
+    padding: 0.5rem 0.25rem theme.get("content-padding-bottom");
+    border-radius: 0; // Reset .simple_form
+    background-color: theme.color("foreground");
+    background-image: theme.image("foreground");
+    background-position: theme.image("foreground-position");
+    background-repeat: theme.image("foreground-repeat");
+    background-size: theme.image("foreground-size");
+
+    & > * { max-width: 50rem; }
   }
-}
+
+  .settings-section {
+    display: flex;
+    flex-flow: column;
+  }
+
+  .settings-no-results {
+    padding: 0.5rem;
+    color: theme.color("text-muted");
+  }
 
 
-// Tabs structure
-tabs-content {
-  display: flex;
-  flex-flow: column;
-  max-width: 50rem;
-
-  tab-group {
-    display: none;
-    &.active { display: flex; }
+  // Rows
+  settings-group {
+    display: flex;
 
     font-size: 1rem;
     line-height: 1rem;
     padding: 0.5rem 0.75rem 0.5rem;
     margin: 0.5rem 0 0;
 
-    background: themed("color-section-lighten-5");
+    background: theme.color("section-lighten-5");
     border-radius: 0.25rem 0.25rem 0 0;
   }
 
-  tab-entry {
-    display: none !important;
-    &.active { display: grid !important; }
-    &.flex.active { display: flex !important; }
+  settings-entry {
+    display: grid;
     grid-template-areas: "head" "body" "hint";
     grid-template-columns: 1fr;
 
     align-items: center;
     gap: 0.25rem;
 
-    background: themed("color-section");
+    background: theme.color("section");
     padding: 0.5rem;
-    
-    tab-head {
+
+    settings-head {
       grid-area: head;
       margin-left: 0.25em;
       font-size: 0.85rem;
@@ -126,27 +166,22 @@ tabs-content {
       label { font-weight: normal; }
     }
 
-    tab-body {
+    settings-body {
       grid-area: body;
     }
 
-    tab-hint {
+    settings-hint {
       grid-area: hint;
 
       font-size: 90%;
-      color: themed("color-text-muted");
+      color: theme.color("text-muted");
     }
 
     &.inline {
       grid-template-areas: "head body" "hint hint";
       grid-template-columns: 2fr 1fr;
 
-      tab-body { justify-self: end; }
-    }
-
-    &.blocky {
-      grid-template-areas: "body";
-      grid-template-columns: 1fr;
+      settings-body { justify-self: end; }
     }
 
     &.bigtext {
@@ -154,7 +189,7 @@ tabs-content {
       grid-template-areas: "head" "body" "hint";
     }
 
-    &.with-button tab-body {
+    &.with-button settings-body {
       display: grid;
       grid-template-columns: 1fr;
       a.st-button {
@@ -162,7 +197,7 @@ tabs-content {
       }
     }
 
-    &.with-buttons tab-body {
+    &.with-buttons settings-body {
       display: grid;
       grid-template-columns: 1fr 4rem;
 
@@ -174,29 +209,55 @@ tabs-content {
       }
     }
   }
-}
 
-tab-submit {
-  position: sticky;
-  bottom: 0;
+  settings-submit {
+    position: sticky;
+    bottom: 0;
 
-  background: themed("color-section");
-  border-radius: 0.25rem;
-  width: min-content;
-  margin-top: 0.5rem;
-}
+    background: theme.color("section");
+    border-radius: 0.25rem;
+    width: min-content;
+    margin-top: 0.5rem;
 
-@include window-larger-than(50rem) {
-  tabs-menu {
-    input[name="search"] {
-      width: unset;
-      border-radius: 0.25rem 0.25rem 0.25rem 0;
-      border-bottom: 2px solid themed("color-section");
+    input[type="submit"] {
+      background: theme.color("tag-artist");
+      font-size: 1.25rem;
+      padding: 0.25rem 1rem;
+      margin: 0.5rem;
+      border-radius: 0.25rem;
+
+      &:hover, &:active { background: theme.color("tag-artist-alt"); }
     }
   }
 
-  tabs-content {
-    tab-entry {
+
+  @include breakpoints.desktop {
+    .settings-layout {
+      grid-template-areas: "sidebar content";
+      grid-template-columns: 16rem minmax(0, 1fr);
+      grid-template-rows: 1fr;
+    }
+
+    .settings-sidebar {
+      box-shadow: inset -0.25rem 0px 0.25rem -0.25rem theme.color("background");
+      padding: 0.25rem 0.75rem 0.5rem 0.5rem;
+    }
+
+    // Unlike posts#index, the navigation stays in view while scrolling
+    .settings-nav {
+      position: sticky;
+      top: 0.25rem;
+    }
+
+    .settings-content {
+      border-radius: 0 0.25rem 0.25rem 0;
+      padding: 0.5rem 0.75rem theme.get("content-padding-bottom");
+    }
+
+    .settings-nav-list { display: flex; }
+    .settings-nav-select { display: none; }
+
+    settings-entry {
       grid-template-areas: "head body" ". hint";
       grid-template-columns: 1fr 1fr;
       &.inline {
@@ -204,5 +265,31 @@ tab-submit {
         grid-template-columns: 8fr 7fr 1fr;
       }
     }
+  }
+}
+
+// Page shell, copied from posts#index: the theme's foreground is projected
+// onto the content area, leaving the sidebar on a flat background.
+body.c-users.a-settings,
+body.c-users.a-edit {
+  #page {
+    background: theme.color("foreground");
+    padding: 0;
+  }
+
+  // Makes the content area take up the full height of the page
+  #page, #c-users, #a-edit {
+    display: flex;
+    flex-flow: column;
+    flex: 1;
+  }
+
+  #page #news { margin: 0; }
+}
+
+// Sticky header offset
+body[data-th-stickyheader=true] #c-users #a-edit .settings-nav {
+  @include breakpoints.desktop {
+    top: 4.25rem;
   }
 }

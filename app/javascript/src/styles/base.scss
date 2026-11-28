@@ -1,16 +1,13 @@
-@import "base/breakpoints";
+@use "themes"; // Emits all theme definitions
+
 @import "base/functions";
-@import "base/palette";
-@import "base/themable"; //Drags in themes automatically
 @import "base/colors";
-@import "base/vars";
 @import "base/reset";
 @import "base/base";
 @import "base/links";
 @import "base/fonts";
 @import "base/logos";
 
-@import "common/standard_variables";
 @import "common/standard_elements";
 
 @import "common/footer";
@@ -19,6 +16,7 @@
 @import "common/autocomplete.scss";
 @import "common/blacklists.scss";
 @import "common/containers.scss";
+@import "common/copy_button.scss";
 @import "common/comment_container";
 @import "common/diffs.scss";
 @import "common/dtext.scss";
@@ -39,7 +37,9 @@
 @import "common/user_styles.scss";
 @import "common/voting.scss";
 
+@import "components/forum_topic_row_component.scss";
 @import "components/karma_badge.scss";
+@import "components/mobile_tabs.scss";
 @import "components/paginator_component.scss";
 @import "components/post_replacement_card_component.scss";
 @import "components/post_thumbnail_component.scss";
@@ -52,6 +52,7 @@
 @import "views/automod_rules/automod_rules";
 @import "views/bans/bans";
 @import "views/forum_posts/forum_posts";
+@import "views/forums/forums";
 @import "views/help/help";
 @import "views/maintenance/maintenance";
 @import "views/mascots/mascots";
@@ -76,6 +77,7 @@
 
 @import "specific/admin_dashboards.scss";
 @import "specific/api_keys.scss";
+@import "specific/user_sessions.scss";
 @import "specific/oauth_applications.scss";
 @import "specific/artists.scss";
 @import "specific/avoid_posting.scss";

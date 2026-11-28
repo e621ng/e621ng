@@ -14,17 +14,17 @@ RSpec.describe EmailBlacklist do
   # after_destroy :invalidate_cache
   # ---------------------------------------------------------------------------
   describe "cache invalidation" do
-    it "clears the banned_emails cache after create" do
+    it "clears the banned emails cache after create" do
       allow(Cache).to receive(:delete)
       create(:email_blacklist)
-      expect(Cache).to have_received(:delete).with("banned_emails").at_least(:once)
+      expect(Cache).to have_received(:delete).with(EmailBlacklist::BANNED_CACHE_KEY).at_least(:once)
     end
 
-    it "clears the banned_emails cache after destroy" do
+    it "clears the banned mails cache after destroy" do
       entry = create(:email_blacklist)
       allow(Cache).to receive(:delete)
       entry.destroy!
-      expect(Cache).to have_received(:delete).with("banned_emails").at_least(:once)
+      expect(Cache).to have_received(:delete).with(EmailBlacklist::BANNED_CACHE_KEY).at_least(:once)
     end
   end
 
@@ -37,13 +37,13 @@ RSpec.describe EmailBlacklist do
     it "marks users with a matching email domain as unverified" do
       user = create(:user, email: "someone@blacklisted.example.com")
       create(:email_blacklist, domain: domain)
-      expect(user.reload.email_verification_key).to eq("1")
+      expect(user.reload.is_verified?).to be(false)
     end
 
     it "does not affect users with a different email domain" do
       user = create(:user, email: "someone@safe.example.com")
       create(:email_blacklist, domain: domain)
-      expect(user.reload.email_verification_key).not_to eq("1")
+      expect(user.reload.is_verified?).to be(true)
     end
 
     it "skips unverification when the matching user count exceeds the threshold" do
@@ -53,7 +53,7 @@ RSpec.describe EmailBlacklist do
 
       create(:email_blacklist, domain: domain)
 
-      expect(user.reload.email_verification_key).not_to eq("1")
+      expect(user.reload.is_verified?).to be(true)
     end
   end
 end

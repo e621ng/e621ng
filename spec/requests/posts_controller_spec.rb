@@ -19,10 +19,10 @@ RSpec.describe PostsController do
       expect(response).to have_http_status(:ok)
     end
 
-    it "returns a posts collection in the legacy format" do
+    it "returns a posts collection in the legacy format when v1 is requested" do
       create(:post)
 
-      get posts_path(format: :json)
+      get posts_path(format: :json), params: { v1: "true" }
       expect(response).to have_http_status(:ok)
 
       body = response.parsed_body
@@ -30,10 +30,10 @@ RSpec.describe PostsController do
       expect(body["posts"].first).to include("id", "file", "score", "tags")
     end
 
-    it "returns a post collection in the default v2 format" do
+    it "returns a post collection in the new format by default" do
       create(:post)
 
-      get posts_path(format: :json), params: { v2: "true" }
+      get posts_path(format: :json)
       expect(response).to have_http_status(:ok)
 
       body = response.parsed_body
@@ -42,10 +42,10 @@ RSpec.describe PostsController do
       expect(body.first["tags"]).to be_an(Array)
     end
 
-    it "returns a post collection in the extended v2 format when requested" do
+    it "returns a post collection in the extended format when requested" do
       create(:post)
 
-      get posts_path(format: :json), params: { v2: "true", mode: "extended" }
+      get posts_path(format: :json), params: { mode: "extended" }
       expect(response).to have_http_status(:ok)
 
       body = response.parsed_body
@@ -56,15 +56,22 @@ RSpec.describe PostsController do
       expect(body.first["tags"]["general"]).to be_an(Array)
     end
 
-    it "returns a post collection in the thumbnail v2 format when requested" do
+    it "returns a post collection in the thumbnail format when requested" do
       create(:post)
 
-      get posts_path(format: :json), params: { v2: "true", mode: "thumbnail" }
+      get posts_path(format: :json), params: { mode: "thumbnail" }
       expect(response).to have_http_status(:ok)
 
       body = response.parsed_body
       expect(body).to be_an(Array)
       expect(body.first).to include("id", "tags", "rating", "file_ext", "uploader_id")
+    end
+
+    it "ignores the retired v2 param" do
+      create(:post)
+
+      get posts_path(format: :json), params: { v2: "true" }
+      expect(response.parsed_body).to be_an(Array)
     end
 
     context "with a md5 param matching a post" do
@@ -75,8 +82,14 @@ RSpec.describe PostsController do
         expect(response).to redirect_to(post_path(post))
       end
 
-      it "returns the wrapped post as JSON" do
+      it "returns the post as JSON" do
         get posts_path(md5: post.md5, format: :json)
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include("id" => post.id, "files" => be_a(Hash))
+      end
+
+      it "returns the wrapped post as JSON when v1 is requested" do
+        get posts_path(md5: post.md5, format: :json), params: { v1: "true" }
         expect(response).to have_http_status(:ok)
         expect(response.parsed_body).to include("post" => hash_including("id" => post.id))
       end
@@ -105,6 +118,35 @@ RSpec.describe PostsController do
       it "returns 422 for JSON" do
         get posts_path(format: :json)
         expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
+    context "when the search exceeds the OpenSearch clause limit" do
+      let(:error) { OpenSearch::Transport::Transport::Errors::BadRequest.new('[400] {"error":{"type":"query_shard_exception","reason":"failed to create query: maxClauseCount is set to 1024"}}') }
+
+      before { allow(Post).to receive(:tag_match).and_raise(error) }
+
+      it "returns 422 for HTML" do
+        get posts_path
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "returns 422 for JSON" do
+        get posts_path(format: :json)
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "does not write an exception log" do
+        expect { get posts_path }.not_to change(ExceptionLog, :count)
+      end
+    end
+
+    context "when OpenSearch rejects the search for another reason" do
+      before { allow(Post).to receive(:tag_match).and_raise(OpenSearch::Transport::Transport::Errors::BadRequest.new("[400] parsing_exception")) }
+
+      it "returns 500" do
+        get posts_path(format: :json)
+        expect(response).to have_http_status(:internal_server_error)
       end
     end
   end
@@ -160,7 +202,7 @@ RSpec.describe PostsController do
     it "returns a JSON body containing the post id" do
       get post_path(post, format: :json)
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to include("post" => hash_including("id" => post.id))
+      expect(response.parsed_body).to include("id" => post.id)
     end
 
     it "returns 404 for a non-existent post" do
@@ -183,6 +225,86 @@ RSpec.describe PostsController do
       end
     end
 
+    context "with a legacy flash post" do
+      let(:post) { create(:post, file_ext: "swf") }
+      let(:content) { Nokogiri::HTML(response.body).at_css("#image-container") }
+
+      before { get post_path(post) }
+
+      it "offers a download link instead of embedding the file" do
+        expect(content.css("object, embed")).to be_empty
+        expect(content.at_css("a")["href"]).to eq(post.download_url)
+      end
+    end
+
+    context "with a deleted non-media post viewed by staff" do
+      let(:post) { create(:post, file_ext: "swf", is_deleted: true) }
+
+      it "links to the protected file URL" do
+        sign_in_as create(:admin_user)
+        get post_path(post)
+        link = Nokogiri::HTML(response.body).at_css("#image-container a")
+        expect(link["href"]).to include("/deleted/").and include(post.md5).and include("auth=")
+      end
+    end
+
+    context "with a pending flag" do
+      # Members older than 3 days bypass the :REJ_NEWBIE throttle gate on post_flag creation.
+      let(:flagger) { create(:user, created_at: 4.days.ago) }
+      let(:uploader) { create(:user) }
+      let(:post) { create(:post, uploader: uploader) }
+      let(:details) { Nokogiri::HTML(response.body).at_css(".notice-flagged details.flag-notice-details") }
+
+      before { CurrentUser.scoped(flagger) { create(:post_flag, post: post) } }
+
+      it "renders the notice collapsed for anonymous visitors" do
+        get post_path(post)
+        expect(details).to be_present
+        expect(details["open"]).to be_nil
+        expect(details.at_css("summary").text).to include("This post was flagged for review")
+      end
+
+      it "still renders the flag reason inside the collapsed notice" do
+        get post_path(post)
+        expect(details.at_css("li[data-post-flag-id]").text).to include(post.flags.last.reason)
+      end
+
+      it "renders the notice collapsed for an unrelated member" do
+        sign_in_as create(:user)
+        get post_path(post)
+        expect(details["open"]).to be_nil
+      end
+
+      {
+        "staff" => -> { create(:janitor_user) },
+        "the flagger" => -> { flagger },
+        "the uploader" => -> { uploader },
+      }.each do |label, viewer|
+        it "renders the notice expanded for #{label}" do
+          sign_in_as instance_exec(&viewer)
+          get post_path(post)
+          expect(details["open"]).not_to be_nil
+        end
+      end
+
+      it "renders the notice expanded for a linked artist" do
+        linked = create(:user)
+        artist = create(:artist, linked_user_id: linked.id)
+        post.update!(tag_string: "#{post.tag_string} #{artist.name}")
+        sign_in_as linked
+        get post_path(post)
+        expect(details["open"]).not_to be_nil
+      end
+
+      it "keeps the deleted notice uncollapsed" do
+        post.delete!("test deletion")
+        get post_path(post)
+        html = Nokogiri::HTML(response.body)
+        expect(html.at_css(".notice-deleted")).to be_present
+        expect(html.at_css(".notice-deleted details")).to be_nil
+      end
+    end
+
     it "doesn't crash when pool_id is an array" do
       get post_path(post), params: { pool_id: ["49413"] }
       assert_response :success
@@ -191,6 +313,98 @@ RSpec.describe PostsController do
     it "doesn't crash when post_set_id is an array" do
       get post_path(post), params: { post_set_id: ["12345"] }
       assert_response :success
+    end
+
+    describe "artist subscribe banners" do
+      let(:member) { create(:user) }
+      let(:links) { Nokogiri::HTML(response.body).css("#post-artist-subscribe .subscribe-banner-name a") }
+      let(:banners) { links.map { |link| link.xpath("text()").text.strip } }
+
+      # Verified artists with low post counts, plus unlinked artists with high ones
+      let!(:artist_post) do
+        verified = Array.new(3) { |i| "verified#{i}_(artist)" }
+        plain = Array.new(3) { |i| "plain#{i}_(artist)" }
+        verified.each { |name| create(:artist, name: name, linked_user: create(:user)) }
+        create(:artist, name: plain.first)
+        counts = verified.each_with_index.to_h { |name, i| [name, (i + 1) * 10] }
+        counts.merge!(plain.each_with_index.to_h { |name, i| [name, (i + 1) * 1000] })
+        artist_post_with(counts)
+      end
+
+      def artist_post_with(counts)
+        created = create(:post, tag_string: "#{counts.keys.join(' ')} solo")
+        counts.each { |name, count| Tag.where(name: name).update_all(category: Tag.categories.artist, post_count: count) }
+        created
+      end
+
+      it "shows verified artists first, then the artists with the most posts, up to the limit" do
+        sign_in_as member
+        get post_path(artist_post)
+        expect(banners).to eq(%w[verified2_(artist) verified1_(artist) verified0_(artist) plain2_(artist) plain1_(artist)])
+      end
+
+      it "marks only the artists linked to the uploader with the chexagon icon" do
+        Artist.find_by(name: "verified1_(artist)").update_columns(linked_user_id: artist_post.uploader_id)
+        sign_in_as member
+        get post_path(artist_post)
+        expect(links.map { |link| link.at_css("svg.chexagon").present? }).to eq([false, true, false, false, false])
+      end
+
+      it "shows verified artists without the icon when the uploader is not linked to them" do
+        sign_in_as member
+        get post_path(artist_post)
+        expect(links.css("svg.chexagon")).to be_empty
+      end
+
+      it "reflects the member's subscriptions" do
+        sub = create(:tag_subscription, user: member, tag: Tag.find_by(name: "plain2_(artist)"))
+        sign_in_as member
+        get post_path(artist_post)
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.css(%(a.tag-subscription-toggle[data-subscribed="true"])).pluck("href")).to eq([tag_subscription_path(sub)])
+        expect(doc.css(%(a.tag-subscription-toggle[data-subscribed="false"])).size).to eq(4)
+      end
+
+      it "loads the subscriptions and the subscriber counts in one query each" do
+        sign_in_as member
+        queries = []
+        callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?(%(FROM "tag_subscriptions")) }
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get post_path(artist_post) }
+        expect(queries.size).to eq(2)
+        expect(queries.count { |sql| sql.include?("COUNT(") }).to eq(1)
+      end
+
+      it "shows each artist's subscriber count" do
+        create_list(:tag_subscription, 2, tag: Tag.find_by(name: "plain2_(artist)"))
+        sign_in_as member
+        get post_path(artist_post)
+        counts = Nokogiri::HTML(response.body).css("#post-artist-subscribe .tag-subscriber-count")
+        expect(counts.map(&:text)).to eq((["0 subscribers"] * 3) + ["2 subscribers", "0 subscribers"])
+      end
+
+      it "is hidden from anonymous users" do
+        get post_path(artist_post)
+        expect(response.body).not_to include("post-artist-subscribe")
+      end
+
+      it "is hidden from blocked users" do
+        sign_in_as create(:banned_user)
+        get post_path(artist_post)
+        expect(response.body).not_to include("post-artist-subscribe")
+      end
+
+      it "is hidden on posts without artist tags" do
+        sign_in_as member
+        get post_path(create(:post, tag_string: "solo"))
+        expect(response.body).not_to include("post-artist-subscribe")
+      end
+
+      it "is hidden on posts with only placeholder artist tags" do
+        placeholder_post = artist_post_with("unknown_artist" => 5000)
+        sign_in_as member
+        get post_path(placeholder_post)
+        expect(response.body).not_to include("post-artist-subscribe")
+      end
     end
   end
 
@@ -209,7 +423,7 @@ RSpec.describe PostsController do
     it "returns a JSON body containing the post id" do
       get show_seq_post_path(post, format: :json)
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to include("post" => hash_including("id" => post.id))
+      expect(response.parsed_body).to include("id" => post.id)
     end
 
     context "when the post is not visible due to lockdown" do
@@ -247,10 +461,10 @@ RSpec.describe PostsController do
         expect(response.location).to match(%r{/posts/\d+})
       end
 
-      it "returns a wrapped post as JSON" do
+      it "returns a post as JSON" do
         get random_posts_path(format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body).to include("post" => hash_including("id"))
+        expect(response.parsed_body).to include("id")
       end
     end
 
@@ -295,7 +509,7 @@ RSpec.describe PostsController do
       it "returns the updated post as JSON" do
         put post_path(post, format: :json), params: valid_params
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body).to include("post" => hash_including("id" => post.id))
+        expect(response.parsed_body).to include("id" => post.id)
       end
 
       context "when the post edit throttle is exceeded" do

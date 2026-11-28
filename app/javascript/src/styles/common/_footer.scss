@@ -1,3 +1,6 @@
+@use "colors/theme";
+@use "base/breakpoints";
+
 footer.footer-wrapper {
   background: var(--color-foreground);
   margin-top: 1rem;
@@ -28,7 +31,7 @@ footer.footer-wrapper {
       // Aligning the logo with the line below
       margin-right: -3.25rem;
 
-      background: themed("color-background") themed("image-background");
+      background: theme.color("background") theme.image("background");
       border-radius: 25%;
       padding: 0.5rem;
     }
@@ -63,7 +66,7 @@ footer.footer-wrapper {
 
 // Desktop-ish
 footer.footer-wrapper {
-  @include window-larger-than(450px) {
+  @include breakpoints.above(500px) {
     .footer-grid {
       grid-template-areas: "logo left right";
       padding: 1rem 0;
@@ -80,5 +83,10 @@ footer.footer-wrapper {
         margin-right: unset;
       }
     }
+  }
+
+  @include breakpoints.desktop {
+    border-radius: 0.25rem 0.25rem 0 0;
+    margin: 1rem 1rem 0;
   }
 }

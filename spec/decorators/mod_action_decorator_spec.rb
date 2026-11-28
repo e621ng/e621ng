@@ -147,6 +147,11 @@ RSpec.describe ModActionDecorator do
         expect(desc).to include("old_artist", "new_artist")
       end
 
+      it "artist_page_rename escapes reserved characters in the links" do
+        desc = decorate(:artist_page_rename, { "old_name" => "what?", "new_name" => "new_artist" }).format_description
+        expect(desc).to include('"what?":/a/what%3F', '"new_artist":/a/new_artist')
+      end
+
       it "artist_page_lock includes artist page" do
         desc = decorate(:artist_page_lock, { "artist_page" => "myartist" }).format_description
         expect(desc).to include("myartist")
@@ -226,6 +231,17 @@ RSpec.describe ModActionDecorator do
       it "admin_user_delete includes user link" do
         desc = decorate("admin_user_delete", { "user_id" => target_user.id }).format_description
         expect(desc).to include(target_user.name)
+      end
+
+      it "password_reset with credentials_revoked mentions the revocation" do
+        desc = decorate(:password_reset, { "user_id" => target_user.id, "invalidated" => true, "credentials_revoked" => true }).format_description
+        expect(desc).to include("revoked their API keys and app access")
+      end
+
+      it "password_reset from before credentials_revoked keeps the old text" do
+        desc = decorate(:password_reset, { "user_id" => target_user.id, "invalidated" => true }).format_description
+        expect(desc).to include("invalidated their old password")
+        expect(desc).not_to include("revoked")
       end
 
       it "user_ban with negative duration describes a permanent ban" do
@@ -699,6 +715,30 @@ RSpec.describe ModActionDecorator do
       it "report_reason_delete includes reason and user link" do
         desc = decorate(:report_reason_delete, { "reason" => "Spam", "user_id" => target_user.id }).format_description
         expect(desc).to include("Spam", target_user.name)
+      end
+    end
+
+    context "with upload_url_rule actions" do
+      let(:values) { { "label" => "Sample", "pattern" => "a/sample/", "replacement" => "a/full/", "handling" => "block", "enabled" => true } }
+
+      it "upload_url_rule_create includes label, handling, pattern and replacement" do
+        desc = decorate(:upload_url_rule_create, values).format_description
+        expect(desc).to include("Sample", "block", "a/sample/", "a/full/")
+      end
+
+      it "upload_url_rule_update includes the previous values when they changed" do
+        desc = decorate(:upload_url_rule_update, values.merge("old_label" => "Sample", "old_pattern" => "a/thumb/", "old_replacement" => "a/full/", "old_handling" => "recommend")).format_description
+        expect(desc).to include("a/sample/", "a/thumb/", "recommend")
+      end
+
+      it "upload_url_rule_update notes a disabled rule and omits unchanged previous values" do
+        desc = decorate(:upload_url_rule_update, values.merge("enabled" => false, "old_label" => "Sample", "old_pattern" => "a/sample/", "old_replacement" => "a/full/", "old_handling" => "block")).format_description
+        expect(desc).to include("disabled")
+        expect(desc).not_to include("Previously")
+      end
+
+      it "upload_url_rule_delete includes the label" do
+        expect(decorate(:upload_url_rule_delete, values).format_description).to include("Sample")
       end
     end
 

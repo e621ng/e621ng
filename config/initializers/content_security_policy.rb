@@ -14,7 +14,7 @@ Rails.application.configure do
     # legacy CSP2 browsers that ignore strict-dynamic.
 
     # TODO: Temporarily disabled. Re-enable after resolving the issue with CF email obfuscation breaking upon the CSP.
-    policy.script_src :self, :strict_dynamic, "rv.e621.net", "https://www.google.com/recaptcha/", "https://www.gstatic.com/recaptcha/", "https://www.recaptcha.net/", "https://assets.freespeechcoalition.com", "https://op.dragonfru.it/"
+    policy.script_src :self, :strict_dynamic, "rv.e621.net", "https://challenges.cloudflare.com", "https://assets.freespeechcoalition.com", "https://op.dragonfru.it/"
     policy.script_src(*policy.script_src, :unsafe_eval) if Rails.env.development?
 
     policy.style_src :self, :unsafe_inline
@@ -23,10 +23,10 @@ Rails.application.configure do
     policy.connect_src :self, "rv.e621.net", "op.dragonfru.it", "static1.e621.net", "static1.e926.net", "api.freespeechcoalition.com"
     policy.connect_src(*policy.connect_src, "ws://localhost:3036", "http://localhost:3036", "http://host.docker.internal:8000") if Rails.env.development?
 
-    policy.object_src  :self, "static1.e621.net", "static1.e926.net"
+    policy.object_src  :none
     policy.media_src   :self, "static1.e621.net", "static1.e926.net"
     policy.frame_ancestors :none
-    policy.frame_src   "https://www.google.com/recaptcha/", "https://www.recaptcha.net/"
+    policy.frame_src   "https://challenges.cloudflare.com"
     policy.font_src    :self
     policy.img_src     :self, :data, "static1.e621.net", "static1.e926.net", "rv.e621.net"
     policy.child_src   :none

@@ -497,6 +497,8 @@
 
     fillField(parentID, 'parent');
     fillField(description, 'description');
+    // Tag-locked site: prefill its required tags before the URL import, which dedups against them.
+    if (UploadData.requiredTags.length) importTags(UploadData.requiredTags.join(" "), "other");
     fillTags();
     fillRating();
     if (params.has('sources')) {
@@ -603,7 +605,9 @@
 
     if (outcome.kind === 'success') {
       allowNavigate = true;
-      ToastManager.notice('Post uploaded successfully.');
+      // With asynchronous processing the server sends us to the upload's status page instead of the post.
+      const queued = String(outcome.body.location).startsWith('/uploads/');
+      ToastManager.notice(queued ? 'Upload received, processing…' : 'Post uploaded successfully.');
       location.assign(outcome.body.location);
       return;
     }

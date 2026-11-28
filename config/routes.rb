@@ -19,6 +19,9 @@ Rails.application.routes.draw do
   require "sidekiq/cron/web"
 
   mount Sidekiq::Web => "/sidekiq", constraints: AdminRouteConstraint.new, as: "sidekiq"
+  # Admins whose login is too old to reach the mount above re-confirm their password.
+  get "sidekiq(/*path)", constraints: AdminRouteConstraint.new(require_reauth: false),
+                         to: redirect { |_params, req| Rails.application.routes.url_helpers.confirm_password_session_path(url: req.fullpath) }
 
   namespace :staff do
     # Staff wikis and files
@@ -203,6 +206,7 @@ Rails.application.routes.draw do
       post :add_by_ids
       post :add_by_tags
       post :remove_by_ids
+      post :clear_posts
     end
   end
 
@@ -279,6 +283,7 @@ Rails.application.routes.draw do
     resource :visit, controller: "forum_topic_visits"
   end
   resources :forum_categories
+  resources :forums, only: %i[index show]
   resources :help_pages, controller: "help", path: "help" do
     collection do
       get :list
@@ -288,6 +293,11 @@ Rails.application.routes.draw do
   resources :upload_whitelists, except: %i[show] do
     collection do
       get :is_allowed
+    end
+  end
+  resources :upload_url_rules, except: %i[show] do
+    collection do
+      get :check
     end
   end
   resources :email_blacklists, only: %i[new create destroy index]
@@ -336,6 +346,7 @@ Rails.application.routes.draw do
   end
   resources :deleted_posts, only: %i[index]
   resources :p, only: %i[show], controller: "posts_short"
+  get "/a/:name" => "artists_short#show", as: :short_artist, format: false, constraints: { name: /.+/ }
   resources :posts, only: %i[index show update] do
     resources :replacements, only: %i[index new create], controller: "post_replacements"
     resource :votes, controller: "post_votes", only: %i[create destroy]
@@ -388,6 +399,11 @@ Rails.application.routes.draw do
       post :verify_totp
     end
   end
+  resources :user_sessions, path: "session/active", only: %i[index destroy] do
+    collection do
+      delete :revoke_others
+    end
+  end
   resources :stats, only: %i[index]
   resources :tags, constraints: id_name_constraint do
     resource :correction, only: %i[new create show], controller: "tag_corrections"
@@ -411,7 +427,11 @@ Rails.application.routes.draw do
   end
   resource :tag_implication_request, only: %i[new create]
   resources :upload_karma_events, only: :index
-  resources :uploads
+  resources :uploads do
+    collection do
+      get :preview
+    end
+  end
   resources :users do
     resource :password, only: %i[edit], controller: "maintenance/user/passwords"
 
@@ -497,7 +517,11 @@ Rails.application.routes.draw do
       get :visit
     end
   end
-  resources :tag_subscriptions, only: %i[index create destroy]
+  resources :tag_subscriptions, only: %i[index create destroy] do
+    collection do
+      get :visit
+    end
+  end
   resources :post_set_maintainers do
     member do
       get :approve
@@ -556,8 +580,8 @@ Rails.application.routes.draw do
   get "/favorite" => redirect { |_params, req| "/favorites?page=#{req.params[:page]}" }
   get "/favorite/index" => redirect { |_params, req| "/favorites?page=#{req.params[:page]}" }
 
-  get "/forum" => redirect { |_params, req| "/forum_topics?page=#{req.params[:page]}" }
-  get "/forum/index" => redirect { |_params, req| "/forum_topics?page=#{req.params[:page]}" }
+  get "/forum" => redirect("/forums")
+  get "/forum/index" => redirect("/forums")
   get "/forum/show/:id" => redirect { |_params, req| "/forum_posts/#{req.params[:id]}?page=#{req.params[:page]}" }
   get "/forum/search" => redirect("/forum_posts/search")
 
@@ -637,6 +661,7 @@ Rails.application.routes.draw do
   get "/static/furid" => "static#furid", as: "furid"
   get "/meta_searches/tags" => "meta_searches#tags", :as => "meta_searches_tags"
   get "/robots.txt" => "static#robots", as: :robots
+  get "/sitemap.xml.gz" => "static#sitemap", as: :sitemap, format: false
 
   # Load balancer health checks
   get "status" => "rails/health#show", as: :rails_health_check

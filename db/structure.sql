@@ -895,7 +895,9 @@ CREATE TABLE public.forum_categories (
     cat_order integer,
     can_view integer DEFAULT 20 NOT NULL,
     can_create integer DEFAULT 20 NOT NULL,
-    can_reply integer DEFAULT 20 NOT NULL
+    can_reply integer DEFAULT 20 NOT NULL,
+    color character varying,
+    landing_topic_count integer DEFAULT 5 NOT NULL
 );
 
 
@@ -966,7 +968,8 @@ CREATE TABLE public.forum_posts (
     updated_at timestamp without time zone NOT NULL,
     creator_ip_addr inet,
     warning_type integer,
-    warning_user_id integer
+    warning_user_id integer,
+    vote_score numeric
 );
 
 
@@ -1073,7 +1076,8 @@ CREATE TABLE public.forum_topics (
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
     category_id integer DEFAULT 0 NOT NULL,
-    creator_ip_addr inet NOT NULL
+    creator_ip_addr inet NOT NULL,
+    last_bumped_at timestamp without time zone NOT NULL
 );
 
 
@@ -2111,7 +2115,8 @@ CREATE TABLE public.saved_searches (
     last_seen_post_id bigint,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    is_subscription boolean DEFAULT false NOT NULL
+    is_subscription boolean DEFAULT false NOT NULL,
+    site_watermarks jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 
@@ -2826,6 +2831,44 @@ ALTER SEQUENCE public.upload_karma_events_id_seq OWNED BY public.upload_karma_ev
 
 
 --
+-- Name: upload_url_rules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upload_url_rules (
+    id bigint NOT NULL,
+    label character varying NOT NULL,
+    pattern character varying NOT NULL,
+    replacement character varying DEFAULT ''::character varying NOT NULL,
+    message character varying DEFAULT ''::character varying NOT NULL,
+    handling character varying NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    creator_id bigint NOT NULL,
+    updater_id bigint NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: upload_url_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.upload_url_rules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: upload_url_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.upload_url_rules_id_seq OWNED BY public.upload_url_rules.id;
+
+
+--
 -- Name: upload_whitelists; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2884,7 +2927,20 @@ CREATE TABLE public.uploads (
     file_size integer,
     image_width integer,
     image_height integer,
-    description text DEFAULT ''::text NOT NULL
+    description text DEFAULT ''::text NOT NULL,
+    processing_step text,
+    error_message text,
+    warning_messages text,
+    is_animated boolean DEFAULT false NOT NULL,
+    duration numeric,
+    has_sound boolean DEFAULT false NOT NULL,
+    locked_tags text,
+    locked_rating boolean DEFAULT false NOT NULL,
+    as_pending boolean DEFAULT false NOT NULL,
+    submitted_tag_string text,
+    processing_started_at timestamp without time zone,
+    processed_at timestamp without time zone,
+    requeued_at timestamp without time zone
 );
 
 
@@ -3053,6 +3109,48 @@ CREATE SEQUENCE public.user_password_reset_nonces_id_seq
 --
 
 ALTER SEQUENCE public.user_password_reset_nonces_id_seq OWNED BY public.user_password_reset_nonces.id;
+
+
+--
+-- Name: user_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_sessions (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    secret_digest character varying NOT NULL,
+    site character varying NOT NULL,
+    remember boolean DEFAULT false NOT NULL,
+    user_agent text,
+    created_ip inet,
+    last_ip inet,
+    last_seen_at timestamp(6) without time zone NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    revoked_at timestamp(6) without time zone,
+    revoked_reason character varying,
+    legacy_key character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: user_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_sessions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_sessions_id_seq OWNED BY public.user_sessions.id;
 
 
 --
@@ -3791,6 +3889,13 @@ ALTER TABLE ONLY public.upload_karma_events ALTER COLUMN id SET DEFAULT nextval(
 
 
 --
+-- Name: upload_url_rules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upload_url_rules ALTER COLUMN id SET DEFAULT nextval('public.upload_url_rules_id_seq'::regclass);
+
+
+--
 -- Name: upload_whitelists id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3830,6 +3935,13 @@ ALTER TABLE ONLY public.user_name_change_requests ALTER COLUMN id SET DEFAULT ne
 --
 
 ALTER TABLE ONLY public.user_password_reset_nonces ALTER COLUMN id SET DEFAULT nextval('public.user_password_reset_nonces_id_seq'::regclass);
+
+
+--
+-- Name: user_sessions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions ALTER COLUMN id SET DEFAULT nextval('public.user_sessions_id_seq'::regclass);
 
 
 --
@@ -4470,6 +4582,14 @@ ALTER TABLE ONLY public.upload_karma_events
 
 
 --
+-- Name: upload_url_rules upload_url_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upload_url_rules
+    ADD CONSTRAINT upload_url_rules_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: upload_whitelists upload_whitelists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4515,6 +4635,14 @@ ALTER TABLE ONLY public.user_name_change_requests
 
 ALTER TABLE ONLY public.user_password_reset_nonces
     ADD CONSTRAINT user_password_reset_nonces_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_sessions user_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions
+    ADD CONSTRAINT user_sessions_pkey PRIMARY KEY (id);
 
 
 --
@@ -5125,6 +5253,13 @@ CREATE INDEX index_forum_topic_visits_on_user_id ON public.forum_topic_visits US
 
 
 --
+-- Name: index_forum_topics_on_category_sticky_bumped; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_forum_topics_on_category_sticky_bumped ON public.forum_topics USING btree (category_id, is_sticky, last_bumped_at);
+
+
+--
 -- Name: index_forum_topics_on_creator_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5132,10 +5267,24 @@ CREATE INDEX index_forum_topics_on_creator_id ON public.forum_topics USING btree
 
 
 --
+-- Name: index_forum_topics_on_is_sticky_and_last_bumped_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_forum_topics_on_is_sticky_and_last_bumped_at ON public.forum_topics USING btree (is_sticky, last_bumped_at);
+
+
+--
 -- Name: index_forum_topics_on_is_sticky_and_updated_at; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_forum_topics_on_is_sticky_and_updated_at ON public.forum_topics USING btree (is_sticky, updated_at);
+
+
+--
+-- Name: index_forum_topics_on_last_bumped_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_forum_topics_on_last_bumped_at ON public.forum_topics USING btree (last_bumped_at);
 
 
 --
@@ -5994,6 +6143,34 @@ CREATE INDEX index_upload_karma_events_on_user_id_and_id ON public.upload_karma_
 
 
 --
+-- Name: index_upload_url_rules_on_creator_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upload_url_rules_on_creator_id ON public.upload_url_rules USING btree (creator_id);
+
+
+--
+-- Name: index_upload_url_rules_on_lower_label; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_upload_url_rules_on_lower_label ON public.upload_url_rules USING btree (lower((label)::text));
+
+
+--
+-- Name: index_upload_url_rules_on_updater_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upload_url_rules_on_updater_id ON public.upload_url_rules USING btree (updater_id);
+
+
+--
+-- Name: index_uploads_on_md5_in_flight; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_uploads_on_md5_in_flight ON public.uploads USING btree (md5) WHERE (status = ANY (ARRAY['queued'::text, 'processing'::text]));
+
+
+--
 -- Name: index_uploads_on_source; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6110,6 +6287,27 @@ CREATE INDEX index_user_name_change_requests_on_original_name ON public.user_nam
 --
 
 CREATE INDEX index_user_name_change_requests_on_user_id ON public.user_name_change_requests USING btree (user_id);
+
+
+--
+-- Name: index_user_sessions_on_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_sessions_on_expires_at ON public.user_sessions USING btree (expires_at);
+
+
+--
+-- Name: index_user_sessions_on_user_id_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_sessions_on_user_id_active ON public.user_sessions USING btree (user_id) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: index_user_sessions_on_user_id_and_legacy_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_user_sessions_on_user_id_and_legacy_key ON public.user_sessions USING btree (user_id, legacy_key) WHERE (legacy_key IS NOT NULL);
 
 
 --
@@ -6345,6 +6543,14 @@ ALTER TABLE ONLY public.oauth_access_grants
 
 
 --
+-- Name: upload_url_rules fk_rails_38414fb2f2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upload_url_rules
+    ADD CONSTRAINT fk_rails_38414fb2f2 FOREIGN KEY (creator_id) REFERENCES public.users(id);
+
+
+--
 -- Name: appeals fk_rails_3f7cd477a6; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6449,6 +6655,14 @@ ALTER TABLE ONLY public.staff_files
 
 
 --
+-- Name: upload_url_rules fk_rails_825d0f5443; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upload_url_rules
+    ADD CONSTRAINT fk_rails_825d0f5443 FOREIGN KEY (updater_id) REFERENCES public.users(id);
+
+
+--
 -- Name: tag_subscriptions fk_rails_8ba8be4046; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6486,6 +6700,14 @@ ALTER TABLE ONLY public.staff_wikis
 
 ALTER TABLE ONLY public.mascots
     ADD CONSTRAINT fk_rails_9901e810fa FOREIGN KEY (creator_id) REFERENCES public.users(id);
+
+
+--
+-- Name: user_sessions fk_rails_9fa262d742; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_sessions
+    ADD CONSTRAINT fk_rails_9fa262d742 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -6607,6 +6829,15 @@ ALTER TABLE ONLY public.oauth_access_tokens
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261120180646'),
+('20261120180642'),
+('20261117142430'),
+('20261115234800'),
+('20261112141709'),
+('20261107150000'),
+('20261107120000'),
+('20261106120000'),
+('20261103204749'),
 ('20261026161409'),
 ('20261026161404'),
 ('20261020150541'),

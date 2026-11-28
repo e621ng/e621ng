@@ -96,10 +96,9 @@ class PostReplacement < ApplicationRecord
   end
 
   ## DB!
-  # Fetches the data for the artist tags to find any that have the linked artists matching the creator.
-  # Sends a db request to look up the artist data.
+  # Names of the post's artist tags whose linked user is the replacement creator.
   def uploader_linked_artists
-    @uploader_linked_artists ||= post.artist_tags.filter_map(&:artist).select { |artist| artist.linked_user_id == creator.id }.map(&:name)
+    @uploader_linked_artists ||= post.artists_with_linked_users.select { |artist| artist.linked_user_id == creator.id }.map(&:name)
   end
 
   def self.calculate_sequence_number(post_id)
@@ -155,11 +154,25 @@ class PostReplacement < ApplicationRecord
         throw :abort
       end
 
-      download = Downloads::File.new(replacement_url_parsed)
+      begin
+        result = UploadUrlRule.evaluate(replacement_url)
+        rule_error = UploadUrlRule.block_message(result) if result&.block?
+      rescue UploadUrlRule::EvaluationError => e
+        rule_error = UploadUrlRule.failure_message(e)
+      end
+      if rule_error
+        errors.add(:replacement_url, rule_error)
+        throw :abort
+      end
+
+      download = Downloads::File.new(replacement_url_parsed, enforce_rules: true)
       file = download.download!
 
       self.replacement_file = file
       self.source = "#{source}\n" + replacement_url
+    rescue Downloads::File::RuleError => e
+      errors.add(:base, e.message)
+      throw :abort
     rescue Downloads::File::Error
       errors.add(:replacement_url, "failed to fetch file")
       throw :abort

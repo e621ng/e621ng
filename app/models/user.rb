@@ -69,6 +69,7 @@ class User < ApplicationRecord
     is_bd_staff
     is_bd_auditor
     has_cropped_avatar
+    oauth_applications_beta
   ].freeze
 
   include Danbooru::HasBitFlags
@@ -121,6 +122,9 @@ class User < ApplicationRecord
   # after_create :notify_sock_puppets
   after_create :create_user_status
   before_update :encrypt_password_on_update
+  after_update :invalidate_password_reset_nonces,
+               if: -> { saved_change_to_bcrypt_password_hash? || saved_change_to_email? }
+  after_update :revoke_sessions_on_credential_change, if: :saved_change_to_bcrypt_password_hash?
   after_save :update_cache
   after_save :clear_cropped_avatar_on_avatar_change
 
@@ -129,6 +133,7 @@ class User < ApplicationRecord
                       if: -> { saved_change_to_name? || saved_change_to_profile_about? || saved_change_to_profile_artinfo? }
 
   has_many :api_keys, dependent: :destroy
+  has_many :user_sessions, dependent: :destroy
   has_many :oauth_applications, class_name: "Doorkeeper::Application", as: :owner, dependent: :destroy
   has_one :dmail_filter
   has_one :totp, class_name: "UserTotp", dependent: :destroy
@@ -142,6 +147,7 @@ class User < ApplicationRecord
   has_many :forum_topic_visits
   has_many :note_versions, foreign_key: "updater_id"
   has_many :posts, foreign_key: "uploader_id"
+  has_many :uploads, foreign_key: "uploader_id"
   has_many :post_approvals, dependent: :destroy
   has_many :post_disapprovals, dependent: :destroy
   has_many :post_replacements, foreign_key: :creator_id
@@ -285,12 +291,31 @@ class User < ApplicationRecord
 
     def upgrade_password(pass)
       update_columns(password_hash: "", bcrypt_password_hash: User.bcrypt(pass))
+      # update_columns skips the after_update hook. The caller is logging in or
+      # resetting, so there is no current session to keep.
+      UserSession.revoke_all!(self, reason: "credential_change")
+    end
+
+    def invalidate_password_reset_nonces
+      UserPasswordResetNonce.where(user_id: id).delete_all
+    end
+
+    # A user changing their own password keeps the session they did it from;
+    # the controller re-stamps session[:ph] for it.
+    def revoke_sessions_on_credential_change
+      except = CurrentUser.user_session if CurrentUser.id == id
+      UserSession.revoke_all!(self, reason: "credential_change", except: except)
     end
 
     def password_is_secure
-      analysis = ZXCVBN_TESTER.test(password, [name, email])
+      begin
+        analysis = ZXCVBN_TESTER.test(password, [name, email])
+      rescue Zxcvbn::PasswordTooLong
+        errors.add(:password, "is too long")
+        return
+      end
       return unless analysis.score < 2
-      if analysis.feedback.warning
+      if analysis.feedback.warning.present?
         errors.add(:password, "is insecure: #{analysis.feedback.warning}")
       else
         errors.add(:password, "is insecure")
@@ -331,6 +356,23 @@ class User < ApplicationRecord
       def bcrypt(pass)
         BCrypt::Password.create(pass)
       end
+    end
+
+    # Credentials that authenticate without the password; changing the hash doesn't end them.
+    def revoke_api_credentials!
+      api_keys.delete_all
+      revoke_oauth_credentials!
+    end
+
+    # Covers tokens the user holds and tokens issued by apps they own; app rows are kept.
+    def revoke_oauth_credentials!
+      Doorkeeper::AccessToken.where(resource_owner_id: id, revoked_at: nil).find_each(&:revoke)
+      Doorkeeper::AccessGrant.where(resource_owner_id: id, revoked_at: nil).find_each(&:revoke)
+
+      owned_app_ids = Doorkeeper::Application.where(owner: self).pluck(:id)
+      return if owned_app_ids.empty?
+      Doorkeeper::AccessToken.where(application_id: owned_app_ids, revoked_at: nil).find_each(&:revoke)
+      Doorkeeper::AccessGrant.where(application_id: owned_app_ids, revoked_at: nil).find_each(&:revoke)
     end
   end
 
@@ -464,12 +506,26 @@ class User < ApplicationRecord
   end
 
   module EmailMethods
+    extend ActiveSupport::Concern
+
+    module ClassMethods
+      # Carried in activation links; rotating it invalidates every outstanding link
+      def generate_email_verification_key
+        SecureRandom.hex(16)
+      end
+    end
+
     def is_verified?
       id.present? && email_verification_key.nil?
     end
 
     def mark_unverified!
-      update_attribute(:email_verification_key, "1")
+      update_attribute(:email_verification_key, User.generate_email_verification_key)
+    end
+
+    def email_verification_key_matches?(key)
+      return false unless key.is_a?(String) && key.present? && email_verification_key.present?
+      ActiveSupport::SecurityUtils.secure_compare(email_verification_key, key)
     end
 
     def mark_verified!
@@ -541,7 +597,8 @@ class User < ApplicationRecord
     def saved_search_badge
       return nil unless is_logged_in? && has_tracked_saved_searches
       summary = SavedSearch.badge_summary(self)
-      SavedSearchBadgeJob.perform_async(id, CurrentUser.safe_mode? || false) unless summary[:fresh]
+      # No site argument on the primary site, so its payload (and unique-lock digest) is unchanged
+      SavedSearchBadgeJob.perform_async(id, CurrentUser.safe_mode? || false, *[CurrentSite.cache_key].compact) unless summary[:fresh]
       summary
     end
   end
@@ -719,6 +776,10 @@ class User < ApplicationRecord
       is_staff? || replacements_beta?
     end
 
+    def can_manage_oauth_applications?
+      is_staff? || oauth_applications_beta?
+    end
+
     def can_view_staff_notes?
       is_staff?
     end
@@ -763,7 +824,9 @@ class User < ApplicationRecord
       @hourly_upload_limit ||= begin
         post_count = posts.where("created_at >= ?", 1.hour.ago).count
         replacement_count = can_approve_posts? ? 0 : post_replacements.where("created_at >= ? and status != ?", 1.hour.ago, "original").count
-        Danbooru.config.hourly_upload_limit - post_count - replacement_count
+        # Uploads still being processed are posts-to-be; without this a burst could outrun the limit.
+        in_flight_count = uploads.in_flight.count
+        Danbooru.config.hourly_upload_limit - post_count - replacement_count - in_flight_count
       end
     end
 
@@ -795,13 +858,14 @@ class User < ApplicationRecord
         replaced_penalize_count = own_post_replaced_penalize_count
         unapproved_count = Post.pending_or_flagged.for_user(id).count
         unapproved_replacements_count = post_replacements.pending.count
+        in_flight_upload_count = uploads.in_flight.count
         approved_count = Post.for_user(id).where(is_flagged: false, is_deleted: false, is_pending: false).count
 
         {
           base: base_upload_limit,
           deleted: deleted_count + replaced_penalize_count + rejected_replacement_count,
           deleted_ignore: own_post_replaced_count - replaced_penalize_count,
-          pending: unapproved_count + unapproved_replacements_count,
+          pending: unapproved_count + unapproved_replacements_count + in_flight_upload_count,
           approved: approved_count,
         }
       end
@@ -956,6 +1020,7 @@ class User < ApplicationRecord
           enable_safe_mode
           disable_responsive_mode no_flagging disable_user_dmails
           enable_compact_uploader replacements_beta forum_notification_dot
+          oauth_applications_beta
         ]
         list += boolean_attributes + %i[
           updated_at email last_logged_in_at last_forum_read_at

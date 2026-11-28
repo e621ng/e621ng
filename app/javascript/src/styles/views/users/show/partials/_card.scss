@@ -1,3 +1,6 @@
+@use "colors/theme";
+@use "base/breakpoints";
+
 $avatar-height: 4.5rem;
 
 .user-header {
@@ -5,7 +8,7 @@ $avatar-height: 4.5rem;
   flex-flow: column;
   gap: 0.5rem;
 
-  @include window-larger-than(30rem) {
+  @include breakpoints.above(30rem) {
     flex-flow: row;
   }
 }
@@ -13,10 +16,13 @@ $avatar-height: 4.5rem;
 .user-card {
   display: grid;
   grid-template-columns: $avatar-height auto min-content;
-  width: 22rem;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
   gap: 0.5rem;
 
-  background: themed("color-section");
+  background: theme.color("section");
   border-radius: 0.25rem;
   padding: 0.5rem 0.5rem;
 
@@ -25,7 +31,7 @@ $avatar-height: 4.5rem;
     position: relative;
 
     article.thumbnail {
-      box-shadow: 0 0 0.5rem -0.25rem themed("color-background");
+      box-shadow: 0 0 0.5rem -0.25rem theme.color("background");
     }
   }
 
@@ -51,14 +57,18 @@ $avatar-height: 4.5rem;
     flex-flow: column;
 
     .user-card-name {
+      display: flex;
+      align-items: center;
       max-width: 14.5rem;
       overflow: hidden;
 
       a {
         display: block;
+        min-width: 0;
+        overflow: hidden;
         line-height: 1.5rem;
         font-size: 1.25rem; // When adjusting this, also adjust the value in ProfileCard.ts
-        color: themed("color-text");
+        color: theme.color("text");
       }
     }
 
@@ -66,7 +76,7 @@ $avatar-height: 4.5rem;
       line-height: 1rem;
       font-size: 0.75rem;
       font-family: "Roboto";
-      color: themed("color-text-muted");
+      color: theme.color("text-muted");
     }
 
     .user-card-rank {

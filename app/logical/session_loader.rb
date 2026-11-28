@@ -4,8 +4,48 @@ class SessionLoader
   class AuthenticationFailure < StandardError; end
   class InsufficientScope < AuthenticationFailure; end
   class LevelBelowMinimum < AuthenticationFailure; end
+  # The cookie login itself is invalid; only this clears session/remember state (E6SEC-506).
+  class SessionInvalid < AuthenticationFailure; end
+
+  REAUTH_WINDOW = 1.hour
 
   attr_reader :session, :cookies, :request, :params
+
+  # A password or TOTP change rotates the token, invalidating older cookie sessions;
+  # the UserSession row behind the cookie must also still be live (doc 42).
+  def self.session_token_valid?(session, user)
+    session[:ph] == user.password_token && find_user_session(session, user).present?
+  end
+
+  # The row a cookie session names, :legacy for a pre-rollout cookie that may be
+  # adopted, or nil when the login must not be honoured. Read-only: the Sidekiq
+  # route constraint calls it outside any controller.
+  def self.find_user_session(session, user)
+    if session[:sid].present?
+      record = UserSession.authenticate(session[:sid], session[:sk])
+      record if record&.user_id == user.id && record.active?
+    elsif Danbooru.config.accept_legacy_sessions? && !UserSession.legacy_blocked?(user, legacy_session_key(session))
+      :legacy
+    end
+  end
+
+  # Stable per pre-rollout login, so a copy of the same cookie resolves to the same key.
+  def self.legacy_session_key(session)
+    Digest::SHA256.hexdigest("#{session[:user_id]}:#{session[:ph]}:#{session[:last_authenticated_at].presence || 'remember'}")
+  end
+
+  # Hashes the verified payload: the old cookie was re-signed on every request,
+  # so the signed string itself differs between copies.
+  def self.legacy_remember_key(user_id, token)
+    Digest::SHA256.hexdigest("#{user_id}:#{token}")
+  end
+
+  def self.recently_authenticated?(session)
+    authenticated_at = Time.zone.parse(session[:last_authenticated_at].to_s)
+    authenticated_at.present? && authenticated_at >= REAUTH_WINDOW.ago
+  rescue ArgumentError
+    false
+  end
 
   def initialize(request)
     @request = request
@@ -16,7 +56,7 @@ class SessionLoader
     rescue ActionDispatch::Http::Parameters::ParseError
       {}
     end
-    @remember_validator = ActiveSupport::MessageVerifier.new(Danbooru.config.remember_key, serializer: JSON, digest: "SHA256")
+    @remember_validator = SessionCreator.remember_verifier
   end
 
   def load
@@ -24,17 +64,20 @@ class SessionLoader
     CurrentUser.ip_addr = request.remote_ip
 
     if oauth_bearer_auth?
+      @auth_source = :bearer
       load_session_for_bearer
     elsif has_api_authentication?
+      @auth_source = :api
       load_session_for_api
     elsif session[:user_id]
+      @auth_source = :session
       load_session_user
     elsif has_remember_token?
       load_remember_token
     end
 
     # Record the IP for everyone, including attempted logins from banned users.
-    UserIpTracker.track!(CurrentUser.user, CurrentUser.ip_addr)
+    UserIpTracker.track!(CurrentUser.user, CurrentUser.ip_addr) if attributable_ip?
 
     CurrentUser.user.unban! if CurrentUser.user.ban_expired?
     if CurrentUser.user.is_restricted?
@@ -44,12 +87,13 @@ class SessionLoader
         if recent_ban&.expires_at.present?
           ban_message = "Account is suspended for another #{recent_ban.expire_days}"
         end
-        raise AuthenticationFailure, ban_message
+        # A banned API key must not log out the browser's cookie user.
+        raise (cookie_auth? ? SessionInvalid : AuthenticationFailure), ban_message
       end
     end
     update_user_login_tracking
+    touch_user_session
     set_safe_mode
-    refresh_old_remember_token
     refresh_unread_dmails
     DanbooruLogger.initialize(CurrentUser.user)
   end
@@ -99,13 +143,35 @@ class SessionLoader
   end
 
   def has_remember_token?
-    cookies.encrypted[:remember].present?
+    cookies.encrypted[:remember_session].present? || cookies.encrypted[:remember].present?
   end
 
   private
 
+  def cookie_auth?
+    @auth_source.in?(%i[session remember])
+  end
+
   def has_basic_authorization?
     request.authorization.to_s.start_with?("Basic ")
+  end
+
+  # Navigations and subresource loads; fetch()/XHR send Sec-Fetch-Dest: empty.
+  def browser_load?
+    dest = request.headers["Sec-Fetch-Dest"]
+    request.headers["Sec-Fetch-Mode"] == "navigate" || (dest.present? && dest != "empty")
+  end
+
+  def api_format?
+    format = request.format
+    format.present? && (format.json? || format.xml? || format.atom?)
+  end
+
+  # CORS allows any origin, so a cross-site page can send credentials from a visitor's
+  # browser. That IP is the visitor's, not the credential owner's (E6SEC-519).
+  def attributable_ip?
+    return true unless @auth_source.in?(%i[api bearer])
+    !request.headers["Sec-Fetch-Site"].in?(%w[cross-site same-site])
   end
 
   def load_session_for_bearer
@@ -133,31 +199,97 @@ class SessionLoader
   end
 
   def load_remember_token
-    begin
-      message = @remember_validator.verify(cookies.encrypted[:remember], purpose: "rbr")
-      return if message.nil?
-      pieces = message.split(":")
-      return unless pieces.length == 2
-      user = User.find_by_id(pieces[0].to_i)
-      return unless user
-      return if pieces[1].to_i != user.password_token
-      CurrentUser.user = user
-      session[:user_id] = user.id
-      session[:ph] = user.password_token # This has been validated by the remember token
-      # Mirrors SessionCreator so OIDC auth_time reflects this restore.
-      user.update_columns(last_logged_in_at: Time.now) unless user.is_restricted?
-    rescue
+    if cookies.encrypted[:remember_session].present?
+      restore_remembered_session
+    elsif Danbooru.config.accept_legacy_sessions?
+      restore_legacy_remember
+    else
+      cookies.delete(:remember)
+    end
+  end
+
+  def restore_remembered_session
+    sid, secret = verify_remember(cookies.encrypted[:remember_session], purpose: "rbs").to_s.split(":", 2)
+    record = UserSession.authenticate(sid, secret)
+    if record.nil? || !record.active?
+      SessionCreator.clear_login(session, cookies)
       return
     end
+    restore_login(record.user, record, secret)
   end
 
-  def refresh_old_remember_token
-    if cookies.encrypted[:remember] && !CurrentUser.user.is_logged_out?
-      cookies.encrypted[:remember] = {value: @remember_validator.generate("#{CurrentUser.id}:#{CurrentUser.password_token}", purpose: "rbr", expires_in: 14.days), expires: Time.now + 14.days, httponly: true, same_site: :lax, secure: Rails.env.production?}
+  def restore_legacy_remember
+    user_id, token = verified_legacy_remember
+    return if user_id.nil?
+    user = User.find_by(id: user_id)
+    return if user.nil? || token != user.password_token
+
+    key = self.class.legacy_remember_key(user.id, user.password_token)
+    if UserSession.legacy_blocked?(user, key)
+      cookies.delete(:remember)
+      return
     end
+    record, secret = UserSession.mint!(user, request: request, remember: true, legacy_key: key)
+    @minted_this_request = true
+    SessionCreator.set_remember_session(cookies, record.id, secret)
+    restore_login(user, record, secret)
   end
 
+  def restore_login(user, record, secret)
+    CurrentUser.user = user
+    CurrentUser.api_key = nil
+    CurrentUser.user_session = record
+    @user_session = record
+    @auth_source = :remember
+    session[:user_id] = user.id
+    session[:ph] = user.password_token # This has been validated by the remember token
+    session[:sid] = record.id
+    session[:sk] = secret
+    # Mirrors SessionCreator so OIDC auth_time reflects this restore.
+    user.update_columns(last_logged_in_at: Time.now) unless user.is_restricted?
+  end
+
+  def verify_remember(value, purpose:)
+    @remember_validator.verify(value, purpose: purpose)
+  rescue ActiveSupport::MessageVerifier::InvalidSignature
+    nil
+  end
+
+  # [user_id, password_token] from a validly signed pre-rollout remember cookie, else nil.
+  def verified_legacy_remember
+    pieces = verify_remember(cookies.encrypted[:remember], purpose: "rbr").to_s.split(":")
+    return nil unless pieces.length == 2
+    [pieces[0].to_i, pieces[1].to_i]
+  end
+
+  # A stale remember cookie from someone else who used this browser must not
+  # upgrade the adopted login to a remembered one.
+  def legacy_remember_for?(user)
+    user_id, token = verified_legacy_remember
+    user_id == user.id && token == user.password_token
+  end
+
+  # Activity is recorded at most once per TOUCH_INTERVAL per session; revocation
+  # is still read on every request. The remember cookie's browser expiry is
+  # extended on the same cadence, with the same secret.
+  def touch_user_session
+    return if @user_session.nil?
+    # The request that adopted a legacy cookie is not activity: the row must stay
+    # untouched until the browser comes back, or every row minted by a parallel
+    # first page load would be listed, counted and kept.
+    return if @minted_this_request
+    return unless Cache.redis.set("user_session_touch:#{@user_session.id}", "1", nx: true, ex: UserSession::TOUCH_INTERVAL.to_i)
+
+    @user_session.touch_activity!(request)
+    SessionCreator.set_remember_session(cookies, @user_session.id, session[:sk]) if @user_session.remember && session[:sk].present?
+  end
+
+  # Key/Basic credentials can be planted in a victim's browser through a link or embed (E6SEC-519).
   def load_session_for_api
+    if browser_load? || !api_format?
+      raise AuthenticationFailure, "API credentials are only accepted on .json, .xml or .atom requests from API clients or fetch()"
+    end
+
     if request.authorization
       authenticate_basic_auth
     elsif params[:login].present? && params[:api_key].present?
@@ -213,10 +345,35 @@ class SessionLoader
 
   def load_session_user
     user = User.find_by(id: session[:user_id])
-    raise AuthenticationFailure if user.nil?
-    return if session[:ph] != user.password_token
+    raise SessionInvalid if user.nil?
+
+    found = self.class.find_user_session(session, user) if session[:ph] == user.password_token
+    case found
+    when UserSession
+      @user_session = found
+    when :legacy
+      @user_session = adopt_legacy_session(user)
+    else
+      # Ended elsewhere (revoked, expired, credential change): forget it here so
+      # the dead login is not looked up again on every request.
+      SessionCreator.clear_login(session, cookies)
+      return
+    end
     CurrentUser.user = user
     CurrentUser.api_key = nil
+    CurrentUser.user_session = @user_session
+  end
+
+  # First request from a browser logged in before user_sessions existed. The old
+  # `remember` cookie is left in place (never refreshed) for rollback safety.
+  def adopt_legacy_session(user)
+    remembered = legacy_remember_for?(user)
+    record, secret = UserSession.mint!(user, request: request, remember: remembered, legacy_key: self.class.legacy_session_key(session))
+    @minted_this_request = true
+    session[:sid] = record.id
+    session[:sk] = secret
+    SessionCreator.set_remember_session(cookies, record.id, secret) if remembered
+    record
   end
 
   def update_user_login_tracking
@@ -239,7 +396,7 @@ class SessionLoader
       CurrentUser.user.update_attribute(:last_logged_in_at, Time.now)
     end
 
-    if CurrentUser.user.last_ip_addr != @request.remote_ip
+    if attributable_ip? && CurrentUser.user.last_ip_addr != @request.remote_ip
       CurrentUser.user.update_attribute(:last_ip_addr, @request.remote_ip)
     end
 
@@ -248,7 +405,7 @@ class SessionLoader
   end
 
   def set_safe_mode
-    safe_mode = Danbooru.config.safe_mode? || params[:safe_mode].to_s.truthy? || CurrentUser.user.enable_safe_mode?
+    safe_mode = CurrentSite.safe_mode? || params[:safe_mode].to_s.truthy? || CurrentUser.user.enable_safe_mode?
     CurrentUser.safe_mode = safe_mode
   end
 
@@ -261,6 +418,7 @@ class SessionLoader
   # This should normally happen when the user reads their last unread dmail.
   def refresh_unread_dmails
     return if skip_cookies?
+    return unless cookie_auth?
     return if CurrentUser.user.is_logged_out?
     return if cookies[:hide_dmail_notice].blank?
 

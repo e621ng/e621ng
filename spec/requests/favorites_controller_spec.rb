@@ -23,6 +23,12 @@ RSpec.describe FavoritesController do
     it "returns a JSON array for JSON format" do
       get favorites_path(user_id: member.id, format: :json)
       expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to be_an(Array)
+    end
+
+    it "returns a posts key for JSON format when v1 is requested" do
+      get favorites_path(user_id: member.id, format: :json), params: { v1: "true" }
+      expect(response).to have_http_status(:ok)
       expect(response.parsed_body["posts"]).to be_an(Array)
     end
 
@@ -50,7 +56,7 @@ RSpec.describe FavoritesController do
         sign_in_as member
         get favorites_path(user_id: other_member.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).to be_empty
+        expect(response.parsed_body).to be_empty
       end
 
       it "returns favorites to the owner themselves" do
@@ -58,7 +64,7 @@ RSpec.describe FavoritesController do
         sign_in_as other_member
         get favorites_path(user_id: other_member.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).not_to be_empty
+        expect(response.parsed_body).not_to be_empty
       end
 
       it "returns favorites to a moderator" do
@@ -66,7 +72,7 @@ RSpec.describe FavoritesController do
         sign_in_as moderator
         get favorites_path(user_id: other_member.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).not_to be_empty
+        expect(response.parsed_body).not_to be_empty
       end
     end
 
@@ -83,7 +89,7 @@ RSpec.describe FavoritesController do
 
         get favorites_path(user_id: blocked_user.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).to be_empty
+        expect(response.parsed_body).to be_empty
       end
 
       it "returns 200 and the favorites list for the banned user themselves" do
@@ -91,7 +97,7 @@ RSpec.describe FavoritesController do
         sign_in_as blocked_user
         get favorites_path(user_id: blocked_user.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).not_to be_empty
+        expect(response.parsed_body).not_to be_empty
       end
 
       it "returns 200 and the favorites list for a staff member" do
@@ -99,7 +105,7 @@ RSpec.describe FavoritesController do
         sign_in_as moderator
         get favorites_path(user_id: blocked_user.id, format: :json)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["posts"]).not_to be_empty
+        expect(response.parsed_body).not_to be_empty
       end
     end
   end
@@ -219,6 +225,33 @@ RSpec.describe FavoritesController do
         delete favorite_path(post_record.id, format: :json)
         expect(response).to have_http_status(:ok)
       end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Rate limiting (E6SEC-517): favourites skip api_check, so they need their own cap
+  # ---------------------------------------------------------------------------
+
+  describe "rate limiting" do
+    before { sign_in_as member }
+
+    it "counts a favourite create against the per-user limit" do
+      allow(RateLimiter).to receive(:throttle!).and_return(false)
+      post favorites_path(format: :json), params: { post_id: post_record.id }
+      expect(RateLimiter).to have_received(:throttle!).with("favorites:#{member.id}", limit: 60, period: 1.minute)
+    end
+
+    it "returns 429 when create is throttled" do
+      allow(RateLimiter).to receive(:throttle!).and_return(true)
+      post favorites_path(format: :json), params: { post_id: post_record.id }
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "returns 429 when destroy is throttled" do
+      FavoriteManager.add!(user: member, post: post_record)
+      allow(RateLimiter).to receive(:throttle!).and_return(true)
+      delete favorite_path(post_record.id, format: :json)
+      expect(response).to have_http_status(:too_many_requests)
     end
   end
 end

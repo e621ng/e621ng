@@ -25,10 +25,10 @@ RSpec.describe FileValidator, type: :model do
     [FileValidator.new(upload, path), upload.video(path)]
   end
 
-  # Helper to build a validator backed by a fake FFMPEG::Movie double.
+  # Helper to build a validator backed by a fake VideoProbe double.
   def validator_with_video_double(file_ext: "webm", **video_attrs)
     upload = build(:upload, file_ext: file_ext)
-    video  = instance_double(FFMPEG::Movie, { valid?: true }.merge(video_attrs))
+    video  = instance_double(VideoProbe, { valid?: true }.merge(video_attrs))
     [FileValidator.new(upload, ""), upload, video]
   end
 
@@ -182,6 +182,19 @@ RSpec.describe FileValidator, type: :model do
         v, _upload, video = validator_with_video_double(duration: max + 1)
         v.validate_duration(video)
         expect(v.record.errors[:base]).to include(include("video must not be longer than #{max} seconds"))
+      end
+    end
+
+    context "when the container understates the duration" do
+      include_context "with forged video durations"
+
+      it "adds an error" do
+        allow(Danbooru.config.custom_configuration).to receive(:max_video_duration).and_return(1)
+        path = forge_webm_duration("file_validator/animated-vp9.webm", 0.5)
+        upload = build(:upload, file_ext: "webm")
+        v = FileValidator.new(upload, path)
+        v.validate_duration(upload.video(path))
+        expect(v.record.errors[:base]).to include(include("video must not be longer than 1 seconds"))
       end
     end
   end

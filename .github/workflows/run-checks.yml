@@ -49,7 +49,7 @@ jobs:
     needs: docker-build
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/prepare-docker-image
 
       - name: Run Rubocop
@@ -60,7 +60,7 @@ jobs:
     needs: docker-build
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/prepare-docker-image
 
       - name: Run ESLint
@@ -71,7 +71,7 @@ jobs:
     needs: docker-build
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/prepare-docker-image
 
       - name: Run JS tests
@@ -82,7 +82,7 @@ jobs:
     needs: docker-build
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/prepare-docker-image
 
       - name: Run vue-tsc typecheck
@@ -102,11 +102,11 @@ jobs:
         index: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/prepare-docker-image
 
       - name: Restore test runtime log
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: tmp/spec_runtime.log
           key: spec-runtime-log
@@ -155,7 +155,7 @@ jobs:
           path: log/test.log
 
       - name: Save test runtime log
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         if: always()
         with:
           path: tmp/spec_runtime.log
@@ -173,10 +173,10 @@ jobs:
         if: needs.rspec-runner.result != 'success'
         run: exit 1
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3.1"
+          ruby-version: "3.4.13"
           bundler-cache: true
 
       - name: Download coverage artifacts
@@ -191,18 +191,14 @@ jobs:
             -exec sed -i "s|\"/app/|\"${GITHUB_WORKSPACE}/|g" {} \;
           bundle exec ruby -e "
             require 'simplecov'
-            require 'simplecov_json_formatter'
             files = Dir['coverage-shards/**/.resultset.json']
             abort 'No resultset files found' if files.empty?
             SimpleCov.collate(files, 'rails') do
-              formatter SimpleCov::Formatter::MultiFormatter.new([
-                SimpleCov::Formatter::HTMLFormatter,
-                SimpleCov::Formatter::JSONFormatter,
-              ])
-              add_group 'Components', ['app/blueprints', 'app/components']
-              add_group 'Decorators', ['app/decorators', 'app/presenters', 'app/inputs']
-              add_group 'Logical', ['app/concerns', 'app/indexes', 'app/logical']
-              groups.delete('Channels')
+              project_name 'e621ng'
+              enable_coverage :branch
+              group 'Components', ['app/blueprints', 'app/components']
+              group 'Decorators', ['app/decorators', 'app/presenters', 'app/inputs']
+              group 'Logical', ['app/concerns', 'app/indexes', 'app/logical']
             end
           "
 
@@ -213,6 +209,13 @@ jobs:
           path: coverage/.resultset.json
           include-hidden-files: true
 
+      # Self-contained HTML report, viewable directly from the run page
+      - name: Upload coverage HTML
+        uses: actions/upload-artifact@v7
+        with:
+          path: coverage/index.html
+          archive: false
+
   coverage-report:
     runs-on: ubuntu-22.04
     needs: rspec
@@ -221,7 +224,7 @@ jobs:
       pull-requests: write
       actions: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Download coverage report
         uses: actions/download-artifact@v8

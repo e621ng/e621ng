@@ -8,7 +8,9 @@ class Post < ApplicationRecord
   # Tags to copy when copying notes.
   NOTE_COPY_TAGS = %w[translated partially_translated translation_check translation_request].freeze
   NON_ARTIST_TAGS = %w[avoid_posting conditional_dnp epilepsy_warning sound_warning].freeze
+  ACCOUNTABILITY_TAGS = %w[ai_assisted ai_generated_background ai_generated_reference].freeze
   NON_KNOWN_ARTIST_TAGS = %w[unknown_artist anonymous_artist third-party_edit].freeze
+  SUBSCRIBE_BANNER_LIMIT = 5
 
   # Seconds of age worth one log10 unit of score in the `order:hot` ranking (~5 days).
   # Smaller favours fresher posts; larger lets posts stay hot longer.
@@ -62,10 +64,10 @@ class Post < ApplicationRecord
   after_commit :delete_files, on: :destroy
   after_commit :delete_avatar_crops, on: :destroy
   after_commit :remove_iqdb_async, on: :destroy
-  # after_commit :update_iqdb_async, :on => :create
-  after_commit :handle_thumbnails_on_create, on: :create
-  after_commit :generate_image_samples, on: :create
+  # Previews exist before the row does: UploadProcessingJob writes them, then creates the post.
+  after_commit :update_iqdb_async, on: :create
   after_commit :generate_video_samples, on: :create, if: :is_video?
+  after_commit :track_upload_event, on: :create, if: -> { OpenPanelClient.enabled? }
 
   belongs_to :updater, :class_name => "User", optional: true # this is handled in versions
   belongs_to :approver, class_name: "User", optional: true
@@ -306,25 +308,15 @@ class Post < ApplicationRecord
       reload
     end
 
-    def generate_image_samples(later: false)
-      if later
-        PostImageSamplerJob.perform_in(1.minute, id)
-      else
-        ImageSampler.generate_post_images(self)
-      end
+    # Always a job: the staff regenerate action and replacement approval must not decode in a
+    # web worker. Deferred to commit so Replacer#process! never regenerates against the old file.
+    def generate_image_samples
+      post_id = id
+      ActiveRecord.after_all_transactions_commit { UploadProcessingJob.perform_async(post_id, "post") }
     end
 
     def regenerate_image_samples!
-      if file_size > 10.megabytes
-        generate_image_samples(later: true)
-      else
-        generate_image_samples
-      end
-    end
-
-    def handle_thumbnails_on_create
-      ImageSampler.generate_post_images(self)
-      update_iqdb_async if has_preview?
+      generate_image_samples
     end
 
     def check_for_ai_content
@@ -881,8 +873,9 @@ class Post < ApplicationRecord
       tags << "animated_png" if is_png? && is_animated?
       tags << "animated_webp" if is_webp? && is_animated?
 
-      tags << "long_playtime" if duration.present? && (is_video? || tags.include?("animated_gif")) && duration >= 30
-      tags << "short_playtime" if duration.present? && (is_video? || tags.include?("animated_gif")) && duration < 30
+      playable = duration.present? && (is_video? || tags.intersect?(%w[animated_gif animated_png animated_webp]))
+      tags << "long_playtime" if playable && duration >= 30
+      tags << "short_playtime" if playable && duration < 30
 
       tags
     end
@@ -1144,7 +1137,7 @@ class Post < ApplicationRecord
     # Sends a db request to look up the tag data.
     def categorized_tags
       @categorized_tags ||= begin
-        tag_data = Tag.where(name: tag_array).select(:name, :post_count, :category).index_by(&:name)
+        tag_data = Tag.where(name: tag_array).select(:id, :name, :post_count, :category).index_by(&:name)
         ordered = tag_array.map do |name|
           tag_data[name] || Tag.new(name: name).freeze
         end
@@ -1171,7 +1164,7 @@ class Post < ApplicationRecord
     def artist_tags
       @artist_tags ||= begin
         if @categorized_tags.nil?
-          Tag.where(name: tag_array, category: Tag.categories.artist).select(:name, :post_count, :category).filter do |tag|
+          Tag.where(name: tag_array, category: Tag.categories.artist).select(:id, :name, :post_count, :category).filter do |tag|
             NON_ARTIST_TAGS.exclude?(tag.name)
           end
         else
@@ -1183,20 +1176,45 @@ class Post < ApplicationRecord
     end
 
     ## DB!
-    # Like `artist_tags`, but also excludes artist tags that aren't known to be actual artists
+    # Like `artist_tags`, but also excludes artist tags that aren't known to be actual artists,
+    # along with the AI accountability tags
     def known_artist_tags
       @known_artist_tags ||= artist_tags.filter do |tag|
-        NON_KNOWN_ARTIST_TAGS.exclude?(tag.name)
+        NON_KNOWN_ARTIST_TAGS.exclude?(tag.name) && ACCOUNTABILITY_TAGS.exclude?(tag.name)
       end
     end
 
     ## DB!
-    # Fetches the data for the artist tags to find any that have the linked artists matching the uploader
-    # Sends a db request to look up the artist data.
+    # Names of the artist tags whose linked user is the uploader.
     def uploader_linked_artists
-      @uploader_linked_artists ||= begin
-        tags = artist_tags.filter_map(&:artist).select { |artist| artist.linked_user_id == uploader_id }
-        tags.map(&:name)
+      @uploader_linked_artists ||= artists_with_linked_users.select { |artist| artist.linked_user_id == uploader_id }.map(&:name)
+    end
+
+    ## DB!
+    # Returns all artists for the post's artist tags that have linked users.
+    # Sends a single db request to look up the artist data.
+    def artists_with_linked_users
+      @artists_with_linked_users ||= begin
+        names = artist_tags.map(&:name)
+        names.empty? ? [] : Artist.where(name: names).where.not(linked_user_id: nil).to_a
+      end
+    end
+
+    ## DB!
+    # Artist tags that have a linked user, most posts first, ties broken by name.
+    def verified_artist_tags
+      @verified_artist_tags ||= begin
+        names = artists_with_linked_users.to_set(&:name)
+        artist_tags.select { |tag| names.include?(tag.name) }.sort_by { |tag| [-tag.post_count, tag.name] }
+      end
+    end
+
+    ## DB!
+    # Artist tags to offer subscriptions for: verified first, then most posts first, ties broken by name.
+    def subscribable_artist_tags
+      @subscribable_artist_tags ||= begin
+        verified = verified_artist_tags.to_set(&:name)
+        known_artist_tags.sort_by { |tag| [verified.include?(tag.name) ? 0 : 1, -tag.post_count, tag.name] }
       end
     end
 
@@ -1204,10 +1222,7 @@ class Post < ApplicationRecord
     # Fetches ALL linked users for the post's artist tags and returns the user IDs.
     # Sends a db request to look up the artist data.
     def linked_users
-      @linked_users ||= begin
-        tags = artist_tags.filter_map(&:artist).select(&:linked_user_id?)
-        tags.map(&:linked_user_id)
-      end
+      @linked_users ||= artists_with_linked_users.map(&:linked_user_id)
     end
 
     ## DB!
@@ -1319,6 +1334,18 @@ class Post < ApplicationRecord
         self.uploader_id = CurrentUser.id
         self.uploader_ip_addr = CurrentUser.ip_addr
       end
+    end
+
+    def track_upload_event
+      OpenPanelTrackJob.perform_async("post_created", {
+        "rating" => rating,
+        "file_ext" => file_ext,
+        "file_size" => file_size,
+        "is_pending" => is_pending,
+        "uploader_level" => uploader&.level_string,
+        # Keeps queued or retried events at upload time
+        "__timestamp" => created_at.utc.iso8601(3),
+      })
     end
 
     def uploader_name
@@ -1520,13 +1547,15 @@ class Post < ApplicationRecord
 
   module CountMethods
     # NOTE: Currently does not properly handle grouped searches.
-    def fast_count(tags = "", enable_safe_mode: CurrentUser.safe_mode?)
+    def fast_count(tags = "", enable_safe_mode: CurrentUser.safe_mode?, required_tags: CurrentSite.required_tags)
       tags = tags.to_s
       # This is technically not redundant, as pre-adding ` rating:s` to the query is necessary to
       # ensure the correct value exists in the cache. Adding ` -status:deleted` is redundant, as that
       # is an inherent property of the search itself, and is already properly resolved by
       # `ElasticPostQueryBuilder` - and by extension, `Post.tag_match`.
       tags += " rating:s" if enable_safe_mode
+      # Same reasoning for a tag-locked site: the tags become part of the cache key.
+      tags += " #{required_tags.join(' ')}" if required_tags.any?
 
       # tags = TagQuery.normalize_search(tags, normalize_tags: true, flatten: true) # This removes any duplicates of `rating:s` on the same search level. # Uncomment to enable searches
       tags = TagQuery.normalize(tags) # This removes any duplicates of `rating:s`.
@@ -1538,7 +1567,7 @@ class Post < ApplicationRecord
         # this reduces a redundant call to `CurrentUser.safe_mode?` & a redundant search term in the
         # request sent to OpenSearch.
         # count = Post.tag_match(tags, enable_safe_mode: false).count_only # Uncomment to enable searches
-        count = Post.tag_match(tags, enable_safe_mode: false, can_have_groups: false).count_only
+        count = Post.tag_match(tags, enable_safe_mode: false, required_tags: [], can_have_groups: false).count_only
         expiry = count.seconds.clamp(3.minutes, 20.hours).to_i
         Cache.write(cache_key, count, expires_in: expiry)
       end
@@ -1954,6 +1983,7 @@ class Post < ApplicationRecord
         tags: tag_string,
         rating: rating,
         file_ext: file_ext,
+        duration: duration&.to_f,
 
         width: image_width,
         height: image_height,
@@ -2055,7 +2085,7 @@ class Post < ApplicationRecord
     end
 
     def tag_match_system(query, free_tags_count: 0)
-      tag_match(query, free_tags_count: free_tags_count, enable_safe_mode: false, always_show_deleted: true)
+      tag_match(query, free_tags_count: free_tags_count, enable_safe_mode: false, required_tags: [], always_show_deleted: true)
     end
 
     # Uses OpenSearch to find and return matching `Post`s.
@@ -2065,6 +2095,7 @@ class Post < ApplicationRecord
     # * `free_tags_count` [`0`]: How many tags of the maximum allowed per query are outside of `query`?
     # * `enable_safe_mode` [`CurrentUser.safe_mode?`]: Override any preexisting `rating`'s and
     # restrict results to safe posts?
+    # * `required_tags` [`CurrentSite.required_tags`]: Tags every result must have (tag-locked site).
     # * `always_show_deleted` [`false`]
     # * `can_have_groups` [`true`]
     def tag_match( # rubocop:disable Metrics/ParameterLists
@@ -2072,6 +2103,7 @@ class Post < ApplicationRecord
       resolve_aliases: true,
       free_tags_count: 0,
       enable_safe_mode: CurrentUser.safe_mode?,
+      required_tags: CurrentSite.required_tags,
       always_show_deleted: false,
       can_have_groups: true
     )
@@ -2080,6 +2112,7 @@ class Post < ApplicationRecord
         resolve_aliases: resolve_aliases,
         free_tags_count: free_tags_count,
         enable_safe_mode: enable_safe_mode,
+        required_tags: required_tags,
         always_show_deleted: always_show_deleted,
         can_have_groups: can_have_groups,
       ).search
@@ -2284,8 +2317,13 @@ class Post < ApplicationRecord
   has_bit_flags BOOLEAN_ATTRIBUTES
 
   def safeblocked?
-    return true if Danbooru.config.safe_mode? && rating != "s"
+    return true if CurrentSite.safe_mode? && rating != "s"
     CurrentUser.safe_mode? && (rating != "s" || has_tag?(*Danbooru.config.safeblocked_tags))
+  end
+
+  # Outside a tag-locked site's scope (doc 38 §10): every required tag must be present.
+  def siteblocked?
+    CurrentSite.tag_locked? && (CurrentSite.required_tags - tag_array).any?
   end
 
   def deleteblocked?
@@ -2299,6 +2337,7 @@ class Post < ApplicationRecord
   def visible?
     return false if loginblocked?
     return false if safeblocked?
+    return false if siteblocked?
     return false if deleteblocked?
     return true
   end
@@ -2322,7 +2361,12 @@ class Post < ApplicationRecord
     @typed_tags = nil
     @categorized_tags = nil
     @artist_tags = nil
+    @known_artist_tags = nil
+    @artists_with_linked_users = nil
+    @verified_artist_tags = nil
+    @subscribable_artist_tags = nil
     @uploader_linked_artists = nil
+    @linked_users = nil
     @avoid_posting_tags = nil
 
     @has_dimensions = nil

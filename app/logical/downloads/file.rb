@@ -4,6 +4,8 @@ module Downloads
   class File
     include ActiveModel::Validations
     class Error < StandardError; end
+    # An upload URL rule refused the URL. The message is safe to show to the user.
+    class RuleError < Error; end
 
     # Internal/non-public address ranges that downloads must never reach. Includes
     # IPv6 transition and IPv4-mapped ranges, which IPAddr#private?/#loopback?/
@@ -15,10 +17,16 @@ module Downloads
       127.0.0.0/8
       169.254.0.0/16
       172.16.0.0/12
+      192.0.0.0/24
       192.168.0.0/16
+      198.18.0.0/15
+      224.0.0.0/4
+      240.0.0.0/4
       ::1/128
       fc00::/7
       fe80::/10
+      fec0::/10
+      ff00::/8
       ::/96
       ::ffff:0:0/96
       64:ff9b::/96
@@ -27,11 +35,15 @@ module Downloads
       2001::/32
     ].map { |range| IPAddr.new(range) }.freeze
 
+    DEADLINE_MESSAGE = "The remote server took too long to respond"
+
     attr_reader :url
 
     validate :validate_url
 
-    def initialize(url)
+    # enforce_rules: also refuse URLs (including redirect targets) that an UploadUrlRule blocks.
+    def initialize(url, enforce_rules: false)
+      @enforce_rules = enforce_rules
       begin
         uri = url.is_a?(Addressable::URI) ? url.dup : Addressable::URI.parse(url.to_s)
         @url = uri.normalize
@@ -41,26 +53,34 @@ module Downloads
       raise Error, errors.full_messages.join("; ") unless valid?
     end
 
-    def download!(max_size: Danbooru.config.max_file_size, retries: 3)
+    # deadline: total seconds allowed for the transfer, redirects included; Faraday's timeouts only bound each wait.
+    def download!(max_size: Danbooru.config.max_file_size, retries: 3, deadline: nil)
       # Validate the actual URL we're about to fetch (which can differ from the source
       # url via the strategy's image_url) before opening any socket.
       validate_uri_allowed!(uncached_url)
+      expires_at = monotonic_now + deadline if deadline
 
       file = Tempfile.new(binmode: true)
       conn = Faraday.new(Danbooru.config.faraday_options) do |f|
         f.response :follow_redirects, callback: ->(_old_env, new_env) { validate_uri_allowed!(new_env.url) }
-        f.request :retry, max: retries, retry_block: ->(*) { file = Tempfile.new(binmode: true) }
+        f.request :retry, max: retries, retry_block: ->(*) {
+          file.close!
+          file = Tempfile.new(binmode: true)
+        }
         # Pin the connection to a validated IP. The adapter block runs per request —
         # including every redirect and retry — so the exact address checked against
         # BLOCKED_IP_RANGES is the exact address connected to (no DNS-rebind window).
         f.adapter :net_http do |http|
+          limit_timeouts!(http, expires_at) if expires_at
           pin_connection!(http)
         end
       end
 
       res = conn.get(uncached_url, nil, strategy.headers) do |req|
         req.options.on_data = ->(chunk, overall_recieved_bytes, env) do
-          next if [301, 302].include?(env.status)
+          raise Error, DEADLINE_MESSAGE if expires_at && monotonic_now > expires_at
+          # Redirect bodies aren't part of the file; follow_redirects fetches the target next.
+          next if Faraday::FollowRedirects::Middleware::REDIRECT_CODES.include?(env.status)
 
           raise Error, "File is too large (max size: #{max_size})" if overall_recieved_bytes > max_size
           file.write(chunk)
@@ -77,6 +97,9 @@ module Downloads
     rescue Faraday::Error
       file&.close!
       raise Error, "Couldn't download the file. The remote server may be down or unreachable."
+    rescue Error
+      file&.close!
+      raise
     end
 
     def validate_url
@@ -128,11 +151,34 @@ module Downloads
       unless valid
         raise Downloads::File::Error, "'#{uri}' is not whitelisted and can't be direct downloaded"
       end
+
+      validate_uri_passes_rules!(uri) if @enforce_rules
+    end
+
+    def validate_uri_passes_rules!(uri)
+      result = UploadUrlRule.evaluate(uri)
+      raise RuleError, "'#{uri}' #{UploadUrlRule.block_message(result)}" if result&.block?
+    rescue UploadUrlRule::EvaluationError => e
+      raise RuleError, "'#{uri}' #{UploadUrlRule.failure_message(e)}"
     end
 
     # Pin the underlying Net::HTTP connection to a validated IP so it can't be re-resolved
     # to a blocked address between validation and connect. Keeps the hostname as #address
     # (preserving TLS SNI and the Host header) while overriding only the socket target.
+    # Shrinks this request's timeouts to what is left of the deadline, so waits for
+    # headers and every redirect hop count toward it.
+    def limit_timeouts!(http, expires_at)
+      remaining = expires_at - monotonic_now
+      raise Error, DEADLINE_MESSAGE if remaining <= 0
+
+      http.open_timeout = [http.open_timeout, remaining].compact.min
+      http.read_timeout = [http.read_timeout, remaining].compact.min
+    end
+
+    def monotonic_now
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+
     def pin_connection!(http)
       return if http.address.blank?
 

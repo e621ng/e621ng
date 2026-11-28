@@ -41,6 +41,30 @@ RSpec.describe UsersController do
       expect(response.parsed_body).to include("id" => user.id)
     end
 
+    it "renders a copy button with the raw username" do
+      named = create(:user, name: "copy_me_please")
+      get user_path(named)
+      button = Nokogiri::HTML(response.body).at_css(".user-card-name button.copy-button")
+      expect(button["data-copy-text"]).to eq("copy_me_please")
+    end
+
+    it "renders mobile tabs with the first profile section active" do
+      user.update_columns(profile_about: "about me", profile_artinfo: "art info")
+      get user_path(user)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.css("#profile-tabs button[role=tab]").pluck("data-tab")).to eq(%w[about artinfo stats])
+      expect(doc.at_css("#profile-about")).to have_attribute("data-active")
+      expect(doc.at_css("#profile-artinfo")).not_to have_attribute("data-active")
+      expect(doc.at_css("#profile-stats")).not_to have_attribute("data-active")
+    end
+
+    it "shows the stats without a tab row when the profile is empty" do
+      get user_path(user)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#profile-tabs")).to be_nil
+      expect(doc.at_css("#profile-stats")).to have_attribute("data-active")
+    end
+
     it "returns 404 for a non-existent user" do
       get user_path(id: 0)
       expect(response).to have_http_status(:not_found)
@@ -90,6 +114,30 @@ RSpec.describe UsersController do
     it "returns 200 for anonymous" do
       get new_user_path
       expect(response).to have_http_status(:ok)
+    end
+
+    context "when turnstile is enabled" do
+      before do
+        allow(Danbooru.config.custom_configuration).to receive_messages(
+          enable_turnstile?: true,
+          turnstile_site_key: "test-site-key",
+        )
+      end
+
+      it "renders the widget and its nonced script" do
+        get new_user_path
+        expect(response.body).to include('class="cf-turnstile" data-sitekey="test-site-key"')
+        expect(response.body).to match(%r{<script[^>]+src="https://challenges\.cloudflare\.com/turnstile/v0/api\.js"[^>]+nonce=})
+      end
+    end
+
+    context "when turnstile is disabled" do
+      before { allow(Danbooru.config.custom_configuration).to receive(:enable_turnstile?).and_return(false) }
+
+      it "does not render the widget" do
+        get new_user_path
+        expect(response.body).not_to include("cf-turnstile")
+      end
     end
 
     context "when already logged in" do
@@ -204,6 +252,59 @@ RSpec.describe UsersController do
   end
 
   # ---------------------------------------------------------------------------
+  # GET /users/settings — section navigation
+  # ---------------------------------------------------------------------------
+
+  describe "GET /users/settings" do
+    let(:user) { create(:user) }
+
+    before { sign_in_as user }
+
+    def settings_page(**params)
+      get settings_users_path(params)
+      Nokogiri::HTML(response.body)
+    end
+
+    def visible_sections(doc)
+      doc.css(".settings-section:not([hidden])").pluck("data-section")
+    end
+
+    it "renders every section with only the first one visible" do
+      doc = settings_page
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface developer])
+      expect(visible_sections(doc)).to eq(%w[account])
+    end
+
+    it "shows the section named in the tab param" do
+      doc = settings_page(tab: "posts")
+      expect(visible_sections(doc)).to eq(%w[posts])
+      expect(doc.at_css(".settings-nav-list a[aria-current]")["data-section"]).to eq("posts")
+      expect(doc.at_css(".settings-nav-select option[selected]")["value"]).to eq("posts")
+    end
+
+    it "maps tab keys from the previous layout to their new sections" do
+      expect(visible_sections(settings_page(tab: "basic"))).to eq(%w[account])
+      expect(visible_sections(settings_page(tab: "advanced"))).to eq(%w[posts])
+      expect(visible_sections(settings_page(tab: "apps"))).to eq(%w[account])
+      expect(visible_sections(settings_page(tab: "blacklist"))).to eq(%w[filtering])
+    end
+
+    it "falls back to the first section for an unknown tab" do
+      expect(visible_sections(settings_page(tab: "bogus"))).to eq(%w[account])
+    end
+
+    it "prefills the search from the find param" do
+      expect(settings_page(find: "privacy").at_css(".settings-nav input[name=find]")["value"]).to eq("privacy")
+    end
+
+    it "keeps the navigation outside the settings form" do
+      doc = settings_page
+      expect(doc.at_css("form.settings-content .settings-nav")).to be_nil
+      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(7)
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # GET /users/custom_style — member_only
   # ---------------------------------------------------------------------------
 
@@ -314,7 +415,7 @@ RSpec.describe UsersController do
 
     before do
       allow(Danbooru.config.custom_configuration).to receive_messages(
-        enable_recaptcha?: false,
+        enable_turnstile?: false,
         enable_sock_puppet_validation?: false,
       )
     end
@@ -324,6 +425,36 @@ RSpec.describe UsersController do
         expect { post users_path, params: valid_params }
           .to change(User, :count).by(1)
         expect(response).to have_http_status(:found)
+      end
+
+      it "logs the new user in with a session row" do
+        expect { post users_path, params: valid_params }.to change(UserSession, :count).by(1)
+        user = User.find_by(name: "signup_test_user")
+        expect(session[:user_id]).to eq(user.id)
+        expect(UserSession.find(session[:sid]).user).to eq(user)
+        expect(SessionLoader.recently_authenticated?(session)).to be true
+      end
+    end
+
+    context "when turnstile is enabled" do
+      let(:turnstile_params) { valid_params.merge("cf-turnstile-response": "turnstile-token") }
+
+      before do
+        allow(Danbooru.config.custom_configuration).to receive(:enable_turnstile?).and_return(true)
+      end
+
+      it "creates the user when the challenge passes" do
+        allow(TurnstileVerifier).to receive(:verify).and_return(true)
+        expect { post users_path, params: turnstile_params }
+          .to change(User, :count).by(1)
+        expect(TurnstileVerifier).to have_received(:verify).with("turnstile-token", "127.0.0.1")
+      end
+
+      it "does not create the user when the challenge fails" do
+        allow(TurnstileVerifier).to receive(:verify).and_return(false)
+        expect { post users_path, params: turnstile_params }
+          .not_to change(User, :count)
+        expect(flash[:notice]).to eq("Sign up failed")
       end
     end
 
@@ -379,6 +510,40 @@ RSpec.describe UsersController do
         patch user_path(user), params: { user: { time_zone: "UTC" } }
         expect(response).to redirect_to(settings_users_path)
         expect(user.reload.time_zone).to eq("UTC")
+      end
+    end
+
+    context "when changing the password" do
+      before do
+        allow(RateLimiter).to receive(:new).and_return(instance_double(RateLimiter, throttled?: false, hit!: 1, reset!: nil))
+        make_session(user)
+      end
+
+      it "keeps the current session and revokes every other one" do
+        other = create(:user_session, user: user)
+        current = UserSession.find(session[:sid])
+
+        patch user_path(user), params: { user: { old_password: "hexerade", password: "hexerade1234", password_confirmation: "hexerade1234" } }
+
+        expect(response).to redirect_to(settings_users_path)
+        expect(user.reload.bcrypt_password == "hexerade1234").to be true
+        expect(other.reload.revoked_reason).to eq("credential_change")
+        expect(current.reload).to be_active
+        expect(session[:ph]).to eq(user.password_token)
+
+        get settings_users_path
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when changing the password with a wrong old password" do
+      before { sign_in_as user }
+
+      it "reports the error and keeps the existing password" do
+        patch user_path(user), params: { user: { old_password: "not_the_password", password: "hexerade1234", password_confirmation: "hexerade1234" } }
+        expect(response).to redirect_to(settings_users_path)
+        expect(flash[:notice]).to include("Old password is incorrect")
+        expect(user.reload.bcrypt_password == "hexerade").to be true
       end
     end
 

@@ -463,6 +463,27 @@ RSpec.describe Post do
           expect(post.has_sample?).to be false
         end
       end
+
+      describe "playtime tags" do
+        %w[gif png webp].each do |ext|
+          it "adds long_playtime to an animated #{ext} of 30 seconds or more" do
+            post = create(:post, file_ext: ext, is_animated: true, duration: 45)
+            expect(post.tag_array).to include("long_playtime")
+            expect(post.tag_array).not_to include("short_playtime")
+          end
+
+          it "adds short_playtime to an animated #{ext} under 30 seconds" do
+            post = create(:post, file_ext: ext, is_animated: true, duration: 5)
+            expect(post.tag_array).to include("short_playtime")
+            expect(post.tag_array).not_to include("long_playtime")
+          end
+        end
+
+        it "does not add playtime tags to a static png with a duration" do
+          post = create(:post, file_ext: "png", is_animated: false, duration: 5)
+          expect(post.tag_array).not_to include("short_playtime", "long_playtime")
+        end
+      end
     end
 
     describe "apply_casesensitive_metatags" do
@@ -747,13 +768,20 @@ RSpec.describe Post do
         expect(post.known_artist_tags.map(&:name)).not_to include(unknown_tag_name)
       end
 
-      it "includes category-1 tags not in NON_KNOWN_ARTIST_TAGS" do
+      it "excludes tags in ACCOUNTABILITY_TAGS" do
+        create(:tag, name: "real_artist", category: 1)
+        Post::ACCOUNTABILITY_TAGS.each { |name| create(:tag, name: name, category: 1) }
+        post = create(:post, tag_string: "real_artist #{Post::ACCOUNTABILITY_TAGS.join(' ')} #{(1..10).map { |i| "gen_#{i}" }.join(' ')}")
+        expect(post.known_artist_tags.map(&:name)).to contain_exactly("real_artist")
+      end
+
+      it "includes category-1 tags not in NON_KNOWN_ARTIST_TAGS or ACCOUNTABILITY_TAGS" do
         post = create(:post)
         # NOTE: the e6ai fork does not have artist tags, but the method
         # is still named artist_tags for the sake of compatibility.
         cat1_tag_names = post.artist_tags.map(&:name)
         expect(post.known_artist_tags.map(&:name)).to match_array(
-          cat1_tag_names.reject { |n| Post::NON_KNOWN_ARTIST_TAGS.include?(n) },
+          cat1_tag_names.reject { |n| Post::NON_KNOWN_ARTIST_TAGS.include?(n) || Post::ACCOUNTABILITY_TAGS.include?(n) },
         )
       end
     end

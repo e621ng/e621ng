@@ -1,3 +1,5 @@
+@use "colors/theme";
+
 #add-to-pool-dialog, #add-to-set-dialog {
   display: flex;
   flex-flow: column;
@@ -5,9 +7,28 @@
   padding: 0.5rem;
 
   div.input { margin: 0; }
-  .add-to-pool-inputs, .add-to-pool-recent {
+  .dialog-inputs, .dialog-recent {
     padding: 0.5rem;
-    background: themed("color-section-lighten-5");
-    @include st-radius;
+    background: theme.color("section-lighten-5");
+    border-radius: 0.25rem;
+  }
+
+  .dialog-inputs {
+    input, select {
+      max-width: unset;
+      width: 100%;
+    }
+    .hint { max-width: unset; }
+  }
+
+  .dialog-submit {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  #recent-pools li {
+    cursor: pointer;
+    &:hover { text-decoration: underline; }
   }
 }

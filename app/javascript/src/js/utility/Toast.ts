@@ -1,4 +1,5 @@
 import Logger from "./Logger";
+import SStorage from "./storage/Session";
 import SVGIcon from "./SVGIcon";
 import TaskQueue from "./TaskQueue";
 
@@ -82,6 +83,37 @@ export default class ToastManager {
     ToastManager.create(message, { type: "alert", timeout: 0 });
   }
 
+  /**
+   * Shows an info toast while the promise is pending, then rewrites it with the resolved message.
+   * On rejection the toast is dismissed and the error is swallowed: the request helpers already
+   * report failures through `danbooru:error`, so nothing is left for the caller to handle.
+   * @param promise The operation to track.
+   * @param pending Message to show while the operation is pending.
+   * @param done Builds the success message from the resolved value.
+   * @returns The resolved value, or `undefined` if the promise rejected.
+   */
+  public static async track<T> (promise: Promise<T>, pending: string, done: (result: T) => string): Promise<T | undefined> {
+    const toast = ToastManager.create(pending, { type: "info", timeout: 10 });
+    try {
+      const result = await promise;
+      toast.rewrite(done(result), { type: "notice", timeout: 1 });
+      return result;
+    } catch {
+      toast.dismiss(true);
+      return undefined;
+    }
+  }
+
+
+  /**
+   * Queues a notice toast for the next page load.
+   * Use before `location.reload()`, which would otherwise discard a toast shown now.
+   * @param message The message to display; rendered as HTML.
+   */
+  public static defer (message: string): void {
+    SStorage.Toast.Pending = message;
+  }
+
 
   /* ==================== */
   /* == Initialization == */
@@ -89,6 +121,7 @@ export default class ToastManager {
 
   public static bootstrap () {
     this.bootstrapRailsMessages();
+    this.bootstrapDeferred();
     this.bootstrapHotkeys();
     this.bootstrapEventListeners();
   }
@@ -108,6 +141,13 @@ export default class ToastManager {
       $element.find(".toast-close").show().on("click", dismiss);
       if (!$element.hasClass("toast-alert")) setTimeout(dismiss, 3000);
     });
+  }
+
+  private static bootstrapDeferred () {
+    const message = SStorage.Toast.Pending;
+    if (!message) return;
+    SStorage.Toast.Pending = ""; // Clear first, so a failure can't repeat it on every load
+    ToastManager.notice(message);
   }
 
   private static bootstrapHotkeys () {
@@ -295,7 +335,7 @@ export class Toast {
         "type": "button",
         "aria-label": "Close notification",
       })
-      .html(SVGIcon.render("times")?.outerHTML || "x")
+      .append(SVGIcon.render("times") || "x")
       .appendTo(this.$element)
       .on("click", () => this.dismiss());
 

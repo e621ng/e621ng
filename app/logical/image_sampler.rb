@@ -1,35 +1,42 @@
 # frozen_string_literal: true
 
 module ImageSampler
+  SNAPSHOT_TIMEOUT = 45
+  # Options for the libvips savers (see VipsCommand.save).
+  JPEG_OPTIONS = { Q: 90, strip: true, interlace: true, optimize_coding: true, optimize_scans: true, trellis_quant: true, quant_table: 3 }.freeze
+  WEBP_OPTIONS = { Q: 90, effort: 6, alpha_q: 90, smart_subsample: true }.freeze
+
   module_function
 
   def generate_post_images(post)
     return unless File.exist?(post.file_path)
     return if post.is_flash? # Cannot generate any kind of thumbnail
-    image = image_from_path(post.file_path, is_video: post.is_video?)
-    # Use the loaded image's dimensions – stored post dimensions may predate EXIF autorotation and be swapped.
-    dimensions = [image.width, image.height]
 
-    sm = Danbooru.config.storage_manager
+    with_still_image(post.file_path, file_ext: post.file_ext) do |source_path|
+      # Read from the file – stored post dimensions may predate EXIF autorotation and be swapped.
+      dimensions = oriented_dimensions(source_path)
 
-    # Generate thumbnails
-    thumbnail(image, dimensions, background: post.bg_color).each do |ext, file|
-      path = sm.post_file_path(post, :"preview_#{ext}")
-      sm.store(file, path)
-    ensure
-      file&.close!
-    end
+      sm = Danbooru.config.storage_manager
 
-    # Generate samples
-    # Animated GIFs, APNGs, and WEBPs are not needed, Flash files are not supported.
-    # All video files need samples to be used as a poster in the player.
-    return if post.is_gif? || post.is_animated_png?(post.file_path) || post.is_animated_webp?(post.file_path)
-    return unless post.is_video? || dimensions.min > Danbooru.config.large_image_width || dimensions.max > Danbooru.config.large_image_width * 2
-    sample(image, dimensions, background: post.bg_color).each do |ext, file|
-      path = sm.post_file_path(post, :"sample_#{ext}")
-      sm.store(file, path)
-    ensure
-      file&.close!
+      # Generate thumbnails
+      thumbnail(source_path, dimensions, background: post.bg_color).each do |ext, file|
+        path = sm.post_file_path(post, :"preview_#{ext}")
+        sm.store(file, path)
+      ensure
+        file&.close!
+      end
+
+      # Generate samples
+      # Animated GIFs, APNGs, and WEBPs are not needed, Flash files are not supported.
+      # All video files need samples to be used as a poster in the player.
+      return if post.is_gif? || post.is_animated_png?(post.file_path) || post.is_animated_webp?(post.file_path)
+      return unless post.is_video? || dimensions.min > Danbooru.config.large_image_width || dimensions.max > Danbooru.config.large_image_width * 2
+      sample(source_path, dimensions, background: post.bg_color).each do |ext, file|
+        path = sm.post_file_path(post, :"sample_#{ext}")
+        sm.store(file, path)
+      ensure
+        file&.close!
+      end
     end
   end
 
@@ -37,97 +44,73 @@ module ImageSampler
     sm = Danbooru.config.storage_manager
     source_path = post.has_sample? ? sm.post_file_path(post, :sample_jpg) : post.file_path
     # Crop coordinates come from the browser, which displays the original with EXIF orientation applied.
-    image = Vips::Image.new_from_file(source_path).autorot
-
-    cropped = image.crop(pos_x, pos_y, width, width)
-    target = Danbooru.config.small_image_width
-    resized = cropped.resize(target.to_f / width)
+    image = VipsCommand.autorot(source_path)
+    cropped = Tempfile.new(["avatar", ".v"], binmode: true)
+    VipsCommand.operation("crop", image.path, cropped.path, pos_x, pos_y, width, width, timeout: VipsCommand::SAVE_TIMEOUT)
+    resized = Tempfile.new(["avatar", ".v"], binmode: true)
+    VipsCommand.operation("resize", cropped.path, resized.path, Danbooru.config.small_image_width.to_f / width, timeout: VipsCommand::SAVE_TIMEOUT)
 
     jpg = Tempfile.new(["avatar", ".jpg"], binmode: true)
     webp = Tempfile.new(["avatar", ".webp"], binmode: true)
-
-    resized.jpegsave(
-      jpg.path,
-      Q: 90,
-      strip: true,
-      interlace: true,
-      optimize_coding: true,
-      optimize_scans: true,
-      trellis_quant: true,
-      quant_table: 3,
-    )
-    resized.webpsave(
-      webp.path,
-      Q: 90,
-      effort: 6,
-      alpha_q: 90,
-      smart_subsample: true,
-    )
+    VipsCommand.save("jpegsave", resized.path, jpg.path, **JPEG_OPTIONS)
+    VipsCommand.save("webpsave", resized.path, webp.path, **WEBP_OPTIONS)
 
     sm.store_avatar(jpg, user_id, "jpg")
     sm.store_avatar(webp, user_id, "webp")
   ensure
-    jpg&.close!
-    webp&.close!
+    [image, cropped, resized, jpg, webp].each { |file| file&.close! }
   end
 
   def generate_replacement_images(replacement)
     return unless File.exist?(replacement.replacement_file_path)
     return if replacement.file_ext == "swf" # Cannot generate any kind of thumbnail
-    image = image_from_path(replacement.replacement_file_path, is_video: replacement.is_video?)
-    dimensions = [image.width, image.height]
 
-    # Generate thumbnails
-    thumb = thumbnail(image, dimensions)[:jpg]
-    Danbooru.config.storage_manager.store_replacement(thumb, replacement, :preview)
-    thumb&.close!
-  end
-
-  # Creates a Vips::Image object from the provided file path.
-  # If the file is a video, generates a snapshot using ffmpeg.
-  def image_from_path(file_path, is_video: false)
-    if is_video
-      snapshot = gen_video_snapshot(file_path)
-      # Keep `snapshot` referenced here so Ruby's GC doesn't finalize
-      # (and unlink) the Tempfile before libvips has fully read it.
-      image = Vips::Image.new_from_file(snapshot.path).copy_memory
-      snapshot.close!
-      image
-    else
-      # autorot applies the EXIF orientation tag (and removes it), so
-      # generated images match what browsers display for the original.
-      Vips::Image.new_from_file(file_path).autorot
+    with_still_image(replacement.replacement_file_path, file_ext: replacement.file_ext) do |source_path|
+      # Generate thumbnails
+      thumb, webp = thumbnail(source_path, oriented_dimensions(source_path)).values_at(:jpg, :webp)
+      webp&.close!
+      Danbooru.config.storage_manager.store_replacement(thumb, replacement, :preview)
+      thumb&.close!
     end
   end
 
-  # Generates a pair of thumbnails from the provided image.
+  # Yields the path of a still image of the file: the file itself, or for a video,
+  # a snapshot generated with ffmpeg that is deleted afterwards.
+  def with_still_image(file_path, file_ext: nil)
+    return yield(file_path) unless FileMethods::VIDEO_FILE_TYPES.include?(file_ext)
+
+    snapshot = gen_video_snapshot(file_path, file_ext)
+    yield snapshot.path
+  ensure
+    snapshot&.close!
+  end
+
+  # Width and height as browsers display the image, with EXIF orientation applied.
+  # Only reads the header.
+  def oriented_dimensions(file_path)
+    VipsCommand.dimensions(file_path)
+  end
+
+  # Generates a pair of thumbnails from the image file.
   # Parameters:
-  #   - image: the image to be resized
-  #   - dimensions: an array containing the width and height of the final image
+  #   - file_path: the image to be resized
+  #   - dimensions: the image's width and height, as displayed (see oriented_dimensions)
   #   - background: the background color to be used
   # Returns a hash containing the paths to the generated jpg and webp thumbnails.
   # The keys are :jpg and :webp, and the values are Tempfile objects.
-  def thumbnail(image, dimensions, background: "000000")
-    gen_target_image(image, dimensions, Danbooru.config.small_image_width, crop: true, background: background)
+  def thumbnail(file_path, dimensions, background: "000000")
+    gen_target_image(file_path, dimensions, Danbooru.config.small_image_width, crop: true, background: background)
   end
 
-  def thumbnail_from_path(file_path, dimensions, background: "000000", is_video: false)
-    thumbnail(image_from_path(file_path, is_video: is_video), dimensions, background: background)
-  end
-
-  # Generates a sample image from the provided image.
+  # Generates a sample image from the image file.
   # Parameters:
-  #   - image: the image to be resized
-  #   - dimensions: an array containing the width and height of the final image
+  #   - file_path: the image to be resized
+  #   - dimensions: the image's width and height, as displayed (see oriented_dimensions)
   #   - background: the background color to be used
   # Returns a hash containing the paths to the generated jpg and webp samples.
   # The keys are :jpg and :webp, and the values are Tempfile objects.
-  def sample(image, dimensions, background: "000000")
-    gen_target_image(image, dimensions, Danbooru.config.large_image_width, crop: false, background: background)
-  end
-
-  def sample_from_path(file_path, dimensions, background: "000000", is_video: false)
-    sample(image_from_path(file_path, is_video: is_video), dimensions, background: background)
+  def sample(file_path, dimensions, background: "000000")
+    gen_target_image(file_path, dimensions, Danbooru.config.large_image_width, crop: false, background: background)
   end
 
   ### Utility Methods ###
@@ -135,11 +118,12 @@ module ImageSampler
   # Generates a snapshot of the first frame of a video file using ffmpeg.
   # Parameters:
   #   - file_path: the path to the video file
+  #   - file_ext: the video's validated type
   # Returns the path to the generated snapshot file.
-  def gen_video_snapshot(file_path)
+  def gen_video_snapshot(file_path, file_ext)
     output_file = Tempfile.new(["video-preview", ".png"], binmode: true)
-    decoder_args = video_alpha_decoder_args(file_path)
-    stdout, stderr, status = Open3.capture3(Danbooru.config.ffmpeg_path, "-y", *decoder_args, "-i", file_path, "-vf", video_snapshot_filter(file_path), "-frames:v", "1", output_file.path)
+    decoder_args = video_alpha_decoder_args(file_path, file_ext)
+    stdout, stderr, status = ExternalCommand.run(Danbooru.config.ffmpeg_path, "-y", *decoder_args, "-threads", "2", "-filter_threads", "1", *FileMethods.ffmpeg_input(file_path, file_ext), "-vf", video_snapshot_filter(file_path, file_ext), "-frames:v", "1", output_file.path, timeout: SNAPSHOT_TIMEOUT)
 
     unless status == 0
       Rails.logger.warn("[FFMPEG PREVIEW STDOUT] #{stdout.chomp!}")
@@ -155,13 +139,14 @@ module ImageSampler
   # WebM files. Both codecs store alpha as a secondary bitstream tagged with
   # alpha_mode=1; the native FFmpeg decoders ignore it, only the libvpx variants
   # decode it correctly.
-  def video_alpha_decoder_args(file_path)
-    stdout, _stderr, status = Open3.capture3(
+  def video_alpha_decoder_args(file_path, file_ext)
+    stdout, _stderr, status = ExternalCommand.run(
       Danbooru.config.ffprobe_path, "-v", "error",
       "-select_streams", "v:0",
       "-show_entries", "stream=codec_name:stream_tags=alpha_mode",
       "-of", "default=noprint_wrappers=1",
-      file_path
+      *FileMethods.ffmpeg_input(file_path, file_ext),
+      timeout: FileMethods::FFPROBE_TIMEOUT
     )
     return [] unless status == 0
 
@@ -187,8 +172,8 @@ module ImageSampler
   # to convert between the formats supported by the filter". Relabelling the matrix — without
   # touching the pixel data — lets the filter graph be built.
   # The colours may be slightly off, but this is preferable to no snapshot at all.
-  def colorspace_relabel_filter(file_path)
-    colorspace = video_colorspace(file_path)
+  def colorspace_relabel_filter(file_path, file_ext)
+    colorspace = video_colorspace(file_path, file_ext)
     return nil if colorspace.blank? || SWSCALE_SUPPORTED_MATRICES.include?(colorspace)
 
     Rails.logger.warn("[ImageSampler] unsupported colour space #{colorspace.inspect} in #{file_path}, relabelling to bt709")
@@ -196,19 +181,24 @@ module ImageSampler
   end
 
   # Returns the `-vf` filter chain for the snapshot.
-  def video_snapshot_filter(file_path)
-    [colorspace_relabel_filter(file_path), "thumbnail"].compact.join(",")
+  # `thumbnail` holds 100 frames to pick from, so frames are first shrunk to the largest
+  # size a sample can use (twice large_image_width on the long side). Never upscales.
+  def video_snapshot_filter(file_path, file_ext)
+    box = Danbooru.config.large_image_width * 2
+    scale = "scale='min(iw,#{box})':'min(ih,#{box})':force_original_aspect_ratio=decrease:flags=lanczos"
+    [colorspace_relabel_filter(file_path, file_ext), scale, "thumbnail"].compact.join(",")
   end
 
   # Returns the video stream's tagged YCbCr matrix (e.g. "bt709", "ictcp"),
   # or an empty string if it can't be determined.
-  def video_colorspace(file_path)
-    stdout, _stderr, status = Open3.capture3(
+  def video_colorspace(file_path, file_ext)
+    stdout, _stderr, status = ExternalCommand.run(
       Danbooru.config.ffprobe_path, "-v", "error",
       "-select_streams", "v:0",
       "-show_entries", "stream=color_space",
       "-of", "default=noprint_wrappers=1:nokey=1",
-      file_path
+      *FileMethods.ffmpeg_input(file_path, file_ext),
+      timeout: FileMethods::FFPROBE_TIMEOUT
     )
     return "" unless status == 0
 
@@ -273,63 +263,42 @@ module ImageSampler
     [r, g, b]
   end
 
-  # Generates a pair of samples from the provided image.
+  # Generates a pair of samples from the image file.
   # A sample is created by scaling the image to fit within the specified dimensions.
   # If the final image is larger than twice the specified dimensions, it will be cropped.
   #
   # Parameters:
-  #   - image: the image to be resized
-  #   - original_dims: an array containing the original width and height of the image
+  #   - file_path: the image to be resized
+  #   - original_dims: the image's width and height, as displayed
   #   - target_side: the maximum width or height of the final image
   #   - background: the background color to be used
   #
   # Returns a hash containing the paths to the generated jpg and webp thumbnails.
   # The keys are :jpg and :webp, and the values are Tempfile objects.
-  def gen_target_image(image, original_dims, target_size, crop: false, background: "000000")
-    # scale
+  def gen_target_image(file_path, original_dims, target_size, crop: false, background: "000000")
     new_scale, crop_area = calc_dimensions(original_dims[0], original_dims[1], target_size, crop: crop)
-    result = image.resize(new_scale)
+    width, height = crop_area || original_dims.map { |side| [(side * new_scale).round, 1].max }
 
-    # crop
-    unless crop_area.nil?
-      result = result.smartcrop(crop_area[0], crop_area[1], interesting: :entropy)
-    end
+    # thumbnail shrinks while loading where the format allows it, and applies the EXIF
+    # orientation after shrinking, so the full-size image is never held in memory.
+    # When cropping it scales to cover the box, then crops the least interesting edges.
+    # Embedded colour profiles are converted to sRGB for compatibility.
+    result = VipsCommand.thumbnail(file_path, width, height: height, crop: crop_area ? :entropy : :none)
 
-    # Convert embedded colour spaces to sRGB for compatibility.
-    if result.get_typeof("icc-profile-data") != 0
-      begin
-        result = result.icc_transform("srgb", intent: :perceptual)
-      rescue Vips::Error => e
-        Rails.logger.warn("[ImageSampler] icc_transform failed, stripping profile: #{e.message}")
-      end
-    end
-
-    # save
     jpg_image = Tempfile.new(["image-thumb", ".jpg"], binmode: true)
     webp_image = Tempfile.new(["image-thumb", ".webp"], binmode: true)
-
-    result.jpegsave(
-      jpg_image.path,
-      Q: 90,
-      background: calc_background_color(background),
-      strip: true,
-      interlace: true,
-      optimize_coding: true,
-      optimize_scans: true,
-      trellis_quant: true,
-      quant_table: 3,
-    )
-    result.webpsave(
-      webp_image.path,
-      Q: 90,
-      effort: 6,
-      alpha_q: 90,
-      smart_subsample: true,
-    )
+    VipsCommand.save("jpegsave", result.path, jpg_image.path, background: calc_background_color(background), **JPEG_OPTIONS)
+    VipsCommand.save("webpsave", result.path, webp_image.path, **WEBP_OPTIONS)
 
     {
       jpg: jpg_image,
       webp: webp_image,
     }
+  rescue StandardError
+    jpg_image&.close!
+    webp_image&.close!
+    raise
+  ensure
+    result&.close!
   end
 end

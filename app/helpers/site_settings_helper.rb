@@ -26,6 +26,7 @@ module SiteSettingsHelper
       {
         # Request-scoped (domain/session), not a user attribute.
         safe_site: CurrentUser.safe_mode?,
+        required_tags: CurrentSite.required_tags,
         compact_mode: user.compact_uploader?,
         verified_artist_tags: user.artists.pluck(:name),
         upload_tags: user.presenter.favorite_tags_with_types,
@@ -37,16 +38,18 @@ module SiteSettingsHelper
   private
 
   def site_settings_data
-    analytics_enabled = Danbooru.config.enable_visitor_metrics? && Danbooru.config.analytics_client_id.present?
+    analytics_enabled = Danbooru.config.enable_visitor_metrics? && Danbooru.config.analytics_client_id.present? && Danbooru.config.openpanel_api_url.present?
 
     {
       Analytics: {
         enabled: analytics_enabled,
         client_id: analytics_enabled ? Danbooru.config.analytics_client_id : nil,
+        api_url: analytics_enabled ? Danbooru.config.openpanel_api_url : nil,
 
         events: {
           recommendation: Danbooru.config.visitor_metrics_events[:recommendation] || false,
           search_trend: Danbooru.config.visitor_metrics_events[:search_trend] || false,
+          subscription_click: Danbooru.config.visitor_metrics_events[:subscription_click] || false,
         },
       },
       Autocomplete: {

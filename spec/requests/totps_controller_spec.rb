@@ -8,7 +8,7 @@ RSpec.describe TotpsController do
   let(:user) { create(:user) }
 
   before do
-    allow(RateLimiter).to receive(:new).and_return(instance_double(RateLimiter, throttled?: false, hit!: 1))
+    allow(RateLimiter).to receive(:new).and_return(instance_double(RateLimiter, throttled?: false, hit!: 1, reset!: nil))
   end
 
   around { |example| travel_to(Time.zone.at(1_775_000_010), &example) }
@@ -34,7 +34,7 @@ RSpec.describe TotpsController do
 
     it "rejects api key authentication" do
       api_key = create(:api_key, user: user)
-      get new_totp_path, params: { login: user.name, api_key: api_key.key }
+      get new_totp_path, params: { login: user.name, api_key: api_key.key }, headers: { "Accept" => "application/json" }
       expect(response).to have_http_status(:forbidden)
     end
 
@@ -103,6 +103,13 @@ RSpec.describe TotpsController do
       # The session survives the password_token change.
       get settings_users_path
       expect(response).to have_http_status(:ok)
+    end
+
+    it "revokes every other session" do
+      other = create(:user_session, user: user)
+      enroll!
+      expect(other.reload.revoked_reason).to eq("credential_change")
+      expect(UserSession.find(session[:sid])).to be_active
     end
 
     it "prevents the enrollment code from being replayed at the login challenge" do
@@ -175,6 +182,15 @@ RSpec.describe TotpsController do
       codes = user.reload.totp.regenerate_backup_codes!
       delete totp_path, params: { totp: { code: codes.first } }
       expect(user.reload.totp).to be_nil
+    end
+
+    it "revokes every other session and keeps the current one" do
+      other = create(:user_session, user: user)
+      delete totp_path, params: { totp: { code: code_for(secret) } }
+      expect(other.reload.revoked_reason).to eq("credential_change")
+      expect(UserSession.find(session[:sid])).to be_active
+      get settings_users_path
+      expect(response).to have_http_status(:ok)
     end
 
     it "refuses without a valid code" do

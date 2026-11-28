@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "webmock"
 
 RSpec.describe Downloads::File do
   include_context "as member"
@@ -241,6 +242,14 @@ RSpec.describe Downloads::File do
       "IPv4-compatible loopback (::7f00:1)" => "::7f00:1",
       "unspecified address (0.0.0.0)" => "0.0.0.0",
       "unspecified IPv6 address (::)" => "::",
+      # Reserved / special-purpose ranges outside the RFC 1918 and link-local blocks
+      "IETF protocol assignments (192.0.0.192)" => "192.0.0.192",
+      "benchmarking (198.18.0.1)" => "198.18.0.1",
+      "IPv4 multicast (224.0.0.1)" => "224.0.0.1",
+      "reserved (240.0.0.1)" => "240.0.0.1",
+      "limited broadcast (255.255.255.255)" => "255.255.255.255",
+      "IPv6 site-local (fec0::1)" => "fec0::1",
+      "IPv6 multicast (ff02::1)" => "ff02::1",
     }.each do |description, address|
       it "raises Downloads::File::Error for #{description}" do
         allow(Resolv).to receive(:getaddresses).and_return([address])
@@ -351,15 +360,153 @@ RSpec.describe Downloads::File do
       expect { downloader.download! }
         .to raise_error(Downloads::File::Error, /Couldn't download the file/)
     end
+  end
 
-    # FIXME: The on_data streaming callback (which enforces max_size) is never invoked
-    # when Faraday::Connection#get is stubbed at the object level — the block configuring
-    # req.options.on_data is not called, so the size check cannot be triggered this way.
-    # Testing this path requires lower-level HTTP interception (e.g. WebMock with streaming
-    # support) that is not currently set up in this project.
-    # it "raises Downloads::File::Error when the file exceeds max_size" do
-    #   expect { downloader.download!(max_size: 0) }
-    #     .to raise_error(Downloads::File::Error, /too large/)
-    # end
+  # Runs the real Faraday stack so the on_data callback is exercised. WebMock is
+  # enabled only around these examples to keep it out of the rest of the suite.
+  describe "#download! over HTTP" do
+    include WebMock::API
+
+    let(:url) { "https://example.com/image.jpg" }
+
+    around do |example|
+      WebMock.enable!
+      example.run
+    ensure
+      WebMock.reset!
+      WebMock.disable!
+    end
+
+    it "returns the response body" do
+      stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+      expect(make_downloader(url).download!.read).to eq("IMAGE")
+    end
+
+    [301, 302, 303, 307, 308].each do |status|
+      it "does not write the body of a #{status} redirect into the file" do
+        stub_request(:get, url).to_return(status: status, headers: { "Location" => "https://example.com/real.jpg" }, body: "<html>Moved</html>")
+        stub_request(:get, "https://example.com/real.jpg").to_return(status: 200, body: "IMAGE")
+        expect(make_downloader(url).download!.read).to eq("IMAGE")
+      end
+    end
+
+    context "with upload URL rules" do
+      let(:blocked) { "https://example.com/sample/real.jpg" }
+
+      before do
+        create(:blocking_upload_url_rule, label: "Sample URL")
+        stub_request(:get, url).to_return(status: 302, headers: { "Location" => blocked })
+        stub_request(:get, blocked).to_return(status: 200, body: "IMAGE")
+      end
+
+      it "follows a redirect to a blocked URL when rules are not enforced" do
+        expect(make_downloader(url).download!.read).to eq("IMAGE")
+      end
+
+      it "refuses a redirect to a blocked URL when rules are enforced" do
+        expect { described_class.new(url, enforce_rules: true).download! }
+          .to raise_error(Downloads::File::RuleError, /is not allowed: Sample URL/)
+      end
+
+      it "refuses a blocked URL at construction when rules are enforced" do
+        expect { described_class.new(blocked, enforce_rules: true) }.to raise_error(Downloads::File::RuleError)
+        expect { described_class.new(blocked) }.not_to raise_error
+      end
+
+      it "refuses when a rule fails to evaluate" do
+        allow(UploadUrlRule).to receive(:evaluate).and_raise(UploadUrlRule::EvaluationError.new("Slow"))
+        expect { described_class.new(url, enforce_rules: true) }
+          .to raise_error(Downloads::File::RuleError, /could not be checked/)
+      end
+
+      it "refuses an overlong URL that the rules cannot check" do
+        expect { described_class.new("#{blocked}?pad=#{'a' * 2_000}", enforce_rules: true) }
+          .to raise_error(Downloads::File::RuleError, /longer than 2000 characters/)
+      end
+
+      it "ignores recommend rules" do
+        UploadUrlRule.update_all(handling: "recommend")
+        UploadUrlRule.clear_cache
+        expect(described_class.new(url, enforce_rules: true).download!.read).to eq("IMAGE")
+      end
+    end
+
+    it "raises Downloads::File::Error when the file exceeds max_size" do
+      stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+      expect { make_downloader(url).download!(max_size: 4) }
+        .to raise_error(Downloads::File::Error, /too large/)
+    end
+
+    it "raises Downloads::File::Error when the transfer outlasts the deadline" do
+      stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+      expect { make_downloader(url).download!(deadline: -1) }
+        .to raise_error(Downloads::File::Error, /took too long/)
+    end
+
+    it "returns the body when the transfer finishes within the deadline" do
+      stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+      expect(make_downloader(url).download!(deadline: 60).read).to eq("IMAGE")
+    end
+
+    it "stops following redirects once the deadline passes" do
+      stub_request(:get, url).to_return(status: 302, headers: { "Location" => "https://example.com/real.jpg" }, body: "<html>Moved</html>")
+      stub_request(:get, "https://example.com/real.jpg").to_return(status: 200, body: "IMAGE")
+      downloader = make_downloader(url)
+      # Start, first hop's timeouts, then the redirect body arrives past the deadline.
+      allow(downloader).to receive(:monotonic_now).and_return(0, 0, 100)
+      expect { downloader.download!(deadline: 20) }.to raise_error(Downloads::File::Error, /took too long/)
+      expect(WebMock::RequestRegistry.instance.times_executed(a_request(:get, "https://example.com/real.jpg"))).to eq(0)
+    end
+
+    describe "temporary file cleanup" do
+      let(:tempfiles) { [] }
+
+      before do
+        allow(Tempfile).to receive(:new).and_wrap_original do |original, *args, **kwargs|
+          original.call(*args, **kwargs).tap { |file| tempfiles << file }
+        end
+      end
+
+      it "closes the file when the size limit is exceeded" do
+        stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+        expect { make_downloader(url).download!(max_size: 4) }.to raise_error(Downloads::File::Error)
+        expect(tempfiles).to all(be_closed)
+      end
+
+      it "closes the file when the deadline passes" do
+        stub_request(:get, url).to_return(status: 200, body: "IMAGE")
+        expect { make_downloader(url).download!(deadline: -1) }.to raise_error(Downloads::File::Error)
+        expect(tempfiles).to all(be_closed)
+      end
+
+      it "closes the file on an HTTP error status" do
+        stub_request(:get, url).to_return(status: 404)
+        expect { make_downloader(url).download! }.to raise_error(Downloads::File::Error, /404/)
+        expect(tempfiles).to all(be_closed)
+      end
+    end
+  end
+
+  describe "#limit_timeouts!" do
+    let(:http) { Net::HTTP.new("example.com").tap { |h| h.open_timeout = h.read_timeout = 10 } }
+    let(:downloader) { make_downloader }
+
+    before { allow(downloader).to receive(:monotonic_now).and_return(100) }
+
+    it "shrinks the open and read timeouts to the time left" do
+      downloader.limit_timeouts!(http, 103)
+      expect(http.open_timeout).to eq(3)
+      expect(http.read_timeout).to eq(3)
+    end
+
+    it "keeps shorter timeouts" do
+      downloader.limit_timeouts!(http, 150)
+      expect(http.open_timeout).to eq(10)
+      expect(http.read_timeout).to eq(10)
+    end
+
+    it "raises once the deadline has passed" do
+      expect { downloader.limit_timeouts!(http, 100) }.to raise_error(Downloads::File::Error, /took too long/)
+    end
   end
 end

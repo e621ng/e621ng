@@ -1,11 +1,17 @@
-@import "new/new";
-@import "show/show";
+@use "colors/palette";
+
+body.c-tickets {
+  &.a-show, &.a-new, &.a-create { @import "content"; }
+  // A failed create re-renders the new template
+  &.a-new, &.a-create { @import "new/new"; }
+  &.a-show { @import "show/show"; }
+}
 
 .approved-ticket {
-  color: palette("text-green");
+  color: palette.color("text-green");
   font-weight: bold;
 }
-.partial-ticket { 
-  color: palette("text-yellow");
+.partial-ticket {
+  color: palette.color("text-yellow");
   font-weight: bold;
 }

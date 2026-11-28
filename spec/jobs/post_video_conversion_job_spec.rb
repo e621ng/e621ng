@@ -14,9 +14,9 @@ RSpec.describe PostVideoConversionJob do
     instance_double(Process::Status).tap { |s| allow(s).to receive(:==).with(0).and_return(true) }
   end
 
-  # Represents the original video file as reported by ffmpeg-ruby.
+  # Represents the original video file as reported by ffprobe.
   let(:original_movie) do
-    instance_double(FFMPEG::Movie,
+    instance_double(VideoProbe,
                     valid?: true,
                     video_codec: "vp9",
                     frame_rate: 24.0,
@@ -26,7 +26,7 @@ RSpec.describe PostVideoConversionJob do
 
   # Returned for all transcoded sample files (non-original paths).
   let(:sample_movie) do
-    instance_double(FFMPEG::Movie,
+    instance_double(VideoProbe,
                     valid?: true,
                     video_codec: "h264",
                     frame_rate: 24.0,
@@ -43,7 +43,7 @@ RSpec.describe PostVideoConversionJob do
     described_class.new
   end
 
-  # Stubs FFMPEG, Open3, and StorageManager so no real transcoding or I/O occurs.
+  # Stubs VideoProbe, ExternalCommand, and StorageManager so no real transcoding or I/O occurs.
   #
   # IMPORTANT: Call this AFTER `post` has been created. Creating the post first
   # ensures the factory's after_create callbacks (e.g. check_for_ai_content) use
@@ -54,9 +54,9 @@ RSpec.describe PostVideoConversionJob do
   def stub_ffmpeg_and_storage
     allow(Danbooru.config.custom_configuration).to receive(:storage_manager).and_return(storage)
     allow(Post).to receive(:find).with(post.id).and_return(post)
-    allow(FFMPEG::Movie).to receive(:new).and_return(sample_movie)
-    allow(FFMPEG::Movie).to receive(:new).with(post.file_path).and_return(original_movie)
-    allow(Open3).to receive(:capture3).and_return(["", "", ok_status])
+    allow(VideoProbe).to receive(:new).and_return(sample_movie)
+    allow(VideoProbe).to receive(:new).with(post.file_path, post.file_ext).and_return(original_movie)
+    allow(ExternalCommand).to receive(:run).and_return(["", "", ok_status])
   end
 
   describe "#perform" do
@@ -82,10 +82,14 @@ RSpec.describe PostVideoConversionJob do
         stub_ffmpeg_and_storage
       end
 
-      it "calls delete_video_samples! before processing" do
-        allow(post).to receive(:delete_video_samples!).and_call_original
+      it "replaces the old samples once the new ones exist" do
+        calls = []
+        allow(ExternalCommand).to receive(:run) { calls << :transcode and ["", "", ok_status] }
+        allow(storage).to receive(:delete_video_samples) { calls << :delete }
+        allow(storage).to receive(:store) { calls << :store }
         perform
-        expect(post).to have_received(:delete_video_samples!)
+        expect(calls.index(:delete)).to be > calls.rindex(:transcode)
+        expect(calls.index(:delete)).to be < calls.index(:store)
       end
 
       it "raises when the original file is reported invalid by ffmpeg" do
@@ -96,8 +100,14 @@ RSpec.describe PostVideoConversionJob do
       it "raises when ffmpeg transcoding exits with a non-zero status" do
         bad_status = instance_double(Process::Status)
         allow(bad_status).to receive(:==).with(0).and_return(false)
-        allow(Open3).to receive(:capture3).and_return(["stdout output", "stderr output", bad_status])
+        allow(ExternalCommand).to receive(:run).and_return(["stdout output", "stderr output", bad_status])
         expect { perform }.to raise_error(StandardError, /unable to transcode files/)
+      end
+
+      it "keeps the old samples when the transcode fails" do
+        allow(ExternalCommand).to receive(:run).and_raise(ExternalCommand::TimeoutError, "ffmpeg timed out after 600 seconds")
+        expect { perform }.to raise_error(ExternalCommand::TimeoutError)
+        expect(storage).not_to have_received(:delete_video_samples)
       end
 
       it "updates video_samples with the original codec and fps" do
@@ -116,7 +126,7 @@ RSpec.describe PostVideoConversionJob do
     context "with an h264 mp4 post" do
       let(:post) { create(:post, file_ext: "mp4", image_width: 1280, image_height: 720) }
       let(:original_movie) do
-        instance_double(FFMPEG::Movie,
+        instance_double(VideoProbe,
                         valid?: true,
                         video_codec: "h264",
                         frame_rate: 24.0,
@@ -128,9 +138,9 @@ RSpec.describe PostVideoConversionJob do
         post  # Force eager creation before mocks
         allow(Danbooru.config.custom_configuration).to receive(:storage_manager).and_return(storage)
         allow(Post).to receive(:find).with(post.id).and_return(post)
-        allow(FFMPEG::Movie).to receive(:new).and_return(sample_movie)
-        allow(FFMPEG::Movie).to receive(:new).with(post.file_path).and_return(original_movie)
-        allow(Open3).to receive(:capture3).and_return(["", "", ok_status])
+        allow(VideoProbe).to receive(:new).and_return(sample_movie)
+        allow(VideoProbe).to receive(:new).with(post.file_path, post.file_ext).and_return(original_movie)
+        allow(ExternalCommand).to receive(:run).and_return(["", "", ok_status])
       end
 
       it "does not generate an mp4 variant" do
@@ -155,7 +165,7 @@ RSpec.describe PostVideoConversionJob do
     after { fake_tempfile.close! rescue nil } # rubocop:disable Style/RescueModifier
 
     def make_original(codec:, frame_rate:)
-      instance_double(FFMPEG::Movie, video_codec: codec, frame_rate: frame_rate)
+      instance_double(VideoProbe, video_codec: codec, frame_rate: frame_rate)
     end
 
     context "when the codec is not h264" do
@@ -239,7 +249,7 @@ RSpec.describe PostVideoConversionJob do
 
     before do
       post # Force eager creation before mocks so callbacks use real storage
-      allow(Open3).to receive(:capture3) do |*args|
+      allow(ExternalCommand).to receive(:run) do |*args, **|
         captured_args.replace(args)
         ["", "", ok_status]
       end
@@ -249,8 +259,18 @@ RSpec.describe PostVideoConversionJob do
       captured_args[captured_args.index("-vf") + 1]
     end
 
+    it "caps decoder threads before -i and encoder threads after it" do
+      file = job.generate_mp4_video(post)
+      input_args = captured_args[0...captured_args.index("-i")]
+      output_args = captured_args[captured_args.index("-i")..]
+      expect(input_args.each_cons(2)).to include(["-threads", described_class::DECODE_THREADS.to_s])
+      expect(input_args.each_cons(2)).to include(["-filter_threads", described_class::FILTER_THREADS.to_s])
+      expect(output_args.each_cons(2)).to include(["-threads", described_class::ENCODE_THREADS.to_s])
+      file.close!
+    end
+
     context "when the source has a colour space swscale can't convert from" do
-      before { allow(ImageSampler).to receive(:colorspace_relabel_filter).with(post.file_path).and_return("setparams=colorspace=bt709") }
+      before { allow(ImageSampler).to receive(:colorspace_relabel_filter).with(post.file_path, post.file_ext).and_return("setparams=colorspace=bt709") }
 
       it "prepends the relabel filter to the -vf chain" do
         file = job.generate_mp4_video(post)
@@ -260,7 +280,7 @@ RSpec.describe PostVideoConversionJob do
     end
 
     context "when the source colour space is supported" do
-      before { allow(ImageSampler).to receive(:colorspace_relabel_filter).with(post.file_path).and_return(nil) }
+      before { allow(ImageSampler).to receive(:colorspace_relabel_filter).with(post.file_path, post.file_ext).and_return(nil) }
 
       it "does not include a setparams filter" do
         file = job.generate_mp4_video(post)
@@ -274,14 +294,76 @@ RSpec.describe PostVideoConversionJob do
     # relabel, the scale filter graph fails to build on ffmpeg 8.x and the
     # transcode aborts with "unable to transcode files".
     context "with a video mistagged as ICtCp" do
-      before { allow(Open3).to receive(:capture3).and_call_original }
+      before { allow(ExternalCommand).to receive(:run).and_call_original }
 
       it "still transcodes successfully" do
-        allow(post).to receive(:file_path).and_return(file_fixture("mislabeled-ictcp.mp4").to_s)
+        allow(post).to receive_messages(file_path: file_fixture("mislabeled-ictcp.mp4").to_s, file_ext: "mp4")
         file = job.generate_mp4_video(post, clamp: 240)
         expect(File.size(file.path)).to be > 0
         file.close!
       end
+    end
+  end
+
+  describe "retries" do
+    let(:retry_in) { described_class.sidekiq_retry_in_block }
+    let(:timeout) { ExternalCommand::TimeoutError.new("ffmpeg timed out after 600 seconds") }
+
+    it "retries a first timeout after the peak" do
+      expect(retry_in.call(0, timeout)).to eq(3.hours.to_i)
+    end
+
+    it "sends a second timeout to the dead set" do
+      expect(retry_in.call(1, timeout)).to eq(:kill)
+    end
+
+    it "uses the default backoff for other errors" do
+      expect(retry_in.call(0, RuntimeError.new("boom"))).to be_nil
+    end
+  end
+
+  describe "job time limit" do
+    let(:job) { job_instance }
+
+    before do
+      post # Force eager creation before mocks so callbacks use real storage
+      allow(ImageSampler).to receive(:colorspace_relabel_filter).and_return(nil)
+      allow(ExternalCommand).to receive(:run).and_return(["", "", ok_status])
+    end
+
+    it "limits a transcode to the time left in the job" do
+      allow(job).to receive(:remaining_time).and_return(100.0)
+      job.generate_mp4_video(post).close!
+      expect(ExternalCommand).to have_received(:run).with(Danbooru.config.ffmpeg_path, any_args, timeout: 100.0, cpu: 800.0)
+    end
+
+    it "stops once the job's time is used up" do
+      allow(job).to receive(:remaining_time).and_return(0.0)
+      expect { job.generate_mp4_video(post) }.to raise_error(ExternalCommand::TimeoutError, /exceeded its 5 hours limit/)
+      expect(ExternalCommand).not_to have_received(:run)
+    end
+
+    it "stays below the lock's lifetime" do
+      expect(described_class::JOB_TIME_LIMIT).to be < described_class::LOCK_TTL
+    end
+  end
+
+  describe "#transcode_timeout" do
+    subject(:job) { job_instance }
+
+    it "allows three times the video's duration" do
+      post.duration = 1_000
+      expect(job.transcode_timeout(post)).to eq(3_000)
+    end
+
+    it "allows at least ten minutes" do
+      post.duration = 5
+      expect(job.transcode_timeout(post)).to eq(600)
+    end
+
+    it "uses the longest allowed video when the duration is unknown" do
+      post.duration = nil
+      expect(job.transcode_timeout(post)).to eq(Danbooru.config.max_video_duration * 3)
     end
   end
 
@@ -298,23 +380,42 @@ RSpec.describe PostVideoConversionJob do
     end
 
     it "clamps height for a standard landscape video" do
-      # ratio = 720/720 = 1, 1280*1 = 1280, not > 1440 → "-2:720"
+      # 1280 * 720/720 = 1280, not > 1440
       expect(scale(1280, 720, 720)).to eq("-2:720")
     end
 
     it "clamps width for a very wide landscape video" do
-      # ratio = 720/720 = 1, 1500*1 = 1500 > 1440 → "1440:-2"
+      # 1500 * 720/720 = 1500 > 1440
       expect(scale(1500, 720, 720)).to eq("1440:-2")
     end
 
     it "clamps width for a standard portrait video" do
-      # ratio = 720/720 = 1, 1280*1 = 1280, not > 1440 → "720:-2"
+      # 1280 * 720/720 = 1280, not > 1440
       expect(scale(720, 1280, 720)).to eq("720:-2")
     end
 
     it "clamps height for a very tall portrait video" do
-      # ratio = 1440/720 = 2, 3000*2 = 6000 > 1440 → "-2:1440"
+      # 3000 * 720/1440 = 1500 > 1440
       expect(scale(1440, 3000, 720)).to eq("-2:1440")
+    end
+
+    # Regressions: the scale factor was short / clamp in integer maths, so these
+    # hit the long-side cap and came out larger than the sample's size.
+    it "fits a 720p video's 480p sample to 480 high" do
+      expect(scale(1280, 720, 480)).to eq("-2:480")
+    end
+
+    it "fits a 1080p video's 720p sample to 720 high" do
+      expect(scale(1920, 1080, 720)).to eq("-2:720")
+    end
+
+    it "fits a portrait 1080p video's 720p sample to 720 wide" do
+      expect(scale(1080, 1920, 720)).to eq("720:-2")
+    end
+
+    it "still caps the width of a very wide video after downscaling" do
+      # 3840 * 480/1080 = 1707 > 960
+      expect(scale(3840, 1080, 480)).to eq("960:-2")
     end
   end
 
@@ -369,7 +470,7 @@ RSpec.describe PostVideoConversionJob do
 
     let(:fake_file) { instance_spy(Tempfile, path: "/tmp/fake_video.mp4") }
     let(:movie) do
-      instance_double(FFMPEG::Movie,
+      instance_double(VideoProbe,
                       valid?: true,
                       video_codec: "h264",
                       frame_rate: 24.0,
@@ -378,7 +479,7 @@ RSpec.describe PostVideoConversionJob do
                       size: 5_000)
     end
 
-    before { allow(FFMPEG::Movie).to receive(:new).with(fake_file.path).and_return(movie) }
+    before { allow(VideoProbe).to receive(:new).with(fake_file.path, "mp4").and_return(movie) }
 
     it "returns a metadata hash for a valid video" do
       result = job.generate_metadata({ sample: fake_file })

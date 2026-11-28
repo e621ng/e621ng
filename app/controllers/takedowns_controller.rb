@@ -2,7 +2,7 @@
 
 class TakedownsController < ApplicationController
   respond_to :html, :json
-  before_action :can_handle_takedowns_only, only: %i[update edit destroy add_by_ids add_by_tags count_matching_posts remove_by_ids]
+  before_action :can_handle_takedowns_only, only: %i[update edit destroy add_by_ids add_by_tags count_matching_posts remove_by_ids clear_posts]
   before_action :ensure_takedowns_enabled, only: %i[new create]
 
   def index
@@ -13,7 +13,7 @@ class TakedownsController < ApplicationController
   def show
     @takedown = Takedown.find(params[:id])
     @show_instructions = (CurrentUser.ip_addr == @takedown.creator_ip_addr) || (@takedown.vericode == params[:code])
-    respond_with(@takedown, @show_instructions)
+    respond_with(@takedown)
   end
 
   def new
@@ -84,13 +84,20 @@ class TakedownsController < ApplicationController
   end
 
   def count_matching_posts
-    post_count = Post.tag_match_system(params[:post_tags]).count_only
+    # Same filter as Takedown#add_posts_by_tags!, so the preview matches what gets added
+    post_count = Post.tag_match_system("#{params[:post_tags]} -status:deleted").count_only
     render json: { matched_post_count: post_count }
   end
 
   def remove_by_ids
     @takedown = Takedown.find(params[:id])
     @takedown.remove_posts_by_ids!(params[:post_ids])
+  end
+
+  def clear_posts
+    @takedown = Takedown.find(params[:id])
+    removed = @takedown.clear_posts!
+    render json: { removed_count: removed }
   end
 
   private

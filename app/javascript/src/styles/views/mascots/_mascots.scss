@@ -1,10 +1,13 @@
+@use "colors/palette";
+@use "colors/theme";
+
 .mascot-preview {
   background-size: contain;
   background-position: top center;
   background-repeat: no-repeat;
 
-  border: 1px solid themed("color-background");
-  @include st-radius;
+  border: 1px solid theme.color("background");
+  border-radius: 0.25rem;
 
   height: 9rem;
   width: 16rem;
@@ -26,4 +29,22 @@
   width: 2rem;
   margin: -0.5rem 0;
   object-fit: cover;
+}
+
+.mascot-active-toggle {
+  min-width: 6rem;
+  span { text-align: center; }
+
+  &[aria-pressed="true"] {
+    background: palette.color("background-green");
+    &:hover, &:active { background: palette.color("background-green-d5"); }
+    .mascot-active-off { display: none; }
+  }
+
+  &[aria-pressed="false"] {
+    color: theme.color("text-muted");
+    svg, .mascot-active-on { display: none; }
+  }
+
+  &:disabled { opacity: 0.5; cursor: wait; }
 }

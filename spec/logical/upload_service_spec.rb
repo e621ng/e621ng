@@ -19,6 +19,7 @@ RSpec.describe UploadService do
     # post_file_path must return a string so File.exist? in post callbacks doesn't raise.
     # A non-existent path causes generate_post_images to return early.
     allow(storage).to receive(:post_file_path).and_return("/tmp/upload_service_spec_no_such_file")
+    allow(ImageSampler).to receive(:generate_post_images)
   end
 
   # ---------------------------------------------------------------------------
@@ -97,6 +98,53 @@ RSpec.describe UploadService do
         expect(service.post.tag_count_general).to be < 10
         expect(service.warnings).to include(a_string_including("at least 10 general tags"))
       end
+
+      it "generates the previews before the post exists" do
+        allow(ImageSampler).to receive(:generate_post_images) do |stub|
+          expect(stub).not_to be_persisted
+          expect(Post.where(md5: stub.md5)).not_to exist
+        end
+        service.start!
+        expect(ImageSampler).to have_received(:generate_post_images).with(an_instance_of(Post))
+      end
+
+      it "persists the metadata the post is built from" do
+        upload = service.start!
+        expect(upload).to have_attributes(is_animated: false, has_sound: false, duration: nil, submitted_tag_string: "tagme")
+        expect(upload.processed_at).to be_present
+      end
+
+      context "when async processing is enabled" do
+        before { allow(Setting).to receive(:async_upload_processing?).and_return(true) }
+
+        it "stores the original, queues the upload and enqueues the job without creating a post" do
+          upload = nil
+          expect { upload = service.start! }.not_to change(Post, :count)
+          expect(UploadProcessingJob).to have_enqueued_sidekiq_job(upload.id)
+          expect(upload.status).to eq("queued")
+          expect(upload).to have_attributes(md5: a_string_matching(/\A[0-9a-f]{32}\z/), file_ext: "jpg", image_width: 256, submitted_tag_string: "tagme")
+          expect(storage).to have_received(:store_file)
+          expect(service.post).to be_nil
+        end
+
+        it "still processes inline for promoted replacements" do
+          params[:replacement_id] = 1
+          upload = service.start!
+          expect(upload.status).to eq("completed")
+          expect(service.post).to be_persisted
+        end
+      end
+
+      context "when the md5 belongs to an existing post" do
+        let!(:existing) { create(:post, md5: Digest::MD5.file(file_fixture("sample.jpg").to_s).hexdigest) }
+
+        it "reports the duplicate" do
+          upload = service.start!
+          expect(upload.status).to eq("duplicate: #{existing.id}")
+          expect(upload.duplicate_post_id).to eq(existing.id)
+          expect(upload.error_message).to include("duplicate")
+        end
+      end
     end
 
     context "with an animated gif" do
@@ -151,8 +199,8 @@ RSpec.describe UploadService do
         nil
       end
 
-      context "when it has an audio track" do
-        let(:fixture)    { "file_validator/animated-h264-aac.mp4" }
+      context "when it has an audible track" do
+        let(:fixture)    { "sound/tone-aac.mp4" }
         let(:tag_string) { "tagme foo" }
 
         it "sets has_sound and adds sound without attributing it to the uploader" do
@@ -160,6 +208,17 @@ RSpec.describe UploadService do
           expect(service.post.has_sound).to be true
           expect(service.post.tag_array).to include("sound")
           expect(service.post.versions.first.original_tags).to contain_exactly("tagme", "foo")
+        end
+      end
+
+      context "when its audio track is silent" do
+        let(:fixture)    { "sound/silent-aac.mp4" }
+        let(:tag_string) { "tagme sound" }
+
+        it "clears has_sound and removes sound" do
+          service.start!
+          expect(service.post.has_sound).to be false
+          expect(service.post.tag_array).not_to include("sound")
         end
       end
 
@@ -172,6 +231,33 @@ RSpec.describe UploadService do
           expect(service.post.has_sound).to be false
           expect(service.post.tag_array).not_to include("sound")
         end
+      end
+    end
+
+    context "with a SWF file" do
+      let(:file) do
+        Tempfile.new(["flash", ".swf"]).tap do |f|
+          f.binmode
+          f.write(File.binread(file_fixture("flash.swf").to_s))
+          f.rewind
+        end
+      end
+      let(:service) { described_class.new({ uploader: uploader, uploader_ip_addr: "127.0.0.1", rating: "s", file: file }) }
+
+      after do
+        file.close!
+      rescue StandardError
+        nil
+      end
+
+      it "rejects the file as an invalid type" do
+        upload = service.start!
+        expect(upload.status).to eq("failed")
+        expect(upload.error_message).to include("is invalid")
+      end
+
+      it "does not create a Post" do
+        expect { service.start! }.not_to change(Post, :count)
       end
     end
 
@@ -212,8 +298,10 @@ RSpec.describe UploadService do
         expect { service.start! }.not_to raise_error
       end
 
-      it "sets upload status to an error string" do
-        expect(service.start!.status).to match(/\Aerror: RuntimeError - bad file/)
+      it "marks the upload failed with the error" do
+        upload = service.start!
+        expect(upload.status).to eq("failed")
+        expect(upload.error_message).to eq("RuntimeError - bad file")
       end
 
       it "populates upload backtrace" do
@@ -229,8 +317,10 @@ RSpec.describe UploadService do
       let(:params)  { { uploader: uploader, uploader_ip_addr: "127.0.0.1", rating: "s" } }
       let(:service) { described_class.new(params) }
 
-      it "returns upload with an error status" do
-        expect(service.start!.status).to match(/\Aerror:/)
+      it "marks the upload failed" do
+        upload = service.start!
+        expect(upload.status).to eq("failed")
+        expect(upload.error_message).to include("No file or source URL provided")
       end
     end
   end
@@ -242,11 +332,11 @@ RSpec.describe UploadService do
       expect(described_class.new({}).warnings).to eq([])
     end
 
-    it "returns an Array after a post is assigned" do
-      post = create(:post)
+    it "returns the upload's recorded warnings" do
+      upload = create(:upload, warning_messages: ["Tag does not exist"])
       service = described_class.new({})
-      service.instance_variable_set(:@post, post)
-      expect(service.warnings).to be_an(Array)
+      service.instance_variable_set(:@upload, upload)
+      expect(service.warnings).to eq(["Tag does not exist"])
     end
   end
 
@@ -455,6 +545,81 @@ RSpec.describe UploadService do
         expect(service.convert_to_post(upload).is_pending).to be true
       end
 
+      it "does not mark a post as pending if the uploader is the unique verified DNP artist" do
+        artist = create(:artist, linked_user_id: upload.uploader.id)
+        create(:avoid_posting, artist: artist)
+        upload.tag_string = artist.name
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be false
+      end
+
+      it "marks a post as pending if the uploader is one of multiple verified DNP artists (others verified)" do
+        artist1 = create(:artist, linked_user_id: upload.uploader.id)
+        artist2 = create(:artist, linked_user_id: create(:user).id)
+        create(:avoid_posting, artist: artist1)
+        create(:avoid_posting, artist: artist2)
+        upload.tag_string = "#{artist1.name} #{artist2.name}"
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be true
+      end
+
+      it "marks a post as pending if the uploader is one of multiple verified DNP artists (others not verified)" do
+        artist1 = create(:artist, linked_user_id: upload.uploader.id)
+        artist2 = create(:artist)
+        create(:avoid_posting, artist: artist1)
+        create(:avoid_posting, artist: artist2)
+        upload.tag_string = "#{artist1.name} #{artist2.name}"
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be true
+      end
+
+      it "does not mark a post as pending if the uploader is the unique verified DNP artist along with other non-DNP artists" do
+        artist1 = create(:artist, linked_user_id: upload.uploader.id)
+        artist2 = create(:artist)
+        create(:avoid_posting, artist: artist1)
+        upload.tag_string = "#{artist1.name} #{artist2.name}"
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be false
+      end
+
+      it "marks a post as pending if the only DNP artist is linked to a different user" do
+        artist = create(:artist, linked_user_id: create(:user).id)
+        create(:avoid_posting, artist: artist)
+        upload.tag_string = artist.name
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be true
+      end
+
+      it "does not mark a post as pending if every DNP artist is linked to the uploader" do
+        artist1 = create(:artist, linked_user_id: upload.uploader.id)
+        artist2 = create(:artist, linked_user_id: upload.uploader.id)
+        create(:avoid_posting, artist: artist1)
+        create(:avoid_posting, artist: artist2)
+        upload.tag_string = "#{artist1.name} #{artist2.name}"
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be false
+      end
+
+      it "marks a post as pending if a character DNP entry is not linked to the uploader" do
+        artist = create(:artist, linked_user_id: upload.uploader.id)
+        owner = create(:artist)
+        Tag.find_by!(name: owner.name).update_columns(category: Tag.categories.character)
+        create(:avoid_posting, artist: artist)
+        create(:avoid_posting, artist: owner)
+        upload.tag_string = "#{artist.name} #{owner.name}"
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be true
+      end
+
+      it "does not mark a post as pending if a character DNP entry is linked to the uploader" do
+        owner = create(:artist, linked_user_id: upload.uploader.id)
+        Tag.find_by!(name: owner.name).update_columns(category: Tag.categories.character)
+        create(:avoid_posting, artist: owner)
+        upload.tag_string = owner.name
+        allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: false)
+        expect(service.convert_to_post(upload).is_pending).to be false
+      end
+
       it "marks post as pending when upload_as_pending? is true" do
         allow(upload.uploader).to receive_messages(upload_free?: true, can_approve_posts?: true)
         allow(upload).to receive(:upload_as_pending?).and_return(true)
@@ -485,6 +650,13 @@ RSpec.describe UploadService do
       it "does not mark post as pending when uploader can approve but is below the karma threshold" do
         allow(upload.uploader).to receive_messages(upload_free?: false, can_approve_posts?: true)
         expect(service.convert_to_post(upload).is_pending).to be false
+      end
+    end
+
+    context "persisted media metadata" do
+      it "maps is_animated, duration and has_sound from the upload columns" do
+        upload.assign_attributes(is_animated: true, duration: 3.5, has_sound: true)
+        expect(service.convert_to_post(upload)).to have_attributes(is_animated: true, duration: 3.5, has_sound: true)
       end
     end
 
