@@ -10,13 +10,21 @@
       "from    from    from     status"
       "to      to      to       to"
       "id      creator approver forum"
-      "votes   votes   actions  actions";
+      "footer  footer  footer   footer";
 
     .trl-from, .trl-to { overflow-wrap: anywhere; }
-    .trl-status, .trl-forum, .trl-actions { justify-self: end; }
+    .trl-status, .trl-forum { justify-self: end; }
 
-    // The votes share the last line with the actions.
-    .trl-actions { text-align: right; }
+    // The votes and the links share the last line; when both do not fit, the links wrap below as a whole.
+    .trl-footer {
+      grid-area: footer;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.75rem;
+    }
+
+    .trl-actions { margin-left: auto; white-space: nowrap; }
 
     // On a card, the consequent hangs under the antecedent ("➥ to_tag").
     .trl-to { padding-left: 1ch; }
@@ -47,6 +55,10 @@
     }
 
     .trl-id { justify-self: end; }
+
+    // The votes and the links are columns of their own.
+    .tag-relationship-item .trl-footer { display: contents; }
+    .trl-actions { margin-left: 0; }
     .tag-relationship-item .trl-status, .tag-relationship-item .trl-forum { justify-self: start; }
     .tag-relationship-item .trl-to { padding-left: 0; }
     .trl-creator, .trl-approver { overflow-wrap: anywhere; }
