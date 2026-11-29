@@ -22,7 +22,6 @@
       <% route_key = tag_relation.model_name.singular_route_key.dasherize %>
       <li id="<%= route_key %>-<%= tag_relation.id %>" class="index-list-item tag-relationship-item">
         <div class="trl-id index-list-muted index-list-number"><span class="index-list-label">#</span><%= tag_relation.id %></div>
-        <div class="trl-votes"><%= render "forum_post_votes/listing_overview", forum_post: tag_relation.forum_post %></div>
         <div class="trl-from category-<%= tag_relation.antecedent_tag.try(:category) %>">
           <%= link_to_wiki_or_new tag_relation.antecedent_name %>
           <span class="count"><%= tag_relation.antecedent_tag.post_count rescue 0 %></span>
@@ -49,7 +48,11 @@
           <% end %>
         </div>
         <div class="trl-status" id="<%= route_key %>-status-for-<%= tag_relation.id %>"><%= tag_relation.status %></div>
-        <div class="trl-actions index-list-actions"><%= render "tag_relationships/command_buttons", tag_relation: tag_relation, with_show_link: true %></div>
+        <%# On a card, the votes and the links share the last line, or the links move below when both do not fit %>
+        <div class="trl-footer">
+          <div class="trl-votes"><%= render "forum_post_votes/listing_overview", forum_post: tag_relation.forum_post %></div>
+          <div class="trl-actions index-list-actions"><%= render "tag_relationships/command_buttons", tag_relation: tag_relation, with_show_link: true %></div>
+        </div>
       </li>
     <% end %>
   </ul>
