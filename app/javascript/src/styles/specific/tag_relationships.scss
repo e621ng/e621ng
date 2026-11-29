@@ -26,7 +26,7 @@
   .trl-votes { grid-area: votes; }
 
   // A request without a forum post has nothing to vote on: its counters are zeros, muted and uncoloured.
-  .trl-no-votes { color: theme.color("text-muted"); }
+  .forum-post-votes-none { color: theme.color("text-muted"); }
   .trl-from { grid-area: from; min-width: 0; }
   .trl-to { grid-area: to; min-width: 0; }
   .trl-creator { grid-area: creator; }
