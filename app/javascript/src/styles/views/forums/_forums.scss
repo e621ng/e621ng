@@ -60,6 +60,25 @@ body.c-forums {
     align-items: center;
     gap: 0.85rem;
     background: theme.color("section-lighten-5");
+
+    // Whole header links to the category page
+    &.linked {
+      position: relative;
+
+      &:hover, &:has(.forum-category-link:focus-visible) {
+        background: theme.color("section-lighten-10");
+        .forum-category-link { text-decoration: underline; }
+      }
+      &:has(.forum-category-link:focus-visible) { outline: 2px solid theme.color("link"); outline-offset: -2px; }
+
+      .forum-category-link {
+        &::after { content: ""; position: absolute; inset: 0; }
+        &:focus-visible { outline: none; } // drawn on the header instead
+      }
+
+      // Keep description links clickable above the overlay
+      .forum-category-description a { position: relative; z-index: 1; }
+    }
   }
 
   .forum-category-accent {
@@ -89,14 +108,11 @@ body.c-forums {
     color: theme.color("text-muted");
   }
 
-  .forum-category-view-all {
+  .forum-category-chevron {
     flex: none;
     display: flex;
-    align-items: center;
-    gap: 0.2rem;
-    font-size: 0.85em;
-    white-space: nowrap;
-    padding: 0.25rem 0.5rem 0.25rem 0;
+    margin-right: 0.5rem;
+    color: theme.color("link");
   }
 
   .forum-category-empty {
