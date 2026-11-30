@@ -171,7 +171,8 @@ RSpec.describe ArtistsController do
                       path: :artists_path,
                       sorts: ArtistsHelper::ARTIST_INDEX_SORTS,
                       filter: { any_name_matches: "art*" },
-                      sort: { column: :name, order: "name", reversed: "name_desc" }
+                      sort: { column: :name, order: "name", reversed: "name_desc" },
+                      plain_option: { label: "Name", column: :name }
 
       it "renders the artist's id, post count and update time" do
         Tag.find_by(name: artist.name).update_columns(post_count: 3)
@@ -198,13 +199,6 @@ RSpec.describe ArtistsController do
         expect(sort_link_order(:id)).to eq("id_asc")
         expect(sorted(:name)).to be_nil
         expect(sort_link_order(:name)).to eq("name")
-      end
-
-      it "sorts by name from A to Z in the search form's plain Name option, as the header does" do
-        get artists_path
-        options = response.parsed_body.css("#search_order option").to_h { |option| [option.text, option["value"]] }
-        expect(options).to include("Name" => "name", "Name (desc)" => "name_desc")
-        expect(options["Name"]).to eq(sort_link_order(:name))
       end
 
       it "reverses the order of the sorted column" do
