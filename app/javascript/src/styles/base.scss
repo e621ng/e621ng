@@ -21,6 +21,7 @@
 @import "common/diffs.scss";
 @import "common/dtext.scss";
 @import "common/forms.scss";
+@import "common/index_list.scss";
 @import "common/inline.scss";
 @import "common/jquery_ui_custom.scss";
 @import "common/link_decorator.scss";
@@ -37,6 +38,7 @@
 @import "common/user_styles.scss";
 @import "common/voting.scss";
 
+@import "components/forum_topic_row_component.scss";
 @import "components/karma_badge.scss";
 @import "components/mobile_tabs.scss";
 @import "components/paginator_component.scss";
@@ -51,6 +53,7 @@
 @import "views/automod_rules/automod_rules";
 @import "views/bans/bans";
 @import "views/forum_posts/forum_posts";
+@import "views/forums/forums";
 @import "views/help/help";
 @import "views/maintenance/maintenance";
 @import "views/mascots/mascots";
