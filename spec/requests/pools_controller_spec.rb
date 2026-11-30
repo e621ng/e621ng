@@ -56,7 +56,8 @@ RSpec.describe PoolsController do
                       path: :pools_path,
                       sorts: PoolsHelper::POOL_INDEX_SORTS,
                       filter: { name_matches: "foo" },
-                      sort: { column: :posts, order: "post_count", reversed: "post_count_asc" }
+                      sort: { column: :posts, order: "post_count", reversed: "post_count_asc" },
+                      plain_option: { label: "Name", column: :name }
 
       it "renders the pool's id, post count and update time" do
         get pools_path

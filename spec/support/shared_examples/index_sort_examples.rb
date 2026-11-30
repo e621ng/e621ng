@@ -10,10 +10,12 @@
 #                   path: :artists_path,
 #                   sorts: ArtistsHelper::ARTIST_INDEX_SORTS,
 #                   filter: { any_name_matches: "art*" },
-#                   sort: { column: :name, order: "name", reversed: "name_desc" }
+#                   sort: { column: :name, order: "name", reversed: "name_desc" },
+#                   plain_option: { label: "Name", column: :name }
 #
 # `filter` is any search param that narrows the list. `sort` is a column that is sorted by `order`,
-# and the order its header link switches to.
+# and the order its header link switches to. `plain_option` (optional) is an unlabelled order option in
+# the search form that must sort the same way as the first click on its column's header.
 
 RSpec.shared_context "with index sort links" do |column_prefix|
   let(:index_sort_column_prefix) { column_prefix }
@@ -37,11 +39,19 @@ RSpec.shared_context "with index sort links" do |column_prefix|
   end
 end
 
-RSpec.shared_examples "a sortable index list" do |path:, sorts:, filter:, sort:|
+RSpec.shared_examples "a sortable index list" do |path:, sorts:, filter:, sort:, plain_option: nil|
   it "offers every header order in the search form, so submitting it keeps the order" do
     get public_send(path)
     options = response.parsed_body.css("select#search_order option").pluck("value")
     expect(options).to include(*sorts.values.flat_map(&:keys))
+  end
+
+  if plain_option
+    it "sorts by the search form's plain #{plain_option[:label]} option as the first click on its header does" do
+      get public_send(path)
+      options = response.parsed_body.css("select#search_order option").to_h { |option| [option.text, option["value"]] }
+      expect(options[plain_option[:label]]).to eq(sort_link_order(plain_option[:column]))
+    end
   end
 
   it "keeps the other search params and drops the page" do

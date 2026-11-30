@@ -4,5 +4,5 @@
   <%= f.user :creator %>
   <%= f.input :is_active, label: "Status", collection: [["Active", "true"], ["Inactive", "false"]], :include_blank => true %>
   <%= f.input :category, label: "Category", collection: [["Series", "series"], ["Collection", "collection"]], :include_blank => true %>
-  <%= f.input :order, label: "Order", collection: [["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name_desc"], ["Name (asc)", "name"]], :include_blank => true %>
+  <%= f.input :order, label: "Order", collection: [["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name"], ["Name (desc)", "name_desc"]], :include_blank => true %>
 <% end %>
