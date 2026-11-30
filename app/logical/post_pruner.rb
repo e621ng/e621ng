@@ -23,8 +23,6 @@ class PostPruner
             body: post.substitute_deletion_dmail_template(dmail[:body]),
           })
         end
-      rescue PostFlag::Error
-        # swallow
       end
     end
   end

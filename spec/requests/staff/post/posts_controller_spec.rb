@@ -107,7 +107,7 @@ RSpec.describe Staff::Post::PostsController do
           post delete_staff_post_post_path(post_record), params: { commit: "Delete", reason: "", from_flag: "1" }
           expect(response).to redirect_to(post_path(post_record))
           expect(post_record.reload.is_deleted?).to be true
-          expect(post_record.flags.where(is_deletion: true).last.reason).to eq(flag.reason)
+          expect(post_record.post_deletions.last.reason).to eq(flag.reason)
         end
 
         it "fills %REASON% in the dmail with the flag's reason" do

@@ -33,13 +33,13 @@ RSpec.describe PostPruner do
 
       it "keeps an approved post older than the window" do
         post = create(:post, created_at: (window + 1.day).ago)
-        expect { prune! }.not_to change(PostFlag, :count)
+        expect { prune! }.not_to change(PostDeletion, :count)
         expect(post.reload.is_deleted).to be false
       end
 
       it "skips a post that is already deleted" do
         post = create(:deleted_post, is_pending: true, created_at: (window + 1.day).ago)
-        expect { prune! }.not_to change(PostFlag, :count)
+        expect { prune! }.not_to change(PostDeletion, :count)
         expect(post.reload.is_deleted).to be true
       end
 
@@ -56,10 +56,10 @@ RSpec.describe PostPruner do
     describe "deletion record" do
       let!(:post) { create(:pending_post, uploader: uploader, created_at: (window + 1.day).ago) }
 
-      it "creates a deletion flag naming the window, as the system user" do
+      it "creates a deletion record naming the window, as the system user" do
         prune!
-        flag = post.flags.last
-        expect(flag).to have_attributes(is_deletion: true, reason: "Unapproved in #{window.inspect}", creator_id: User.system.id)
+        deletion = post.post_deletions.last
+        expect(deletion).to have_attributes(reason: "Unapproved in #{window.inspect}", deleter_id: User.system.id)
       end
 
       it "records the deletion event as the system user" do
@@ -125,14 +125,14 @@ RSpec.describe PostPruner do
       end
     end
 
-    describe "when a deletion flag cannot be created" do
+    describe "when the deletion fails" do
       let(:template) { { body: "pruned" } }
       let!(:failing) { create(:pending_post, created_at: (window + 2.days).ago) }
       let!(:other)   { create(:pending_post, uploader: uploader, created_at: (window + 1.day).ago) }
 
       before do
         allow_any_instance_of(Post).to receive(:delete!).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
-          raise PostFlag::Error, "nope" if original.receiver.id == failing.id
+          next false if original.receiver.id == failing.id
           original.call(*args)
         end
       end
@@ -155,7 +155,7 @@ RSpec.describe PostPruner do
       let!(:post)    { create(:pending_post, is_status_locked: true, uploader: uploader, created_at: (window + 1.day).ago) }
 
       it "is left pending" do
-        expect { prune! }.not_to change(PostFlag, :count)
+        expect { prune! }.not_to change(PostDeletion, :count)
         expect(post.reload).to have_attributes(is_deleted: false, is_pending: true)
       end
 
