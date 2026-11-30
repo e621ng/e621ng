@@ -24,7 +24,7 @@ gem "csv", "3.3.7"
 gem "dalli", "3.2.17" # Held on 3.2.x: 5.x needs memcached 1.6+ and 4.x+ crashes Ruby < 3.3.8 (bug #21195)
 gem "opensearch-ruby", "3.4.0"
 gem "pg", "1.7.0"
-gem "redis", "6.0.0"
+gem "redis", "6.1.1"
 
 ### Background jobs
 gem "sidekiq", "8.1.7"
@@ -36,7 +36,7 @@ gem "blueprinter", "1.3.0"
 gem "draper", "4.0.6"
 gem "simple_form", "5.4.1"
 gem "sitemap_generator", "7.1.1"
-gem "view_component", "4.24.0"
+gem "view_component", "4.25.0"
 gem "vite_rails", "3.11.1"
 
 ### Text processing and versioning
@@ -55,8 +55,8 @@ gem "marcel", "1.2.1" # Held on 1.x: activestorage requires marcel ~> 1.0, even 
 
 ### Authentication
 gem "bcrypt", "3.1.22"
-gem "doorkeeper", "5.9.9"
-gem "doorkeeper-openid_connect", "2.1.0"
+gem "doorkeeper", "5.9.10"
+gem "doorkeeper-openid_connect", "2.1.1"
 gem "rotp", "6.4.0"
 gem "rqrcode", "3.2.0"
 gem "zxcvbn-ruby", "2.0.1", require: "zxcvbn"
@@ -67,7 +67,7 @@ gem "mjml-rails", "5.0.0"
 gem "mrml", "1.10.0"
 
 ### Outbound HTTP
-gem "addressable", "2.9.2"
+gem "addressable", "2.10.0"
 gem "faraday", "2.15.1"
 gem "faraday-follow_redirects", "0.5.0"
 gem "faraday-retry", "2.4.0"
@@ -76,12 +76,12 @@ gem "faraday-retry", "2.4.0"
 gem "datadog", "2.49.0", require: "datadog/auto_instrument"
 
 group :production do
-  gem "pitchfork", "0.18.4"
+  gem "pitchfork", "0.19.0"
 end
 
 group :development, :test do
   gem "listen", "3.10.1"
-  gem "puma", "8.1.2"
+  gem "puma", "8.1.3"
 
   ### Testing
   gem "factory_bot_rails", "6.5.1", require: false
@@ -89,7 +89,7 @@ group :development, :test do
   gem "rspec-rails", "8.1.0", require: false
   gem "rspec-sidekiq", "5.3.0", require: false
   gem "simplecov", "1.3.2", require: false
-  gem "webmock", "3.36.0", require: false
+  gem "webmock", "3.42.0", require: false
 
   # Used by both tests and db/populate.rb
   gem "faker", "3.8.0", require: false
@@ -100,10 +100,10 @@ group :development do
   gem "bundler-audit", "0.9.3", require: false
 
   ### Linting
-  gem "rubocop", "1.92.3", require: false
+  gem "rubocop", "1.93.0", require: false
   gem "rubocop-erb", "0.8.2", require: false
   gem "rubocop-rails", "2.38.0", require: false
-  gem "rubocop-rspec", "3.10.2", require: false
+  gem "rubocop-rspec", "3.11.0", require: false
   gem "rubocop-rspec_rails", "2.33.0", require: false
 
   ### Editor tooling
