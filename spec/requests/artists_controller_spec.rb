@@ -124,24 +124,15 @@ RSpec.describe ArtistsController do
 
     describe "sortable list" do
       include_context "with tag categories"
+      include_context "with index sort links", "al"
 
       before { artist }
 
-      def sort_link(column)
-        response.parsed_body.at_css(".index-list-header a.al-#{column}")
-      end
-
-      def sort_link_order(column)
-        uri = URI.parse(sort_link(column)["href"])
-        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
-      end
-
-      # The direction the list is sorted by this column, or nil when it is sorted by another one.
-      def sorted(column)
-        link = sort_link(column)
-        return nil unless link["aria-current"] == "true"
-        link["aria-label"][/sorted (\w+)\z/, 1]
-      end
+      it_behaves_like "a sortable index list",
+                      path: :artists_path,
+                      sorts: ArtistsHelper::ARTIST_INDEX_SORTS,
+                      filter: { any_name_matches: "art*" },
+                      sort: { column: :name, order: "name", reversed: "name_desc" }
 
       it "renders the artist's id, post count and update time" do
         Tag.find_by(name: artist.name).update_columns(post_count: 3)
@@ -187,28 +178,6 @@ RSpec.describe ArtistsController do
       it "treats the created_at order as the id column sorted descending" do
         get artists_path, params: { search: { order: "created_at" } }
         expect(sorted(:id)).to eq("descending")
-      end
-
-      it "offers every sort link order in the search form" do
-        get artists_path
-        options = response.parsed_body.css("select#search_order option").pluck("value")
-        expect(options).to include(*ArtistsHelper::ARTIST_INDEX_SORTS.values.flat_map(&:keys))
-      end
-
-      it "keeps the other search params and drops the page" do
-        get artists_path, params: { search: { any_name_matches: "art*", order: "name" }, page: 2, limit: 10 }
-        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:name)["href"]).query)
-        expect(params).to eq("search" => { "any_name_matches" => "art*", "order" => "name_desc" }, "limit" => "10")
-      end
-
-      it "keeps the search form closed when the list is only sorted" do
-        get artists_path, params: { search: { order: "name" } }
-        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
-      end
-
-      it "opens the search form when the list is also filtered" do
-        get artists_path, params: { search: { order: "name", any_name_matches: "art*" } }
-        expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
       end
     end
   end
