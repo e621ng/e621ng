@@ -6,5 +6,5 @@
   <%= f.user :linked_user, label: "Linked User" %>
   <%= f.input :has_tag, label: "Has tag?", collection: [["Yes", true], ["No", false]], include_blank: "Any" %>
   <%= f.input :is_linked, label: "Linked?", collection: [["Yes", true], ["No", false]], include_blank: "Any" %>
-  <%= f.input :order, collection: [["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name_desc"], ["Name (asc)", "name"]] %>
+  <%= f.input :order, collection: [["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name"], ["Name (desc)", "name_desc"]] %>
 <% end %>

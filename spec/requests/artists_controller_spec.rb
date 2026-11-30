@@ -209,6 +209,13 @@ RSpec.describe ArtistsController do
         expect(sort_link_order(:name)).to eq("name")
       end
 
+      it "sorts by name from A to Z in the search form's plain Name option, as the header does" do
+        get artists_path
+        options = response.parsed_body.css("#search_order option").to_h { |option| [option.text, option["value"]] }
+        expect(options).to include("Name" => "name", "Name (desc)" => "name_desc")
+        expect(options["Name"]).to eq(sort_link_order(:name))
+      end
+
       it "reverses the order of the sorted column" do
         get artists_path, params: { search: { order: "post_count" } }
         expect(sorted(:posts)).to eq("descending")
