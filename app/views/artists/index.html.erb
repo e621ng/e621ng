@@ -1,27 +1,36 @@
 <div id="c-artists">
   <div id="a-index">
     <%= render "search" %>
-    <table class="striped">
-      <thead>
-        <tr>
-          <th width="50%">Primary Name</th>
-          <th width="50%">Secondary Names</th>
-        </tr>
-      </thead>
-      <tbody>
+    <h2>Artists</h2>
+    <div class="index-list artist-list">
+      <nav class="index-list-header" aria-label="Sort artists">
+        <span class="index-list-sort-by">Sort by</span>
+        <%= artist_sort_link(:id, "ID", "al-id") %>
+        <%= artist_sort_link(:name, "Name", "al-name") %>
+        <span class="al-other index-list-column-label">Other names</span>
+        <%= artist_sort_link(:post_count, "Posts", "al-posts") %>
+        <%= artist_sort_link(:updated_at, "Updated", "al-updated") %>
+      </nav>
+
+      <ul class="index-list-items">
         <% @artists.each do |artist| %>
-          <%= tag.tr(id: "artist-#{artist.id}") do %>
-            <td>
+          <% post_count = artist.tag&.post_count.to_i %>
+          <%= tag.li(id: "artist-#{artist.id}", class: %w[index-list-item artist-list-item]) do %>
+            <div class="al-id index-list-muted index-list-number"><span class="index-list-label">#</span><%= artist.id %></div>
+            <%# Coloured by the name's tag category, like the tag lists %>
+            <%= tag.div(class: ["al-name", ("category-#{artist.tag.category}" if artist.tag)]) do %>
               <%= link_to h(artist.name), short_artist_path(artist.name, redirect: "no") %>
               <% if !artist.group_name.blank? %>
                 (group: <%= link_to(artist.group_name, short_artist_path(artist.name, redirect: "no")) %>)
               <% end %>
-            </td>
-            <td><%= artist.other_names_string %></td>
+            <% end %>
+            <div class="al-other index-list-muted"><%= artist.other_names_string %></div>
+            <div class="al-posts index-list-number"><%= post_count %><span class="index-list-label"> <%= "post".pluralize(post_count) %></span></div>
+            <div class="al-updated index-list-muted index-list-number"><span class="index-list-label">Updated </span><%= compact_time(artist.updated_at) %></div>
           <% end %>
         <% end %>
-      </tbody>
-    </table>
+      </ul>
+    </div>
 
     <%= render PaginatorComponent.new(records: @artists) %>
   </div>

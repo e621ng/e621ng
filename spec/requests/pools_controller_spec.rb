@@ -50,21 +50,14 @@ RSpec.describe PoolsController do
     end
 
     describe "sortable list" do
-      def sort_link(column)
-        response.parsed_body.at_css(".index-list-header a.pl-#{column}")
-      end
+      include_context "with index sort links", "pl"
 
-      def sort_link_order(column)
-        uri = URI.parse(sort_link(column)["href"])
-        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
-      end
-
-      # The direction the list is sorted by this column, or nil when it is sorted by another one.
-      def sorted(column)
-        link = sort_link(column)
-        return nil unless link["aria-current"] == "true"
-        link["aria-label"][/sorted (\w+)\z/, 1]
-      end
+      it_behaves_like "a sortable index list",
+                      path: :pools_path,
+                      sorts: PoolsHelper::POOL_INDEX_SORTS,
+                      filter: { name_matches: "foo" },
+                      sort: { column: :posts, order: "post_count", reversed: "post_count_asc" },
+                      plain_option: { label: "Name", column: :name }
 
       it "renders the pool's id, post count and update time" do
         get pools_path
@@ -103,31 +96,9 @@ RSpec.describe PoolsController do
         expect(sorted(:name)).to be_nil
       end
 
-      it "offers every header order in the search form, so submitting it keeps the order" do
-        get pools_path
-        options = response.parsed_body.css("select#search_order option").pluck("value")
-        expect(options).to include(*PoolsHelper::POOL_INDEX_SORTS.values.flat_map(&:keys))
-      end
-
-      it "keeps the search form closed when the list is only sorted" do
-        get pools_path, params: { search: { order: "name" } }
-        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
-      end
-
-      it "opens the search form when the list is also filtered" do
-        get pools_path, params: { search: { order: "name", name_matches: "foo" } }
-        expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
-      end
-
       it "still opens the gallery's search form for a sort, as the gallery has no sort links" do
         get gallery_pools_path, params: { search: { order: "name" } }
         expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
-      end
-
-      it "keeps the other search params and drops the page" do
-        get pools_path, params: { search: { name_matches: "foo", order: "post_count" }, page: 2, limit: 10 }
-        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:posts)["href"]).query)
-        expect(params).to eq("search" => { "name_matches" => "foo", "order" => "post_count_asc" }, "limit" => "10")
       end
     end
   end
