@@ -1,3 +1,4 @@
+import Theme from "@/core/themes";
 import Offclick, { OffclickEntry } from "@/utility/Offclick";
 import Early from "@/utility/storage/early_settings.json";
 import LStorage from "@/utility/storage/Local";
@@ -156,8 +157,7 @@ export default class SearchControls {
     $("#ssc-sticky-searchbar")
       .prop("checked", LStorage.Posts.StickySearch)
       .on("change", (event: JQuery.ChangeEvent<HTMLInputElement>) => {
-        LStorage.Posts.StickySearch = event.target.checked;
-        $("body").attr("data-" + Early.Posts.StickySearch.attr, event.target.checked);
+        Theme.set_setting("Posts", "StickySearch", event.target.checked);
       });
   }
 }

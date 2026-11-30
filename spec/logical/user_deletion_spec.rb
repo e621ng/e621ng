@@ -127,8 +127,33 @@ RSpec.describe UserDeletion do
         expect(user.can_approve_posts?).to be false
       end
 
+      it "deletes the synced settings and bumps the revision from the locked row, not the passed-in copy" do
+        UserSetting.apply_changes!(user, "posts_video_player" => "native")
+        User.where(id: user.id).update_all(settings_revision: 7) # Changed behind the in-memory copy
+
+        deletion.delete!
+
+        expect(UserSetting.where(user_id: user.id)).not_to exist
+        expect(user.reload.settings_revision).to eq(8)
+      end
+
+      it "takes the user row lock before touching the synced settings" do
+        allow(user).to receive(:lock!).and_call_original
+        allow(UserSetting).to receive(:where).and_call_original
+        deletion.delete!
+        expect(user).to have_received(:lock!).ordered
+        expect(UserSetting).to have_received(:where).with(user_id: user.id).ordered
+      end
+
       context "when a step fails partway through" do
         before { allow(user).to receive(:revoke_oauth_credentials!).and_raise(ActiveRecord::StatementInvalid) }
+
+        it "keeps the synced settings and revision" do
+          UserSetting.apply_changes!(user, "posts_video_player" => "native")
+          expect { deletion.delete! }.to raise_error(ActiveRecord::StatementInvalid)
+          expect(UserSetting.find_by!(user_id: user.id).settings).to eq("posts_video_player" => "native")
+          expect(user.reload.settings_revision).to eq(1)
+        end
 
         it "rolls back so the deletion can be retried" do
           original_name = user.name

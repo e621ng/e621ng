@@ -7,8 +7,14 @@ class UserDeletion
   DELETION_RETAINED_FLAGS = %w[no_flagging no_uploading no_karma_free].freeze
   # Hides favorites while FlushFavoritesJob works through them.
   DELETION_FORCED_FLAGS = %w[enable_privacy_mode].freeze
+  # Only deletion sets this hash, so it doubles as the "account deleted" marker.
+  LOCKED_PASSWORD_HASH = "*LK*"
 
   attr_reader :user, :password, :admin_deletion
+
+  def self.deleted?(user)
+    user.bcrypt_password_hash == LOCKED_PASSWORD_HASH
+  end
 
   def initialize(user, password, admin_deletion: false)
     @user = user
@@ -25,6 +31,9 @@ class UserDeletion
     # A partial run would leave the account renamed and locked, so neither path could retry.
     begin
       User.transaction do
+        # The same row lock UserSetting.apply_changes! takes; also reloads the revision
+        user.lock!
+
         # Create name change history if the name will actually change
         if final_name != original_name
           create_name_history(original_name, final_name)
@@ -84,11 +93,13 @@ class UserDeletion
       profile_artinfo: "",
       custom_style: "",
       level: [user.level, UserLevel::MEMBER].min, # Keep banned users banned
+      settings_revision: user.settings_revision + 1,
     )
+    UserSetting.where(user_id: user.id).delete_all
   end
 
   def reset_password
-    user.update_columns(password_hash: "", bcrypt_password_hash: "*LK*")
+    user.update_columns(password_hash: "", bcrypt_password_hash: LOCKED_PASSWORD_HASH)
     # update_columns skips the after_update hooks; a pre-requested link must not revive the account.
     user.invalidate_password_reset_nonces
     UserSession.revoke_all!(user, reason: admin_deletion ? "staff" : "deletion")
