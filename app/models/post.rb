@@ -1803,7 +1803,11 @@ class Post < ApplicationRecord
       rescue ActiveRecord::RecordInvalid => e
         errors.merge!(e.record.errors) unless e.record == self
       end
-      return false unless completed
+      unless completed
+        # with_timeout swallows StatementInvalid (timeouts, unique violations) without a message.
+        errors.add(:base, "Post could not be deleted, please try again") if errors.empty?
+        return false
+      end
 
       # XXX This must happen *after* the `is_deleted` flag is set to true (issue #3419).
       # We don't care if these fail per-se so they are outside the transaction.

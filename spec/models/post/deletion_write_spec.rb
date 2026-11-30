@@ -36,6 +36,15 @@ RSpec.describe Post do
       expect(post.reload.is_deleted).to be(false)
       expect(post.post_deletions.count).to eq(0)
     end
+
+    it "returns false with an error when a statement error is swallowed" do
+      allow(PostEvent).to receive(:add).and_raise(ActiveRecord::StatementInvalid, "canceling statement due to statement timeout")
+
+      expect(post.delete!("spam")).to be(false)
+      expect(post.errors.full_messages).to include("Post could not be deleted, please try again")
+      expect(post.reload.is_deleted).to be(false)
+      expect(post.post_deletions.count).to eq(0)
+    end
   end
 
   describe "#delete! on a stale copy of an already deleted post" do
