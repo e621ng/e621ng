@@ -4,7 +4,6 @@
 
 body.c-forums {
   #a-index, #a-show {
-    max-width: 75rem;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -60,7 +59,6 @@ body.c-forums {
     display: flex;
     align-items: center;
     gap: 0.85rem;
-    padding: 0.5rem;
     background: theme.color("section-lighten-5");
   }
 
@@ -73,7 +71,10 @@ body.c-forums {
     background: var(--forum-accent, #{theme.color("text-muted")});
   }
 
-  .forum-category-text { flex: 1 1 auto; min-width: 0; }
+  .forum-category-text {
+    flex: 1 1 auto; min-width: 0;
+    padding: 0.25rem 0;
+  }
 
   .forum-category-name {
     margin: 0;
@@ -95,6 +96,7 @@ body.c-forums {
     gap: 0.2rem;
     font-size: 0.85em;
     white-space: nowrap;
+    padding: 0.25rem 0;
   }
 
   .forum-category-empty {
