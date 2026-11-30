@@ -21,23 +21,15 @@ RSpec.describe TagsController do
     end
 
     describe "sortable list" do
+      include_context "with index sort links", "tl"
+
       let!(:listed_tag) { create(:tag, name: "listed_tag", post_count: 1234) }
 
-      def sort_link(column)
-        response.parsed_body.at_css(".index-list-header a.tl-#{column}")
-      end
-
-      def sort_link_order(column)
-        uri = URI.parse(sort_link(column)["href"])
-        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
-      end
-
-      # The direction the list is sorted by this column, or nil when it is sorted by another one.
-      def sorted(column)
-        link = sort_link(column)
-        return nil unless link["aria-current"] == "true"
-        link["aria-label"][/sorted (\w+)\z/, 1]
-      end
+      it_behaves_like "a sortable index list",
+                      path: :tags_path,
+                      sorts: TagsHelper::TAG_INDEX_SORTS,
+                      filter: { category: "0" },
+                      sort: { column: :posts, order: "count", reversed: "count_asc" }
 
       it "renders the tag's id, category and post count" do
         get tags_path
@@ -74,23 +66,6 @@ RSpec.describe TagsController do
       it "marks no column as sorted for the similarity order" do
         get tags_path, params: { search: { order: "similarity", fuzzy_name_matches: "listed" } }
         expect(%i[id name posts].map { |column| sorted(column) }).to all(be_nil)
-      end
-
-      it "offers every sort link order in the search form" do
-        get tags_path
-        options = response.parsed_body.css("select#search_order option").pluck("value")
-        expect(options).to include(*TagsHelper::TAG_INDEX_SORTS.values.flat_map(&:keys))
-      end
-
-      it "keeps the other search params and drops the page" do
-        get tags_path, params: { search: { category: "0", order: "count" }, page: 2, limit: 10 }
-        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:posts)["href"]).query)
-        expect(params).to eq("search" => { "category" => "0", "order" => "count_asc" }, "limit" => "10")
-      end
-
-      it "keeps the search form closed when the list is only sorted" do
-        get tags_path, params: { search: { order: "name" } }
-        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
       end
 
       it "does not count every tag when the list is only sorted" do
