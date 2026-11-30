@@ -1,5 +1,4 @@
 @use "colors/theme";
-@use "colors/palette";
 @use "base/breakpoints";
 
 // Topic rows on /forums, rendered by ForumTopicRowComponent.
@@ -31,7 +30,7 @@
     top: 50%;
     transform: translateY(-50%);
   }
-  &.unread &-status { border-left-color: palette.color("background-gold-d10"); }
+  &.unread &-status { border-left-color: theme.color("link-active"); }
 
   // Row main content container
   & &-main {
