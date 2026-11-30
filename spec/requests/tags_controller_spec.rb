@@ -29,7 +29,8 @@ RSpec.describe TagsController do
                       path: :tags_path,
                       sorts: TagsHelper::TAG_INDEX_SORTS,
                       filter: { category: "0" },
-                      sort: { column: :posts, order: "count", reversed: "count_asc" }
+                      sort: { column: :posts, order: "count", reversed: "count_asc" },
+                      plain_option: { label: "Name", column: :name }
 
       it "renders the tag's id, category and post count" do
         get tags_path
