@@ -5,6 +5,7 @@
       <% if @artist.is_locked? %>
         (locked)
       <% end %>
+      <%= copy_button(@artist.name, label: "artist name") %>
       <%= render "wiki_pages/subscribe_button", tag: @artist.tag %>
     </h1>
 
