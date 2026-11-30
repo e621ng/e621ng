@@ -121,6 +121,45 @@ RSpec.describe ArtistsController do
       get(artists_path)
       expect(response).to have_http_status(:success)
     end
+
+    describe "json" do
+      def make_artist(name)
+        CurrentUser.scoped(user) { create(:artist, creator: user, name: name, notes: "#{name} notes", url_string: "http://example.com/#{name}") }
+      end
+
+      def count_queries(&)
+        count = 0
+        counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION CACHE].include?(payload[:name]) || payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
+        count
+      end
+
+      it "returns artists with urls and notes" do
+        artist = make_artist("artist_a")
+        get artists_path(format: :json)
+
+        expect(response).to have_http_status(:success)
+        body = response.parsed_body
+        expect(body.size).to eq(1)
+        expect(body.first.keys).to eq(%w[id name creator_id is_active group_name created_at updated_at other_names linked_user_id is_locked notes urls])
+        expect(body.first).to include("id" => artist.id, "name" => "artist_a", "notes" => "artist_a notes")
+        expect(body.first["urls"]).to contain_exactly(include("artist_id" => artist.id, "url" => "http://example.com/artist_a"))
+      end
+
+      it "returns an empty array when nothing matches" do
+        get artists_path(format: :json, search: { name: "nobody" })
+        expect(response.parsed_body).to eq([])
+      end
+
+      it "does not query per artist" do
+        make_artist("artist_a")
+        baseline = count_queries { get artists_path(format: :json) }
+
+        %w[artist_b artist_c artist_d].each { |name| make_artist(name) }
+        expect(count_queries { get artists_path(format: :json) }).to eq(baseline)
+        expect(response.parsed_body.size).to eq(4)
+      end
+    end
   end
 
   describe "create action" do
