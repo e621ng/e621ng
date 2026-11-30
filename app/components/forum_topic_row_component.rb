@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # A single topic in the /forums listings (doc 46).
-# pinned: renders a sticky topic, with a pin marker in place of the unread dot.
+# pinned: renders a sticky topic with a striped background.
 class ForumTopicRowComponent < ViewComponent::Base
   include IconHelper
 

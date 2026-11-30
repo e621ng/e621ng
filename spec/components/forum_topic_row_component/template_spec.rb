@@ -31,8 +31,8 @@ RSpec.describe ForumTopicRowComponent, type: :component do
     expect(render_row.at_css(".forum-topic-item.unread")).to be_nil
   end
 
-  it "renders the pinned variant with a pin marker" do
-    expect(render_row(pinned: true).at_css(".forum-topic-item.pinned svg[name='pin']")).to be_present
+  it "renders the pinned variant" do
+    expect(render_row(pinned: true).at_css(".forum-topic-item.pinned")).to be_present
   end
 
   it "shows locked and hidden badges" do

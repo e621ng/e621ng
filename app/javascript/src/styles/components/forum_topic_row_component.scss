@@ -6,80 +6,116 @@
 
 .forum-topic-item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1.5rem;
-  padding: 0.75rem 1rem;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.35rem; // indicator on the left
+  position: relative; // for the status indicator positioning
+
+  flex-flow: column;
+  @include breakpoints.desktop {
+    flex-flow: row;
+    gap: 0.75rem;
+  }
+
+  // separation line between topic rows
   border-top: 1px solid theme.color("foreground");
 
   &[data-topic-is-hidden="true"] { opacity: 0.6; }
+
+  // Status indicator for unread topics
+  & &-status {
+    border: 0.5rem solid transparent;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  &.unread &-status { border-left-color: theme.color("link-active"); }
+
+  // Row main content container
+  & &-main {
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-flow: column;
+    gap: 0.125rem;
+
+    @include breakpoints.desktop {
+      flex: 100%; // push meta to the right on wide screens
+    }
+
+    .forum-topic-item-title {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .forum-topic-item-details {
+      // Drop details on narrow screens
+      display: none;
+      @include breakpoints.desktop {
+        display: block;
+      }
+
+      font-size: 85%;
+      color: theme.color("text-muted");
+    }
+  }
+
+  & &-link { color: theme.color("text"); }
+  &.unread &-link { font-weight: bold; }
+
+  & &-last-page {
+    margin-left: 0.25rem;
+    font-size: 0.85em;
+    color: theme.color("link-last-page");
+  }
+
+  .forum-topic-badge {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+    font-size: 0.8em;
+    background: theme.color("section-lighten-10");
+    color: theme.color("text-muted");
+  }
+
+  // Meta information container within the topic row
+  & &-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 85%;
+    color: theme.color("text-muted");
+
+    @include breakpoints.desktop {
+      margin-left: auto;
+      justify-content: space-between;
+      flex: 1 1 14rem;
+    }
+  }
+
+  .forum-topic-item-replies {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .forum-topic-item-activity {
+    display: flex;
+    white-space: nowrap;
+    align-items: baseline;
+    gap: 0.25rem;
+
+    @include breakpoints.desktop {
+      flex-flow: column;
+      align-items: flex-end;
+      gap: 0.125rem;
+      &-separator { display: none; }
+    }
+  }
 }
 
-.forum-topic-item-main {
-  flex: 999 1 20rem;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-
-.forum-topic-item-marker {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  transform: translateY(-0.1rem);
-  margin: 0.125rem;
-
-  .unread > .forum-topic-item-main > & { background: theme.color("warning"); }
-}
-
-.forum-topic-item-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.forum-topic-item-link {
-  color: theme.color("text");
-  .unread & { font-weight: bold; }
-}
-
-.forum-topic-item-last-page {
-  margin-left: 0.25rem;
-  font-size: 0.85em;
-  color: theme.color("link-last-page");
-}
-
-.forum-topic-badge {
-  display: inline-block;
-  margin-right: 0.5rem;
-  padding: 0 0.25rem;
-  border-radius: 0.25rem;
-  font-size: 0.8em;
-  background: theme.color("section-lighten-10");
-  color: theme.color("text-muted");
-}
-
-.forum-topic-item-meta {
-  flex: 1 1 14rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-left: 1.1rem;
-  font-size: 0.85em;
-  color: theme.color("text-muted");
-}
-
-.forum-topic-item-replies {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.forum-topic-item-activity { white-space: nowrap; }
-
-// Stickies: tinted, pin marker, single-line titles on mobile.
+// Sticky topic row styles
 .forum-topic-item.pinned {
   background: linear-gradient(
       135deg,
@@ -93,18 +129,4 @@
       theme.color("section-darken-5") 10px,
       theme.color("section-darken-5") 20px
     );
-
-  .forum-topic-item-pin {
-    flex: none;
-    align-self: center;
-    color: theme.color("warning");
-  }
-
-  @include breakpoints.mobile {
-    .forum-topic-item-title {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-  }
 }

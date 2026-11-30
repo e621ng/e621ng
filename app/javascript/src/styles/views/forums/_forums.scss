@@ -4,7 +4,6 @@
 
 body.c-forums {
   #a-index, #a-show {
-    max-width: 75rem;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -46,7 +45,7 @@ body.c-forums {
     gap: 0.5rem;
     overflow-x: auto;
     white-space: nowrap;
-    padding: 0.5rem;
+    padding: 0.5rem 1.35rem;
   }
 
   .forum-category {
@@ -60,8 +59,25 @@ body.c-forums {
     display: flex;
     align-items: center;
     gap: 0.85rem;
-    padding: 0.5rem;
     background: theme.color("section-lighten-5");
+
+    // Whole header links to the category page
+    &.linked {
+      position: relative;
+
+      &:hover, &:has(.forum-category-link:focus-visible) {
+        background: theme.color("section-lighten-10");
+      }
+      &:has(.forum-category-link:focus-visible) { outline: 2px solid theme.color("link"); outline-offset: -2px; }
+
+      .forum-category-link {
+        &::after { content: ""; position: absolute; inset: 0; }
+        &:focus-visible { outline: none; } // drawn on the header instead
+      }
+
+      // Keep description links clickable above the overlay
+      .forum-category-description a { position: relative; z-index: 1; }
+    }
   }
 
   .forum-category-accent {
@@ -73,7 +89,17 @@ body.c-forums {
     background: var(--forum-accent, #{theme.color("text-muted")});
   }
 
-  .forum-category-text { flex: 1 1 auto; min-width: 0; }
+  .forum-category-text {
+    display: flex;
+    flex-flow: column;
+    flex: 1 1 auto;
+    justify-content: center;
+
+    min-width: 0;
+    min-height: 3rem;
+    box-sizing: border-box;
+    padding: 0.25rem 0;
+  }
 
   .forum-category-name {
     margin: 0;
@@ -83,23 +109,20 @@ body.c-forums {
   }
 
   .forum-category-description {
-    margin-top: 0.15rem;
-    font-size: 0.85em;
+    font-size: 0.85rem;
     color: theme.color("text-muted");
   }
 
-  .forum-category-view-all {
+  .forum-category-chevron {
     flex: none;
     display: flex;
-    align-items: center;
-    gap: 0.2rem;
-    font-size: 0.85em;
-    white-space: nowrap;
+    margin-right: 0.5rem;
+    color: theme.color("link");
   }
 
   .forum-category-empty {
     margin: 0;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 1.35rem;
     border-top: 1px solid theme.color("foreground");
     color: theme.color("text-muted");
     font-style: italic;

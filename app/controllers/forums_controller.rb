@@ -8,7 +8,7 @@ class ForumsController < ApplicationController
 
     topics = ForumTopic.latest_per_category(@categories.map(&:id), CurrentUser.user).to_a
     stickies = ForumTopic.visible(CurrentUser.user).where(is_sticky: true).order(last_bumped_at: :desc).to_a
-    preload_updaters(topics + stickies)
+    preload_users(topics + stickies)
 
     @topics = topics.group_by(&:category_id)
     @stickies = stickies.group_by(&:category_id)
@@ -21,13 +21,13 @@ class ForumsController < ApplicationController
     scope = ForumTopic.visible(CurrentUser.user).for_category_id(@category.id).order(last_bumped_at: :desc)
     @forum_topics = scope.where(is_sticky: false).paginate(params[:page], limit: params[:limit] || 40)
     @stickies = @forum_topics.is_first_page? ? scope.where(is_sticky: true).to_a : []
-    preload_updaters(@forum_topics.to_a + @stickies)
+    preload_users(@forum_topics.to_a + @stickies)
   end
 
   private
 
-  # One user lookup for topics and stickies together
-  def preload_updaters(records)
-    ActiveRecord::Associations::Preloader.new(records: records, associations: :updater).call
+  # One user lookup for creators and updaters of topics and stickies together
+  def preload_users(records)
+    ActiveRecord::Associations::Preloader.new(records: records, associations: %i[creator updater]).call
   end
 end
