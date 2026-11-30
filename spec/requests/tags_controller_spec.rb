@@ -72,7 +72,7 @@ RSpec.describe TagsController do
       it "does not count every tag when the list is only sorted" do
         get tags_path, params: { search: { order: "name" } }
         expect(response).to have_http_status(:ok)
-        expect(controller.instance_variable_get(:@tags).total_count).to eq(1_000_000)
+        expect(controller.instance_variable_get(:@tags).total_count).to eq(Danbooru::Paginator::BaseExtension::UNCOUNTED_TOTAL)
       end
 
       it "counts the tags when a filter narrows the list" do

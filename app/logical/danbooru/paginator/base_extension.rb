@@ -3,6 +3,9 @@
 module Danbooru
   module Paginator
     module BaseExtension
+      # The total_count reported when a search_count paginator skips the count query (see total_count).
+      UNCOUNTED_TOTAL = 1_000_000
+
       attr_reader :current_page, :pagination_mode, :records_per_page
 
       def paginate(page, options = {})
@@ -56,7 +59,7 @@ module Danbooru
       # behavior. Otherwise, just return some large number so the paginator skips the
       # count.
       def total_count
-        return 1_000_000 if @paginator_options.key?(:search_count) && @paginator_options[:search_count].blank?
+        return UNCOUNTED_TOTAL if @paginator_options.key?(:search_count) && @paginator_options[:search_count].blank?
         return @paginator_options[:total_count] if @paginator_options[:total_count]
 
         real_count
