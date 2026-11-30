@@ -162,6 +162,8 @@ RSpec.describe ArtistsController do
     end
 
     describe "sortable list" do
+      include_context "with tag categories"
+
       before { artist }
 
       def sort_link(column)
@@ -186,7 +188,7 @@ RSpec.describe ArtistsController do
         item = response.parsed_body.at_css("li#artist-#{artist.id}.artist-list-item")
         expect(item.at_css(".al-id").text.strip).to eq("##{artist.id}")
         expect(item.at_css(".al-name a")["href"]).to eq(short_artist_path(artist.name, redirect: "no"))
-        expect(item.at_css(".al-name")["class"].split).to include("category-#{Tag.categories.artist}")
+        expect(item.at_css(".al-name")["class"].split).to include("category-#{artist_tag_category}")
         expect(item.at_css(".al-posts").text.strip).to eq("3 posts")
         expect(Time.zone.parse(item.at_css(".al-updated time")["datetime"])).to eq(artist.updated_at.change(sec: 0))
       end
