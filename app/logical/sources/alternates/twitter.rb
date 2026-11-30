@@ -3,6 +3,7 @@
 module Sources
   module Alternates
     class Twitter < Base
+      X_HOSTS = %w[twitter.com www.twitter.com mobile.twitter.com www.x.com mobile.x.com].freeze
       TWITFIX_DOMAINS = %w[fxtwitter.com fixupx.com vxtwitter.com twittpr.com].freeze
       # The list of nitter instances can be found at https://github.com/zedeus/nitter/wiki/Instances
       NITTER_HOSTS = %w[nitter.net nitter.poast.org nitter.space xcancel.com lightbrd.com nitter.tiekoetter.com nuku.trabun.org].freeze
@@ -20,16 +21,12 @@ module Sources
       end
 
       def original_url
-        # Convert mobile URLs to base ones
-        if @parsed_url.host == "mobile.twitter.com" || @parsed_url.host == "mobile.x.com"
-          @parsed_url.host = "x.com"
-        end
-        # Convert twitter to 𝕏 links
-        if @parsed_url.host == "twitter.com"
+        # Convert twitter, www. and mobile. links to bare 𝕏 links
+        if X_HOSTS.include?(@parsed_url.host)
           @parsed_url.host = "x.com"
         end
         # Replace twitter embed-helper links with 𝕏 links
-        if TWITFIX_DOMAINS.include?(@parsed_url.host)
+        if TWITFIX_DOMAINS.include?(@parsed_url.host.delete_prefix("www."))
           @parsed_url.host = "x.com"
         end
         # Replace nitter links with 𝕏 links, but allow other links on the same domain to skip later checks

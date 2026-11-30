@@ -77,6 +77,14 @@ RSpec.describe Sources::Alternates::Twitter do
     it "converts twitter.com profile URL to x.com" do
       expect(transform("https://twitter.com/someuser")).to eq("https://x.com/someuser")
     end
+
+    it "converts www.twitter.com to x.com" do
+      expect(transform("https://www.twitter.com/someuser")).to eq("https://x.com/someuser")
+    end
+
+    it "converts www.x.com to x.com" do
+      expect(transform("https://www.x.com/user/status/123456789")).to eq("https://x.com/user/status/123456789")
+    end
   end
 
   # -------------------------------------------------------------------------
@@ -93,6 +101,10 @@ RSpec.describe Sources::Alternates::Twitter do
 
     it "converts vxtwitter.com to x.com" do
       expect(transform("https://vxtwitter.com/user/status/123456789")).to eq("https://x.com/user/status/123456789")
+    end
+
+    it "converts www.fxtwitter.com to x.com" do
+      expect(transform("https://www.fxtwitter.com/user/status/123456789")).to eq("https://x.com/user/status/123456789")
     end
 
     it "converts twittpr.com to x.com" do
