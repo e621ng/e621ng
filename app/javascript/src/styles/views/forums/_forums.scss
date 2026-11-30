@@ -67,7 +67,6 @@ body.c-forums {
 
       &:hover, &:has(.forum-category-link:focus-visible) {
         background: theme.color("section-lighten-10");
-        .forum-category-link { text-decoration: underline; }
       }
       &:has(.forum-category-link:focus-visible) { outline: 2px solid theme.color("link"); outline-offset: -2px; }
 
@@ -91,7 +90,14 @@ body.c-forums {
   }
 
   .forum-category-text {
-    flex: 1 1 auto; min-width: 0;
+    display: flex;
+    flex-flow: column;
+    flex: 1 1 auto;
+    justify-content: center;
+
+    min-width: 0;
+    min-height: 3rem;
+    box-sizing: border-box;
     padding: 0.25rem 0;
   }
 
@@ -103,8 +109,7 @@ body.c-forums {
   }
 
   .forum-category-description {
-    margin-top: 0.15rem;
-    font-size: 0.85em;
+    font-size: 0.85rem;
     color: theme.color("text-muted");
   }
 
