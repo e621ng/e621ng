@@ -132,6 +132,21 @@ module PostsHelper
     post.linked_users.include?(user.id)
   end
 
+  # Names, not ids: related tags on posts#index are loaded without ids.
+  def subscribed_tag_names
+    @subscribed_tag_names ||= if CurrentUser.user.is_member?
+                                TagSubscription.tag_names_for(CurrentUser.user).to_set
+                              else
+                                Set.new
+                              end
+  end
+
+  # Title for the sidebar's wiki link when the tag is subscribed to; SubscribeTag.ts mirrors it.
+  def subscribed_tag_wiki_title(tag)
+    page = tag.category == Tag.categories.artist ? "artist page" : "wiki page"
+    "You are subscribed to this tag. Opens the #{page}"
+  end
+
   private
 
   def nav_params_for(page)

@@ -4,11 +4,16 @@
   data-category="<%= tag.category_name %>"
   data-count="<%= tag.post_count %>"
 >
+  <% subscribed = subscribed_tag_names.include?(tag.name) %>
   <a
-    class="tag-list-wiki"
+    class="tag-list-wiki<%= " subscribed" if subscribed %>"
     rel="nofollow"
     href="<%= tag.category == Tag.categories.artist ? short_artist_path(tag.name) : show_or_new_wiki_pages_path(title: tag.name) %>"
-  >?</a>
+    <% if subscribed %>
+      title="<%= subscribed_tag_wiki_title(tag) %>"
+      aria-label="<%= subscribed_tag_wiki_title(tag) %>"
+    <% end %>
+  ><%= "?" unless subscribed %></a>
 
   <% if query.present? %>
     <a rel="nofollow" href="/posts?tags=<%=u query %>+<%=  u tag.name %>" class="tag-list-inc">+</a>

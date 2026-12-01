@@ -193,4 +193,47 @@ describe("SubscribeTag", () => {
       expect(counter.dataset.count).toBe("3");
     });
   });
+
+  describe("sidebar star", () => {
+    // `encoded` mimics Rails' `u`, which escapes parentheses unlike encodeURIComponent
+    function itemHTML (encoded: string, category: string, subscribed: boolean) {
+      const wiki = subscribed
+        ? "<a class='tag-list-wiki subscribed' href='/a/x' title='t' aria-label='t'></a>"
+        : "<a class='tag-list-wiki' href='/wiki_pages/show_or_new?title=x'>?</a>";
+      return `<li class="tag-list-item" data-name="${encoded}" data-category="${category}">${wiki}</li>`;
+    }
+
+    function renderSidebar (subscribed: boolean) {
+      document.body.innerHTML = `<ul>${itemHTML("foo_%28artist%29", "artist", subscribed)}${itemHTML("fox", "general", false)}</ul>`
+        + linkHTML(subscribed, "foo_(artist)");
+      const [artist, other] = document.querySelectorAll<HTMLAnchorElement>("a.tag-list-wiki");
+      return { link: document.querySelector("a.tag-subscription-toggle") as HTMLAnchorElement, artist, other };
+    }
+
+    it("stars the matching tag on subscribe and leaves the others alone", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ added: [{ id: 12, tag_name: "foo_(artist)" }], skipped: [] }));
+      const { link, artist, other } = renderSidebar(false);
+      await load();
+      await click(link);
+
+      expect(artist.classList.contains("subscribed")).toBe(true);
+      expect(artist.textContent).toBe("");
+      expect(artist.title).toBe("You are subscribed to this tag. Opens the artist page");
+      expect(artist.getAttribute("aria-label")).toBe(artist.title);
+      expect(other.classList.contains("subscribed")).toBe(false);
+      expect(other.textContent).toBe("?");
+    });
+
+    it("restores the question mark on unsubscribe", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+      const { link, artist } = renderSidebar(true);
+      await load();
+      await click(link);
+
+      expect(artist.classList.contains("subscribed")).toBe(false);
+      expect(artist.textContent).toBe("?");
+      expect(artist.hasAttribute("title")).toBe(false);
+      expect(artist.hasAttribute("aria-label")).toBe(false);
+    });
+  });
 });

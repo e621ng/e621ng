@@ -84,6 +84,8 @@ export default class SubscribeTag {
       ? "Stop counting new posts with this tag in your subscriptions"
       : "Count new posts with this tag in your subscriptions";
 
+    SubscribeTag.renderSidebarStar(link.dataset.tag ?? "", subscribed);
+
     // The server's count is cached, so it is adjusted locally rather than refetched
     const counter = document.querySelector<HTMLElement>(`.tag-subscriber-count[data-tag="${CSS.escape(link.dataset.tag ?? "")}"]`);
     if (!counter) return;
@@ -92,6 +94,37 @@ export default class SubscribeTag {
     counter.dataset.count = String(count);
     counter.textContent = `${SubscribeTag.countLabel(count)} ${noun}`;
     counter.title = `${count.toLocaleString("en-US")} ${noun}`;
+  }
+
+  // Mirrors the sidebar's tag-list-item partial
+  private static renderSidebarStar (tag: string, subscribed: boolean): void {
+    for (const item of document.querySelectorAll<HTMLElement>("li.tag-list-item")) {
+      // Decoded before comparing: Rails' `u` and encodeURIComponent escape differently, e.g. "(" and ")"
+      if (SubscribeTag.decodeName(item.dataset.name) !== tag) continue;
+      const wiki = item.querySelector<HTMLAnchorElement>("a.tag-list-wiki");
+      if (!wiki) continue;
+
+      wiki.classList.toggle("subscribed", subscribed);
+      if (subscribed) {
+        const page = item.dataset.category === "artist" ? "artist page" : "wiki page";
+        const label = `You are subscribed to this tag. Opens the ${page}`;
+        wiki.textContent = "";
+        wiki.title = label;
+        wiki.setAttribute("aria-label", label);
+      } else {
+        wiki.textContent = "?";
+        wiki.removeAttribute("title");
+        wiki.removeAttribute("aria-label");
+      }
+    }
+  }
+
+  private static decodeName (name: string | undefined): string | null {
+    try {
+      return decodeURIComponent(name ?? "");
+    } catch {
+      return null;
+    }
   }
 
   // Mirrors TagSetPresenter.post_count_label
