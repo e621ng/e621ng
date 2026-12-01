@@ -1,7 +1,7 @@
 <div id="c-iqdb-queries">
   <div id="a-show">
     <h1>Similar Images Search</h1>
-    <%= form_search(path: iqdb_queries_path, hideable: false, method: :post) do |f| %>
+    <%= form_search(path: iqdb_queries_path, hideable: false, method: :post, exclude_default_fields: %i[id created_at updated_at]) do |f| %>
       <%= f.input :post_id, label: "Post ID" %>
       <%= f.input :url, label: "URL" %>
       <%= f.input :file, as: :file %>
