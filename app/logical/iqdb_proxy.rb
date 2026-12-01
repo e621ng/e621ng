@@ -147,12 +147,32 @@ module IqdbProxy
     b = []
     bands = thumbnail[:bands]
     is_grayscale = bands < 3
+    has_alpha = [2, 4].include?(bands)
+    bg = background_rgb
     thumbnail[:pixels].each_byte.each_slice(bands) do |pixel|
-      r << pixel[0]
-      g << (is_grayscale ? pixel[0] : pixel[1])
-      b << (is_grayscale ? pixel[0] : pixel[2])
+      red = pixel[0]
+      green = is_grayscale ? pixel[0] : pixel[1]
+      blue = is_grayscale ? pixel[0] : pixel[2]
+      if has_alpha
+        # Flatten onto the background the indexed previews were saved with.
+        alpha = pixel[bands - 1]
+        red = blend(red, bg[0], alpha)
+        green = blend(green, bg[1], alpha)
+        blue = blend(blue, bg[2], alpha)
+      end
+      r << red
+      g << green
+      b << blue
     end
     { channels: { r: r, g: g, b: b } }
+  end
+
+  def background_rgb
+    Danbooru.config.default_bg_color.delete("#").scan(/../).map { |hex| hex.to_i(16) }
+  end
+
+  def blend(color, background, alpha)
+    ((color * alpha) + (background * (255 - alpha)) + 127) / 255
   end
 
   def anon_lockdown?

@@ -143,6 +143,31 @@ RSpec.describe IqdbProxy do
     end
   end
 
+  describe ".get_channels_data" do
+    before { allow(Danbooru.config.custom_configuration).to receive(:default_bg_color).and_return("102030") }
+
+    def thumb(bands, *pixels)
+      { width: pixels.size, height: 1, bands: bands, pixels: pixels.flatten.pack("C*") }
+    end
+
+    it "passes RGB pixels through" do
+      expect(described_class.get_channels_data(thumb(3, [1, 2, 3]))).to eq(channels: { r: [1], g: [2], b: [3] })
+    end
+
+    it "repeats grayscale into all channels" do
+      expect(described_class.get_channels_data(thumb(1, [7]))).to eq(channels: { r: [7], g: [7], b: [7] })
+    end
+
+    it "flattens RGBA onto the default background" do
+      data = described_class.get_channels_data(thumb(4, [200, 100, 50, 255], [200, 100, 50, 0], [255, 255, 255, 128]))
+      expect(data).to eq(channels: { r: [200, 0x10, 136], g: [100, 0x20, 144], b: [50, 0x30, 152] })
+    end
+
+    it "flattens grayscale with alpha onto the default background" do
+      expect(described_class.get_channels_data(thumb(2, [99, 0]))).to eq(channels: { r: [0x10], g: [0x20], b: [0x30] })
+    end
+  end
+
   describe "concurrency semaphore" do
     describe ".query_hash" do
       it "increments the Redis counter before querying IQDB" do

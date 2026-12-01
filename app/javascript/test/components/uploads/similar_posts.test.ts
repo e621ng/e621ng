@@ -194,6 +194,18 @@ describe("uploads/similar_posts — gating", () => {
     expect(sent).toBeInstanceOf(Blob);
     expect(sent.name).toBe("query.jpg");
   });
+
+  it("keeps the original filename when the downscale falls back to the original file", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(posts(1) as Response);
+    const file = aFile("original.png");
+    const { downscale } = await mountSimilar({ value: file });
+    downscale.mockResolvedValue(file);
+    await vi.advanceTimersByTimeAsync(DWELL);
+    await flushPromises();
+
+    const sent = requestBody(fetchSpy).get("search[file]") as File;
+    expect(sent.name).toBe("original.png");
+  });
 });
 
 describe("uploads/similar_posts — latest wins", () => {
