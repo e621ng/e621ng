@@ -30,6 +30,13 @@ RSpec.describe PostFlag do
       event = PostEvent.where(post_id: flag.post_id).last
       expect(event.extra_data["reason"]).to be_present
     end
+
+    it "attributes the PostEvent to the flag creator, not CurrentUser" do
+      flag = create(:post_flag, creator: User.system, creator_ip_addr: "127.0.0.1")
+      event = PostEvent.where(post_id: flag.post_id, action: "flag_created").last
+      expect(event.creator_id).to eq(User.system.id)
+      expect(event.creator_id).not_to eq(CurrentUser.id)
+    end
   end
 
   # -------------------------------------------------------------------------

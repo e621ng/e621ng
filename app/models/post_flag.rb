@@ -213,7 +213,7 @@ class PostFlag < ApplicationRecord
   end
 
   def create_post_event
-    PostEvent.add(post.id, CurrentUser.user, :flag_created, { reason: reason })
+    PostEvent.add(post.id, creator, :flag_created, { reason: reason })
   end
 
   def can_see_note?(user = CurrentUser.user)
