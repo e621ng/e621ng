@@ -94,6 +94,19 @@ RSpec.describe TagSubscriptionsController do
       expect(response).to redirect_to(saved_searches_path)
     end
 
+    it "sends users with custom tracked searches but no anchor to the saved searches index" do
+      create(:saved_search, user: owner, is_tracked: true)
+      get visit_tag_subscriptions_path
+      expect(response).to redirect_to(saved_searches_path)
+    end
+
+    it "sends users with custom tracked searches and an empty anchor to the saved searches index" do
+      anchor
+      create(:saved_search, user: owner, is_tracked: true)
+      get visit_tag_subscriptions_path
+      expect(response).to redirect_to(saved_searches_path)
+    end
+
     it "ignores untracked custom searches" do
       anchor
       create(:tag_subscription, user: owner, tag: fox)
