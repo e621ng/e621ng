@@ -376,6 +376,7 @@ RSpec.describe Pool do
   # -------------------------------------------------------------------------
   describe "validate_number_of_posts" do
     include_context "as admin"
+
     before { allow(Danbooru.config.custom_configuration).to receive(:pool_post_limit).and_return(3) }
 
     it "is invalid when adding posts would exceed the pool post limit" do
