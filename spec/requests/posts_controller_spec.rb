@@ -74,6 +74,35 @@ RSpec.describe PostsController do
       expect(response.parsed_body).to be_an(Array)
     end
 
+    describe "search trend recording" do
+      before { allow(SearchTrendHourly).to receive(:record_query!) }
+
+      it "records a first-page search" do
+        get posts_path(format: :json), params: { tags: "fox" }
+        expect(SearchTrendHourly).to have_received(:record_query!).with("fox", ip: anything)
+      end
+
+      it "records an explicit page 1" do
+        get posts_path(format: :json), params: { tags: "fox", page: "1" }
+        expect(SearchTrendHourly).to have_received(:record_query!)
+      end
+
+      it "does not record numbered pages past the first" do
+        get posts_path(format: :json), params: { tags: "fox", page: "2" }
+        expect(SearchTrendHourly).not_to have_received(:record_query!)
+      end
+
+      it "does not record sequential cursor pages" do
+        get posts_path(format: :json), params: { tags: "fox", page: "b5" }
+        expect(SearchTrendHourly).not_to have_received(:record_query!)
+      end
+
+      it "does not record clicks from the rising tags list" do
+        get posts_path(format: :json), params: { tags: "fox", ref: "rising" }
+        expect(SearchTrendHourly).not_to have_received(:record_query!)
+      end
+    end
+
     context "with a md5 param matching a post" do
       let(:post) { create(:post) }
 

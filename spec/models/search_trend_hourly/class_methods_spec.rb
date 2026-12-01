@@ -245,13 +245,15 @@ RSpec.describe SearchTrendHourly do
   # .rising
   # =========================================================================
   #
-  # rising compares counts in the current 12-hour window against the previous
-  # 12-hour window and returns tags that have grown above the given thresholds.
+  # rising compares counts in the current 24-hour window against a baseline
+  # (max of the previous 24-hour window and the 7-day daily average) and ranks
+  # tags by the smoothed ratio (current + k) / (baseline + k), k = min_today.
   #
   # Fixed reference point so window boundaries never cross a test run:
   #   at              = 2026-01-01 12:00:00 UTC
   #   current window  = 2025-12-31 12:00:00 UTC .. 2026-01-01 12:00:00 UTC  (24 h)
   #   previous window = 2025-12-30 12:00:00 UTC ..< 2025-12-31 12:00:00 UTC (24 h)
+  #   baseline days   = 2025-12-24 .. 2025-12-30 (full days before the current window)
   # =========================================================================
   describe ".rising" do
     let(:at)          { Time.utc(2026, 1, 1, 12, 0, 0) }
@@ -274,14 +276,14 @@ RSpec.describe SearchTrendHourly do
       expect(call_rising).to eq([])
     end
 
-    it "returns TrendingTag structs with tag, search_count, and delta accessors" do
+    it "returns TrendingTag structs with tag, search_count, delta, and score accessors" do
       create(:search_trend_hourly, tag: "new_tag", hour: current_hr, count: 20)
       result = call_rising
-      expect(result.first).to respond_to(:tag, :search_count, :delta)
+      expect(result.first).to respond_to(:tag, :search_count, :delta, :score)
     end
 
     it "includes a brand-new tag (zero previous count) when count meets both thresholds" do
-      # previous = 0, current = 20, delta = 20 — ratio check bypassed when previous = 0
+      # previous = 0, current = 20 — score = (20 + 10) / (0 + 10) = 3.0
       create(:search_trend_hourly, tag: "new_tag", hour: current_hr, count: 20)
       expect(call_rising.map(&:tag)).to include("new_tag")
     end
@@ -298,15 +300,15 @@ RSpec.describe SearchTrendHourly do
       expect(call_rising(min_delta: 10).map(&:tag)).not_to include("slow_tag")
     end
 
-    it "excludes a tag where previous_count > 0 and ratio is below min_ratio" do
-      # previous = 10, current = 15, delta = 5, ratio = 1.5 — below min_ratio of 2.0
+    it "excludes a tag whose smoothed ratio is below min_ratio" do
+      # previous = 10, current = 15 — score = 25 / 20 = 1.25
       create(:search_trend_hourly, tag: "weak_ratio", hour: previous_hr, count: 10)
       create(:search_trend_hourly, tag: "weak_ratio", hour: current_hr,  count: 15)
       expect(call_rising(min_delta: 1, min_ratio: 2.0).map(&:tag)).not_to include("weak_ratio")
     end
 
     it "includes a tag where previous_count > 0 and both ratio and delta meet thresholds" do
-      # previous = 5, current = 20, delta = 15, ratio = 4.0
+      # previous = 5, current = 20 — score = 30 / 15 = 2.0
       create(:search_trend_hourly, tag: "hot_tag", hour: previous_hr, count: 5)
       create(:search_trend_hourly, tag: "hot_tag", hour: current_hr,  count: 20)
       expect(call_rising.map(&:tag)).to include("hot_tag")
@@ -320,11 +322,55 @@ RSpec.describe SearchTrendHourly do
       expect(result.delta).to eq(15)
     end
 
-    it "sorts results by current count descending" do
-      create(:search_trend_hourly, tag: "aaa_tag", hour: current_hr, count: 30)
-      create(:search_trend_hourly, tag: "bbb_tag", hour: current_hr, count: 20)
-      tags = call_rising.map(&:tag)
-      expect(tags.index("aaa_tag")).to be < tags.index("bbb_tag")
+    it "reports the smoothed score" do
+      create(:search_trend_hourly, tag: "hot_tag", hour: previous_hr, count: 5)
+      create(:search_trend_hourly, tag: "hot_tag", hour: current_hr,  count: 40)
+      expect(call_rising.find { |t| t.tag == "hot_tag" }.score).to be_within(0.001).of(50.0 / 15)
+    end
+
+    it "ranks by score rather than by raw count" do
+      # big_tag: 1000 vs 400 — score 1010 / 410 ≈ 2.5
+      # new_tag: 100 vs 0 — score 110 / 10 = 11
+      create(:search_trend_hourly, tag: "big_tag", hour: previous_hr, count: 400)
+      create(:search_trend_hourly, tag: "big_tag", hour: current_hr,  count: 1000)
+      create(:search_trend_hourly, tag: "new_tag", hour: current_hr,  count: 100)
+      expect(call_rising.map(&:tag)).to eq(%w[new_tag big_tag])
+    end
+
+    it "sorts by current count descending when scores are equal" do
+      # bbb_tag: 40 / 20 = 2.0; aaa_tag: 30 / 15 = 2.0
+      create(:search_trend_hourly, tag: "bbb_tag", hour: previous_hr, count: 10)
+      create(:search_trend_hourly, tag: "bbb_tag", hour: current_hr,  count: 30)
+      create(:search_trend_hourly, tag: "aaa_tag", hour: previous_hr, count: 5)
+      create(:search_trend_hourly, tag: "aaa_tag", hour: current_hr,  count: 20)
+      expect(call_rising.map(&:tag)).to eq(%w[bbb_tag aaa_tag])
+    end
+
+    it "damps small tags using min_today as the smoothing constant" do
+      # previous = 8, current = 20 — raw ratio 2.5, but score = 30 / 18 ≈ 1.67
+      create(:search_trend_hourly, tag: "tiny_tag", hour: previous_hr, count: 8)
+      create(:search_trend_hourly, tag: "tiny_tag", hour: current_hr,  count: 20)
+      expect(call_rising.map(&:tag)).not_to include("tiny_tag")
+    end
+
+    it "uses the 7-day daily average as baseline when it exceeds the previous window" do
+      # daily average = 700 / 7 = 100 — score = (150 + 10) / (100 + 10) ≈ 1.45
+      7.times { |i| create(:search_trend, tag: "steady_tag", day: Date.new(2025, 12, 24 + i), count: 100) }
+      create(:search_trend_hourly, tag: "steady_tag", hour: current_hr, count: 150)
+      expect(call_rising.map(&:tag)).not_to include("steady_tag")
+    end
+
+    it "ignores daily totals for days overlapping the current window" do
+      create(:search_trend, tag: "fresh_tag", day: Date.new(2025, 12, 31), count: 10_000)
+      create(:search_trend, tag: "fresh_tag", day: Date.new(2026, 1, 1), count: 10_000)
+      create(:search_trend_hourly, tag: "fresh_tag", hour: current_hr, count: 100)
+      expect(call_rising.map(&:tag)).to include("fresh_tag")
+    end
+
+    it "ignores daily totals older than the baseline period" do
+      create(:search_trend, tag: "old_tag", day: Date.new(2025, 12, 23), count: 10_000)
+      create(:search_trend_hourly, tag: "old_tag", hour: current_hr, count: 100)
+      expect(call_rising.map(&:tag)).to include("old_tag")
     end
 
     it "sorts by tag name ascending when counts are equal" do

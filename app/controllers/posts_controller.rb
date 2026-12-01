@@ -29,8 +29,8 @@ class PostsController < ApplicationController
       @post_set = PostSets::Post.new(@tag_query, params[:page], limit: params[:limit], random: params[:random])
       @posts = @post_set.posts
 
-      # Record trending tags for page 1 queries to avoid double-counting pagination
-      if @tag_query.present? && (params[:page].blank? || params[:page].to_i <= 1)
+      # Page 1 only ("b123" cursor pages would .to_i to 0); skip clicks from the rising list itself
+      if @tag_query.present? && (params[:page].blank? || params[:page] == "1") && params[:ref] != "rising"
         SearchTrendHourly.record_query!(@tag_query, ip: request.remote_ip)
       end
 

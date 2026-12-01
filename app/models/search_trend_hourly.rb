@@ -2,8 +2,9 @@
 
 class SearchTrendHourly < ApplicationRecord
   WINDOW_HOURS = 24.hours
+  BASELINE_DAYS = 7
 
-  TrendingTag = Struct.new(:tag, :search_count, :delta)
+  TrendingTag = Struct.new(:tag, :search_count, :delta, :score)
 
   validates :tag, presence: true, tag_name: true, on: :create
   validates :tag, length: { in: 1..100 }
@@ -123,46 +124,48 @@ class SearchTrendHourly < ApplicationRecord
     RateLimiter.new("trends:tag:#{tag}", limit: Setting.trends_tag_limit, period: Setting.trends_tag_window.seconds)
   end
 
-  # Find tags that are trending upward compared to the previous equivalent time window
+  # Find tags searched notably more than usual in the last WINDOW_HOURS.
+  # Baseline = the larger of the previous window and the daily average over the
+  # BASELINE_DAYS full days before the current window.
+  # Ranked by (current + k) / (baseline + k) with k = min_today; k damps small
+  # tags so a jump from near-zero doesn't get an unbounded ratio.
   def self.rising(at: Time.now.utc, limit: 6, min_today: 10, min_delta: 10, min_ratio: 2.0)
-    # Current time window: last WINDOW_HOURS hours up to 'at'
     current_end = at.utc
     current_start = current_end - WINDOW_HOURS
+    previous_start = current_start - WINDOW_HOURS
+    smoothing = [min_today, 1].max
 
-    # Previous time window: same duration, ending WINDOW_HOURS before current window
-    previous_end = current_start
-    previous_start = previous_end - WINDOW_HOURS
-
-    # Aggregate counts for current window
     current_counts = where(hour: current_start..current_end)
                      .group(:tag)
+                     .having("SUM(search_trend_hourlies.count) >= ?", min_today)
                      .sum(:count)
+    return [] if current_counts.empty?
 
-    # Aggregate counts for previous window (use exclusive end to avoid overlap)
-    previous_counts = where(hour: previous_start...previous_end)
+    candidates = current_counts.keys
+    # Exclusive end to avoid overlap with the current window
+    previous_counts = where(tag: candidates, hour: previous_start...current_start)
                       .group(:tag)
                       .sum(:count)
 
-    trending = []
-    current_counts.each do |tag, current_count|
-      next if current_count < min_today
+    # Only days that end before the current window starts
+    last_day = current_start.to_date - 1
+    daily_totals = SearchTrend.where(tag: candidates, day: (last_day - (BASELINE_DAYS - 1))..last_day)
+                              .group(:tag)
+                              .sum(:count)
 
+    trending = current_counts.filter_map do |tag, current_count|
       previous_count = previous_counts[tag] || 0
       delta = current_count - previous_count
       next if delta < min_delta
 
-      if previous_count > 0
-        ratio = current_count.to_f / previous_count
-        next if ratio < min_ratio
-      end
+      baseline = [previous_count, daily_totals.fetch(tag, 0) / BASELINE_DAYS.to_f].max
+      score = (current_count + smoothing).to_f / (baseline + smoothing)
+      next if score < min_ratio
 
-      trending << { tag: tag, count: current_count, delta: delta }
+      TrendingTag.new(tag, current_count, delta, score)
     end
 
-    # Sort by current count descending, then by tag name
-    trending.sort_by { |t| [-t[:count], t[:tag]] }
-            .first(limit)
-            .map { |t| TrendingTag.new(t[:tag], t[:count], t[:delta]) }
+    trending.sort_by { |t| [-t.score, -t.search_count, t.tag] }.first(limit)
   end
 
   def self.rising_tags_list
