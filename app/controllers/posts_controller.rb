@@ -140,7 +140,7 @@ class PostsController < ApplicationController
     pparams = post_params
     pparams.delete(:tag_string) if pparams[:tag_string_diff].present?
     pparams.delete(:source) if pparams[:source_diff].present?
-    @post.update(pparams)
+    @post.queue_tag_vandalism_check if @post.update(pparams)
     respond_with_post_after_update(@post)
   end
 
@@ -150,6 +150,7 @@ class PostsController < ApplicationController
     @version = @post.versions.find(params[:version_id])
 
     @post.revert_to!(@version)
+    @post.queue_tag_vandalism_check
 
     respond_with(@post, &:js)
   end

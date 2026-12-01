@@ -1933,6 +1933,15 @@ class Post < ApplicationRecord
       PostVersion.queue(self)
     end
 
+    # Called by manual edit paths only; bulk tag changes would cause false positives.
+    def queue_tag_vandalism_check
+      return unless Danbooru.config.tag_vandalism_check_enabled?
+      return unless saved_change_to_tag_string?
+      version = PostVersion.where(post_id: id).order(id: :desc).first
+      return unless version && version.updater_id == CurrentUser.id
+      PostTagVandalismCheckJob.perform_async(version.id)
+    end
+
     def revert_to(target)
       if id != target.post_id
         raise RevertError.new("You cannot revert to a previous version of another post.")
