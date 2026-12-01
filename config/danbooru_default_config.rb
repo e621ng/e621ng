@@ -59,6 +59,15 @@ module Danbooru
       {}
     end
 
+    # Default theme settings for visitors who haven't picked their own.
+    # Keys: :main, :extra, :logo. Values must be listed in the matching
+    # entry's "options" in app/javascript/src/js/utility/storage/early_settings.json.
+    # Unset keys keep the defaults from that file. Site-scoped.
+    #   { main: "pony", extra: "none", logo: "default" }
+    def theme_defaults
+      {}
+    end
+
     # Base URL for stored files. nil keeps the StorageManager default.
     def storage_base_url
       nil
@@ -1171,11 +1180,15 @@ You can see a list of your deleted posts \"here\":[/post_deletions?search%5Buplo
 
     # Config values a site profile may override per request (doc 38).
     # Never add a secret here: secrets are shared by every site.
-    SITE_SCOPED = Set[:app_name, :hostname, :domain, :description, :ads_config, :storage_base_url, :analytics_client_id].freeze
+    SITE_SCOPED = Set[:app_name, :hostname, :domain, :description, :ads_config, :storage_base_url, :analytics_client_id, :theme_defaults].freeze
     SITE_ID_FORMAT = /\A[a-z0-9_-]+\z/
     # A normalized tag name: no metatag shape, no leading -/~, no wildcards or whitespace.
     # Tag model rules can't be used here (validate! runs at boot).
     REQUIRED_TAG_FORMAT = /\A[^\s*,#%:~-][^\s*,#%:]*\z/
+    # Shared with ThemeHelper and the frontend; read here because validate! runs at boot.
+    EARLY_SETTINGS_PATH = File.expand_path("../app/javascript/src/js/utility/storage/early_settings.json", __dir__)
+    # theme_defaults keys → early_settings.json entries
+    THEME_DEFAULT_ENTRIES = { main: %w[Theme Main], extra: %w[Theme Extra], logo: %w[Theme Logo] }.freeze
 
     def custom_configuration
       @custom_configuration ||= CustomConfiguration.new
@@ -1219,6 +1232,7 @@ You can see a list of your deleted posts \"here\":[/post_deletions?search%5Buplo
         raise ValidationError, "upload_karma_free_threshold must be either nil, or an integer between 1 and 10"
       end
 
+      validate_theme_defaults!(primary_value(:theme_defaults), "theme_defaults")
       validate_site_profiles!
     end
 
@@ -1231,6 +1245,27 @@ You can see a list of your deleted posts \"here\":[/post_deletions?search%5Buplo
         env_to_boolean(method, var)
       else
         custom_configuration.send(method, *)
+      end
+    end
+
+    def validate_profile_overrides!(id, overrides)
+      raise ValidationError, "site_profiles: #{id} overrides must be a Hash" unless overrides.is_a?(Hash)
+      unknown = overrides.keys.reject { |key| SITE_SCOPED.include?(key) }
+      raise ValidationError, "site_profiles: #{id} cannot override #{unknown.join(', ')}" if unknown.any?
+      validate_theme_defaults!(overrides[:theme_defaults], "site_profiles: #{id} theme_defaults") if overrides.key?(:theme_defaults)
+    end
+
+    def validate_theme_defaults!(defaults, label)
+      raise ValidationError, "#{label} must be a Hash" unless defaults.is_a?(Hash)
+
+      unknown = defaults.keys - THEME_DEFAULT_ENTRIES.keys
+      raise ValidationError, "#{label}: unknown keys #{unknown.join(', ')}" if unknown.any?
+      return if defaults.empty?
+
+      early = JSON.parse(File.read(EARLY_SETTINGS_PATH))
+      defaults.each do |key, value|
+        options = early.dig(*THEME_DEFAULT_ENTRIES[key], "options")
+        raise ValidationError, "#{label}: #{key} must be one of #{options.join(', ')}" unless options.include?(value)
       end
     end
 
@@ -1267,10 +1302,7 @@ You can see a list of your deleted posts \"here\":[/post_deletions?search%5Buplo
           raise ValidationError, "site_profiles: #{id} required_tags must be an array of normalized tag names"
         end
 
-        overrides = profile.fetch(:overrides, {})
-        raise ValidationError, "site_profiles: #{id} overrides must be a Hash" unless overrides.is_a?(Hash)
-        unknown = overrides.keys.reject { |key| SITE_SCOPED.include?(key) }
-        raise ValidationError, "site_profiles: #{id} cannot override #{unknown.join(', ')}" if unknown.any?
+        validate_profile_overrides!(id, profile.fetch(:overrides, {}))
       end
 
       # The managed config (doc 39) lists its secrets; none may be site-scoped

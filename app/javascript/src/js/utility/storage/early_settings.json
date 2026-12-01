@@ -4,13 +4,15 @@
       "key": "theme",
       "default": "hexagon",
       "attr": "th-main",
-      "skipOnStaticHome": true
+      "skipOnStaticHome": true,
+      "options": ["hexagon", "bloodlust", "pony", "forest", "serpent", "hotdog"]
     },
     "Extra": {
       "key": "theme-extra",
       "default": "hexagon",
       "attr": "th-extra",
-      "skipOnStaticHome": true
+      "skipOnStaticHome": true,
+      "options": ["none", "aurora", "autumn", "hexagon", "space", "spring", "stars", "winter", "scales"]
     },
     "Palette": {
       "key": "theme-palette",
@@ -24,7 +26,20 @@
       "default": false,
       "attr": "th-stickyheader"
     },
-    "Logo": { "key": "theme-logo", "default": "pride", "attr": "th-logo" }
+    "Logo": {
+      "key": "theme-logo",
+      "default": "pride",
+      "attr": "th-logo",
+      "options": [
+        "default", "default_blue",
+        "pride", "pride_progressive", "pride_philadelphia",
+        "aegosexual", "agender", "ace", "androgyne", "aro", "bear", "bigender", "bi",
+        "demibisexual", "demiboy", "demigirl", "demiromantic", "demisexual",
+        "gay", "genderfluid", "genderqueer", "intersex", "lesbian", "nonbinary",
+        "omni", "pan", "polyamory", "queer", "trans",
+        "french", "luxembourg", "renamon"
+      ]
+    }
   },
   "Posts": {
     "Fullscreen": {

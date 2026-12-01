@@ -1,5 +1,5 @@
 import Offclick, { OffclickEntry } from "@/utility/Offclick";
-import Early from "@/utility/storage/early_settings.json";
+import Early from "@/utility/storage/EarlySettings";
 import LStorage from "@/utility/storage/Local";
 
 /** The fullscreen toggle, advanced search and layout settings menus above the posts gallery. */

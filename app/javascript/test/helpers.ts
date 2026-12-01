@@ -95,3 +95,17 @@ export function htmlResponse (
   response.json = async () => { throw new SyntaxError("Unexpected token '<'"); };
   return response;
 }
+
+/**
+ * Inject the pre-paint `#early-settings` script with its server-rendered
+ * manifest (layouts/_theme_include), overriding defaults by storage key.
+ */
+export function setEarlySettings (defaults: Record<string, unknown>, raw?: string): void {
+  const script = document.createElement("script");
+  script.id = "early-settings";
+  script.type = "application/json";
+  script.dataset.settings = raw ?? JSON.stringify(
+    Object.entries(defaults).map(([key, value]) => ({ key, default: value })),
+  );
+  document.body.appendChild(script);
+}

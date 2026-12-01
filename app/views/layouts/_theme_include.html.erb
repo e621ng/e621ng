@@ -1,16 +1,17 @@
-<%= javascript_tag nonce: true, data: { settings: early_settings_manifest } do -%>
+<%= javascript_tag nonce: true, id: "early-settings", data: { settings: early_settings_manifest } do -%>
 (function() {
   try {
-    // Leave main/extra themes unset on the static homepage so the default is used.
+    // Show the site default main/extra themes on the static homepage, ignoring the user's choice.
     const isStaticHome = <%= controller_name == "static" && action_name == "home" ? "true" : "false" %>;
     // Keys and defaults: app/javascript/src/js/utility/storage/early_settings.json
+    // Defaults may be overridden per site by Danbooru.config.theme_defaults.
     const settings = JSON.parse(document.currentScript.dataset.settings);
 
     const b = document.body;
     for (const entry of settings) {
-      if (isStaticHome && entry.skipOnStaticHome) continue;
-
-      let value = localStorage.getItem(entry.key) ?? String(entry.default);
+      let value = (isStaticHome && entry.skipOnStaticHome)
+        ? String(entry.default)
+        : localStorage.getItem(entry.key) ?? String(entry.default);
       if (entry.attr === "th-extra" && value === "spring" && Math.random() < 0.1)
         value = "fennec";
 
