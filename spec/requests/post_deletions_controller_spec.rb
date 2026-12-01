@@ -64,10 +64,10 @@ RSpec.describe PostDeletionsController do
       post_record.reload.undelete!
       deletion = post_record.post_deletions.sole
 
-      get post_deletions_path(search: { is_undeleted: "true", undeleted_at: Date.current.to_s }, format: :json)
+      get post_deletions_path(search: { is_undeleted: "true", undeleted_at: Date.current.to_s }, time_zone: "UTC", format: :json)
       expect(response.parsed_body.pluck("id")).to eq([deletion.id])
 
-      get post_deletions_path(search: { is_undeleted: "true", undeleted_at: 3.days.ago.to_date.to_s }, format: :json)
+      get post_deletions_path(search: { is_undeleted: "true", undeleted_at: 3.days.ago.to_date.to_s }, time_zone: "UTC", format: :json)
       expect(response.parsed_body).to be_empty
     end
 
@@ -85,7 +85,7 @@ RSpec.describe PostDeletionsController do
       post_record.reload.undelete!
       deletion = post_record.post_deletions.sole
 
-      get post_deletions_path(search: { undeleted_at: Date.current.to_s }, format: :json)
+      get post_deletions_path(search: { undeleted_at: Date.current.to_s }, time_zone: "UTC", format: :json)
       expect(response.parsed_body.pluck("id")).to eq([deletion.id])
     end
 
