@@ -57,11 +57,14 @@ class Home {
 
     // Trend analytics tracking
     if (!Analytics.Events.search_trend) return;
-    $(".rising-list").one("click", "a", (event) => {
-      // Only track the first click to prevent multiple events from being fired if the user clicks
-      // multiple times. The links navigate away from the page regardless, so this is acceptable.
+    // Links may be opened in new tabs, so track every distinct one, once per page view.
+    // auxclick covers middle-clicks, which do not fire click.
+    const tracked = new Set<string>();
+    $(".rising-list").on("click auxclick", "a", (event) => {
+      if (event.type === "auxclick" && event.button !== 1) return;
       const data = event.currentTarget.dataset;
-      if (!data.tag || !data.category) return;
+      if (!data.tag || !data.category || tracked.has(data.tag)) return;
+      tracked.add(data.tag);
       Analytics.track("search_trend", {
         tag: data.tag,
         category: data.category,
