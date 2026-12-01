@@ -64,9 +64,6 @@ Rails.application.routes.draw do
         get :anonymize
         post :anonymize, action: :anonymize_confirm
       end
-      collection do
-        get :alt_list
-      end
       resources :dmails, only: %i[index show]
     end
     resource :admin_dashboard, only: %i[show], controller: "admin_dashboards"

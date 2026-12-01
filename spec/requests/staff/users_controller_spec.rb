@@ -11,35 +11,6 @@ RSpec.describe Staff::UsersController do
   let(:user)      { create(:user) }
 
   # ---------------------------------------------------------------------------
-  # GET /staff/users/alt_list
-  # ---------------------------------------------------------------------------
-
-  describe "GET /staff/users/alt_list" do
-    it "redirects anonymous to the login page" do
-      get alt_list_staff_users_path
-      expect(response).to redirect_to(new_session_path(url: alt_list_staff_users_path))
-    end
-
-    it "returns 403 for a regular member" do
-      sign_in_as user
-      get alt_list_staff_users_path
-      expect(response).to have_http_status(:forbidden)
-    end
-
-    it "returns 200 for an admin" do
-      sign_in_as admin
-      get alt_list_staff_users_path
-      expect(response).to have_http_status(:ok)
-    end
-
-    it "returns a JSON response for an admin" do
-      sign_in_as admin
-      get alt_list_staff_users_path(format: :json)
-      expect(response).to have_http_status(:ok)
-    end
-  end
-
-  # ---------------------------------------------------------------------------
   # GET /staff/users/:id/edit
   # ---------------------------------------------------------------------------
 
