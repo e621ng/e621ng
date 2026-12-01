@@ -21,6 +21,7 @@ class PostVersionsController < ApplicationController
 
     @post_version = PostVersion.find(params[:id])
     @post_version.undo!
+    @post_version.post.queue_tag_vandalism_check
   end
 
   def hide

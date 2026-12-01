@@ -812,6 +812,21 @@ You can see a list of your deleted posts \"here\":[/post_deletions?search%5Buplo
       true
     end
 
+    # Open a ticket against members whose manual tag edit guts a post.
+    # Triggers when more than tag_vandalism_removal_ratio of the tags are removed,
+    # or fewer than tag_vandalism_min_tags remain. Posts that started below the minimum are ignored.
+    def tag_vandalism_check_enabled?
+      true
+    end
+
+    def tag_vandalism_min_tags
+      5
+    end
+
+    def tag_vandalism_removal_ratio
+      0.75
+    end
+
     # The default headers to be sent with outgoing http requests. Some external
     # services will fail if you don't set a valid User-Agent.
     def http_headers

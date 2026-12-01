@@ -105,6 +105,11 @@ RSpec.describe PostVersionsController do
         put undo_post_version_path(ev)
         expect(post_record.reload.tag_string).not_to include("edited_tag")
       end
+
+      it "enqueues a tag vandalism check" do
+        ev = edited_version
+        expect { put undo_post_version_path(ev) }.to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
     end
 
     context "with the auto-created version 1 (not undoable)" do

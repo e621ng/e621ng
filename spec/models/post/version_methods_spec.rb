@@ -280,5 +280,31 @@ RSpec.describe Post do
         expect(post.reload.rating).to eq("s")
       end
     end
+
+    describe "#queue_tag_vandalism_check" do
+      let(:post) { create(:post) }
+
+      it "enqueues a check for the version created by the current user" do
+        post.update!(tag_string: "tagme")
+        expect { post.queue_tag_vandalism_check }
+          .to enqueue_sidekiq_job(PostTagVandalismCheckJob).with(post.versions.last.id)
+      end
+
+      it "does not enqueue when the tags were not changed" do
+        post.update!(rating: "e")
+        expect { post.queue_tag_vandalism_check }.not_to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
+
+      it "does not enqueue when the latest version belongs to another user" do
+        CurrentUser.scoped(create(:user)) { post.update!(tag_string: "tagme") }
+        expect { post.queue_tag_vandalism_check }.not_to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
+
+      it "does not enqueue when the check is disabled" do
+        allow(Danbooru.config.custom_configuration).to receive(:tag_vandalism_check_enabled?).and_return(false)
+        post.update!(tag_string: "tagme")
+        expect { post.queue_tag_vandalism_check }.not_to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
+    end
   end
 end

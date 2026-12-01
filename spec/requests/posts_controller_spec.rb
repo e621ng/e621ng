@@ -529,6 +529,15 @@ RSpec.describe PostsController do
         expect(response.parsed_body).to include("id" => post.id)
       end
 
+      it "enqueues a tag vandalism check when tags change" do
+        expect { put post_path(post), params: { post: { tag_string: "tagme" } } }
+          .to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
+
+      it "does not enqueue a tag vandalism check when tags are unchanged" do
+        expect { put post_path(post), params: valid_params }.not_to enqueue_sidekiq_job(PostTagVandalismCheckJob)
+      end
+
       context "when the post edit throttle is exceeded" do
         before { allow(member).to receive(:can_post_edit_with_reason).and_return(:REJ_LIMITED) }
 
@@ -625,6 +634,13 @@ RSpec.describe PostsController do
         version = post.versions.first
         put revert_post_path(post), params: { version_id: version.id }
         expect(response).to have_http_status(:found)
+      end
+
+      it "enqueues a tag vandalism check when the revert changes tags" do
+        version = post.versions.first
+        post.update!(tag_string: "tagme")
+        expect { put revert_post_path(post), params: { version_id: version.id } }
+          .to enqueue_sidekiq_job(PostTagVandalismCheckJob)
       end
 
       it "returns 404 for a non-existent version id" do
