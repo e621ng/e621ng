@@ -27,6 +27,24 @@ describe("FilterToken", () => {
     expect(new FilterToken("pool:7")).toMatchObject({ type: "pool", value: 7 });
   });
 
+  it("matches the current user's votes, ignoring the value", async () => {
+    const FilterToken = await load();
+    const up = { vote: 1 } as any, down = { vote: -1 } as any, none = { vote: 0 } as any;
+    const matches = (raw: string) => [up, down, none].map((post) => new FilterToken(raw).test(post));
+
+    for (const name of ["votedup", "upvote", "upvoted", "voteup"]) {
+      expect(new FilterToken(`${name}:me`).type).toBe(name);
+      expect(matches(`${name}:me`)).toEqual([true, false, false]);
+    }
+    for (const name of ["voteddown", "downvote", "downvoted", "votedown"])
+      expect(matches(`${name}:me`)).toEqual([false, true, false]);
+    for (const name of ["voted", "vote"])
+      expect(matches(`${name}:me`)).toEqual([true, true, false]);
+
+    expect(matches("votedup:someone_else")).toEqual([true, false, false]);
+    expect(matches("-voted:me")).toEqual([false, false, true]);
+  });
+
   it("turns wildcards into a regular expression", async () => {
     const FilterToken = await load();
     const token = new FilterToken("fox_*");

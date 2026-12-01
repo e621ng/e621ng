@@ -40,6 +40,7 @@ function post (id: number, overrides: Partial<DeferredPostData> = {}): DeferredP
     score: 0,
     fav_count: 0,
     is_favorited: false,
+    vote: 0,
     comment_count: 0,
     md5: `md5-${id}`,
     preview_url: `/data/preview/${id}.jpg`,

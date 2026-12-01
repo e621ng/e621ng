@@ -49,6 +49,7 @@ export default class PostCache {
       score: parseInt(data.score) || 0,
       fav_count: parseInt(data.favCount) || 0,
       is_favorited: data.isFavorited === "true",
+      vote: parseInt(data.vote) || 0,
       comment_count: parseInt(data.commentCount) || 0,
 
       uploader: data.uploader || "",
@@ -88,6 +89,7 @@ export default class PostCache {
       score: data.score || 0,
       fav_count: data.fav_count || 0,
       is_favorited: !!data.is_favorited,
+      vote: data.vote || 0,
       comment_count: data.comment_count || 0,
 
       uploader: data.uploader || "",
@@ -132,6 +134,7 @@ export default class PostCache {
       score: raw.score,
       fav_count: raw.fav_count,
       is_favorited: raw.is_favorited,
+      vote: raw.vote,
       comment_count: raw.comment_count,
 
       uploader: raw.uploader.toLowerCase(),
@@ -444,6 +447,8 @@ export class CachedPost implements CachedPostData {
   public score: number;
   public fav_count: number;
   public is_favorited: boolean;
+  /** Current user's vote: 1, -1, or 0 */
+  public vote: number;
   public comment_count: number;
 
   public uploader: string;
@@ -487,6 +492,7 @@ export class CachedPost implements CachedPostData {
       "data-score": this.score,
       "data-fav-count": this.fav_count,
       "data-is-favorited": this.is_favorited,
+      "data-vote": this.vote,
       "data-comment-count": this.comment_count,
 
       "data-uploader": this.uploader,
@@ -535,6 +541,7 @@ interface BasicPostData {
   score: number,
   fav_count: number,
   is_favorited: boolean,
+  vote: number,
   comment_count: number,
 }
 
@@ -591,6 +598,7 @@ interface RawPostData {
   score: number,
   fav_count: number,
   is_favorited: boolean,
+  vote: number,
   comment_count: number,
 
   uploader: string,

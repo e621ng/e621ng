@@ -24,6 +24,7 @@ const DEFERRED = {
   score: 0,
   fav_count: 0,
   is_favorited: false,
+  vote: 0,
   comment_count: 0,
   md5: "abc",
   preview_url: "/p.jpg",
@@ -85,6 +86,19 @@ describe("Blacklist", () => {
       expect($thumb.hasClass("filter-matches")).toBe(true);
       expect(Blacklist.hiddenPosts.size).toBe(0);
       expect(Blacklist.matchedPosts).toEqual(new Set([POST_ID]));
+    });
+
+    it("hides posts by the current user's vote", async () => {
+      const $up = thumb("fox", 42).attr("data-vote", "1");
+      const $down = thumb("fox", 43).attr("data-vote", "-1");
+      const $none = thumb("fox", 44).attr("data-vote", "0");
+      const { Blacklist } = await load(["votedup:me", "fox voteddown:me"]);
+
+      expect($up.hasClass("blacklisted")).toBe(true);
+      expect($down.hasClass("blacklisted")).toBe(true);
+      expect($none.hasClass("blacklisted")).toBe(false);
+      expect(Blacklist.filters["votedup:me"].matchIDs).toEqual(new Set([42]));
+      expect(Blacklist.filters["fox voteddown:me"].matchIDs).toEqual(new Set([43]));
     });
   });
 
