@@ -19,6 +19,16 @@ RSpec.describe PostsController do
       expect(response).to have_http_status(:ok)
     end
 
+    it "stars the subscribed tags among the related tags" do
+      member = create(:user)
+      create(:post, tag_string: "fox wolf")
+      create(:tag_subscription, user: member, tag: Tag.find_by!(name: "wolf"))
+      sign_in_as member
+      get posts_path
+      stars = Nokogiri::HTML(response.body).css("li.tag-list-item a.tag-list-wiki.subscribed")
+      expect(stars.map { |a| a.ancestors("li").first["data-name"] }).to eq(["wolf"])
+    end
+
     it "returns a posts collection in the legacy format when v1 is requested" do
       create(:post)
 
@@ -416,7 +426,8 @@ RSpec.describe PostsController do
         queries = []
         callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?(%(FROM "tag_subscriptions")) }
         ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get post_path(artist_post) }
-        expect(queries.size).to eq(2)
+        # The third is the sidebar's subscribed tag names
+        expect(queries.size).to eq(3)
         expect(queries.count { |sql| sql.include?("COUNT(") }).to eq(1)
       end
 
@@ -450,6 +461,37 @@ RSpec.describe PostsController do
         sign_in_as member
         get post_path(placeholder_post)
         expect(response.body).not_to include("post-artist-subscribe")
+      end
+    end
+
+    describe "subscribed tag stars in the sidebar" do
+      let(:member) { create(:user) }
+      let(:starred_post) { create(:post, tag_string: "fox wolf") }
+      let(:stars) { Nokogiri::HTML(response.body).css("li.tag-list-item a.tag-list-wiki.subscribed") }
+
+      before { create(:tag_subscription, user: member, tag: Tag.find_by!(name: starred_post.tag_array.first)) }
+
+      it "stars only the subscribed tags and keeps the wiki link" do
+        subscribed = starred_post.tag_array.first
+        sign_in_as member
+        get post_path(starred_post)
+        expect(stars.map { |a| a.ancestors("li").first["data-name"] }).to eq([subscribed])
+        expect(stars.first["href"]).to eq(show_or_new_wiki_pages_path(title: subscribed))
+        expect(stars.first["aria-label"]).to eq("You are subscribed to this tag. Opens the wiki page")
+        expect(stars.first.text).to be_empty
+      end
+
+      it "shows no stars to anonymous users" do
+        get post_path(starred_post)
+        expect(stars).to be_empty
+      end
+
+      it "shows no stars to blocked users" do
+        blocked = create(:banned_user)
+        create(:tag_subscription, user: blocked, tag: Tag.find_by!(name: starred_post.tag_array.last))
+        sign_in_as blocked
+        get post_path(starred_post)
+        expect(stars).to be_empty
       end
     end
   end
