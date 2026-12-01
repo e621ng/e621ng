@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe VoteTrends do
   include_context "as admin"
+
   describe ".vote_abuse_patterns" do
     let(:user) { create(:user) }
     let(:uploader) { create(:user) }
