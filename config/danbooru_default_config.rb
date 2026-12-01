@@ -17,7 +17,7 @@ module Danbooru
     end
 
     def description
-      "Find good furry art, fast"
+      "The Tasty Furry Site"
     end
 
     def domain
