@@ -24,7 +24,7 @@
       </div>
 
       <div class="input">
-        <%= f.label :trends_min_ratio, "Minimum ratio today/yesterday" %>
+        <%= f.label :trends_min_ratio, "Minimum ratio vs. baseline (smoothed)" %>
         <%= f.number_field :trends_min_ratio, value: Setting.trends_min_ratio, min: 1, step: 0.1 %>
       </div>
 
@@ -61,6 +61,8 @@
 
     <p class="hint">
       These settings control how the "rising tags" widget and page are calculated. Adjust thresholds to tune sensitivity.
+      Tags are ranked by (searches in the last 24h + k) / (baseline + k), where the baseline is the larger of the previous
+      24h and the 7-day daily average, and k is the minimum searches today. Clicks from the rising list are not counted.
       Rate limiting settings help prevent spam and abuse by limiting how often trends can be incremented.
     </p>
   </div>

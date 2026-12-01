@@ -7,7 +7,7 @@
       <% left_tags.each do |row| %>
         <div class="rising-item">
           <a
-            href="<%= posts_path(tags: row[:name]) %>"
+            href="<%= posts_path(tags: row[:name], ref: "rising") %>"
             class="tag-type-<%= row[:category] %>"
             data-place="<%= row[:place] %>"
             data-tag="<%= row[:name] %>"
@@ -27,7 +27,7 @@
       <% right_tags.each do |row| %>
         <div class="rising-item">
           <a
-            href="<%= posts_path(tags: row[:name]) %>"
+            href="<%= posts_path(tags: row[:name], ref: "rising") %>"
             class="tag-type-<%= row[:category] %>"
             data-place="<%= row[:place] %>"
             data-tag="<%= row[:name] %>"
