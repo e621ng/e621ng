@@ -1,5 +1,5 @@
 import Logger from "../Logger";
-import Early from "./early_settings.json";
+import Early from "./EarlySettings";
 import LocalStorageProvider from "./providers/LocalStorage";
 import StorageInitializer from "./utilities/Initializer";
 import { StorageConfig, StorageObject } from "./utilities/Types";
@@ -57,7 +57,7 @@ class LStorage extends StorageObject {
   };
 
   // Site themes and other visual options
-  // Settings applied to <body> before first paint live in early_settings.json
+  // Settings applied to <body> before first paint live in early_settings.json (defaults per site, see EarlySettings)
   Theme = {
     Main: Early.Theme.Main.default as "bloodlust" | "hexagon" | "hotdog" | "pony" | "serpent",
     Extra: Early.Theme.Extra.default as "aurora" | "autumn" | "fennec" | "hexagon" | "none" | "scales" | "space" | "spring" | "stars" | "winter",

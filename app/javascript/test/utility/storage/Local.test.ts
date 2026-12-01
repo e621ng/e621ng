@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { setMeta } from "../../helpers";
+import { setEarlySettings, setMeta } from "../../helpers";
 import type { StorageDefinition } from "@/utility/storage/utilities/Types";
 
 // LStorage is an import-time singleton (see plan); the global beforeEach in
@@ -104,6 +104,19 @@ describe("LStorage", () => {
     const LStorage = await freshStorage();
     expect(LStorage.Theme.Main).toBe("serpent");
     expect(LStorage.Posts.Size).toBe("l");
+  });
+
+  it("uses per-site theme defaults from the server manifest", async () => {
+    setEarlySettings({ "theme": "pony" });
+    const LStorage = await freshStorage();
+    expect(LStorage.Theme.Main).toBe("pony");
+
+    // An explicit pick of the bundled default must persist on this site
+    LStorage.Theme.Main = "hexagon";
+    expect(localStorage.getItem("theme")).toBe("hexagon");
+
+    LStorage.Theme.Main = "pony";
+    expect(localStorage.getItem("theme")).toBeNull();
   });
 
   it("persists assignments to the mapped key and drops keys reset to default", async () => {

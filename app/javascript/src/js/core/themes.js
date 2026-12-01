@@ -1,6 +1,6 @@
 import Page from "@/utility/Page";
 import CStorage from "@/utility/storage/Cookie";
-import Early from "@/utility/storage/early_settings.json";
+import Early from "@/utility/storage/EarlySettings";
 import LStorage from "@/utility/storage/Local";
 
 const Theme = {};

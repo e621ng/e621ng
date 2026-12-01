@@ -191,6 +191,26 @@ RSpec.describe Danbooru::EnvironmentConfiguration do
         expect_invalid(profile_with(overrides: { remember_key: "x" }), /cannot override remember_key/)
       end
 
+      it "accepts theme_defaults in a profile and on the primary site" do
+        allow(Danbooru.config.custom_configuration).to receive_messages(
+          theme_defaults: { logo: "default" },
+          site_profiles: profile_with(overrides: { theme_defaults: { main: "pony", extra: "none", logo: "default" } }),
+        )
+        expect { Danbooru.config.validate! }.not_to raise_error
+      end
+
+      it "rejects invalid theme_defaults in a profile" do
+        expect_invalid(profile_with(overrides: { theme_defaults: "pony" }), /e926 theme_defaults must be a Hash/)
+        expect_invalid(profile_with(overrides: { theme_defaults: { palette: "deut" } }), /unknown keys palette/)
+        expect_invalid(profile_with(overrides: { theme_defaults: { main: "rainbow" } }), /main must be one of/)
+        expect_invalid(profile_with(overrides: { theme_defaults: { "main" => "pony" } }), /unknown keys main/)
+      end
+
+      it "rejects invalid primary theme_defaults" do
+        allow(Danbooru.config.custom_configuration).to receive(:theme_defaults).and_return({ logo: "nope" })
+        expect { Danbooru.config.validate! }.to raise_error(described_class::ValidationError, /\Atheme_defaults: logo must be one of/)
+      end
+
       it "rejects secrets in SITE_SCOPED" do
         stub_const("Danbooru::CustomConfiguration::SECRET_KEYS", %w[remember_key hostname])
         expect { Danbooru.config.validate! }.to raise_error(described_class::ValidationError, /includes secrets: hostname/)
