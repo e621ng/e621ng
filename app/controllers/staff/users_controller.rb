@@ -8,24 +8,6 @@ module Staff
     before_action :requires_reauthentication, only: %i[anonymize_confirm totp_reset request_password_reset password_reset]
     respond_to :html, :json
 
-    def alt_list
-      offset = params[:page].to_i || 1
-      offset -= 1
-      offset = offset.clamp(0, 9999)
-      offset *= 250
-      @alts = User.connection.select_all <<~SQL.squish
-        SELECT u1.id as u1id, u2.id as u2id
-        FROM (SELECT * FROM users ORDER BY id DESC LIMIT 250 OFFSET #{offset}) u1
-        INNER JOIN users u2 ON u1.last_ip_addr = u2.last_ip_addr AND u1.id != u2.id AND u2.last_logged_in_at > now() - interval '3 months'
-        ORDER BY u1.id DESC, u2.last_logged_in_at DESC;
-      SQL
-      @alts = @alts.group_by { |i| i["u1id"] }.transform_values { |v| v.pluck("u2id") }
-      user_ids = @alts.flatten(2).uniq
-      @users = User.where(id: user_ids).index_by(&:id)
-      @alts = Danbooru::Paginator::PaginatedArray.new(@alts.to_a, { pagination_mode: :numbered, records_per_page: 250, total_count: 9_999_999_999, current_page: params[:page].to_i })
-      respond_with(@alts)
-    end
-
     def edit
       @user = User.find(params[:id])
     end
