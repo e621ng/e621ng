@@ -272,6 +272,14 @@ module PostIndex
 
       raise ImportError, "Failed to index #{failures.size} post(s): #{failures.first(5).join('; ')}" if failures.any?
     end
+
+    # An unversioned delete leaves a tombstone only one version past the document, so a write
+    # that read the post before it was destroyed would bring the document back.
+    # A fresh change_seq is higher than any version such a write could carry.
+    def delete_document(id, refresh: "false")
+      version = connection.select_value("SELECT nextval('posts_change_seq_seq')") + INDEX_VERSION_OFFSET
+      client.delete(index: index_name, id: id, refresh: refresh, version: version, version_type: "external_gte", ignore: 404)
+    end
   end
 
   def index_version

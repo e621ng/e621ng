@@ -619,4 +619,31 @@ RSpec.describe PostIndex do
       expect(client).to have_received(:bulk).twice
     end
   end
+
+  describe ".delete_document" do
+    let(:client) { Post.document_store.client }
+    let(:index_name) { Post.document_store.index_name }
+
+    def indexed?(id)
+      client.exists(index: index_name, id: id)
+    end
+
+    it "keeps a stale write from bringing back an expunged post" do
+      post = create(:post)
+      post.update_columns(description: "edited")
+      # What a job that read the post just before the expunge would stamp its write with.
+      stale_version = post.reload.change_seq + PostIndex::INDEX_VERSION_OFFSET
+
+      post.expunge!
+      response = client.index(index: index_name, id: post.id, body: { id: post.id }, refresh: true,
+                              version: stale_version, version_type: "external_gte", ignore: 409)
+
+      expect(response["status"]).to eq(409)
+      expect(indexed?(post.id)).to be(false)
+    end
+
+    it "ignores documents that are already gone" do
+      expect { Post.document_store.delete_document(0) }.not_to raise_error
+    end
+  end
 end
