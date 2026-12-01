@@ -264,6 +264,13 @@ class WikiPage < ApplicationRecord
     name.unicode_normalize(:nfkc).gsub(/[[:space:]]+/, " ").strip.tr(" ", "_")
   end
 
+  # Raw-text form of an [include=title] line, for places that show the body without expanding it.
+  INCLUDE_DIRECTIVE = /^[ \t]*\[include=[^\]\n]*\][ \t]*(?:\n|\z)/i
+
+  def self.strip_includes(text)
+    text.to_s.gsub(INCLUDE_DIRECTIVE, "")
+  end
+
   def self.normalize_name(name)
     name&.downcase&.tr(" ", "_")
   end

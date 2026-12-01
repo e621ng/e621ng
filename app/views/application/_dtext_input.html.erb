@@ -2,6 +2,7 @@
   class="dtext-formatter pending"
   data-color="<%= allow_color %>"
   data-limit="<%= limit %>"
+  <% if local_assigns[:wiki_includes] %>data-wiki-includes="true"<% end %>
 >
   <%= textarea %>
 </div>

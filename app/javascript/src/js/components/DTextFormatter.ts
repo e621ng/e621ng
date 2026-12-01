@@ -57,6 +57,7 @@ export default class DTextFormatter {
   private $textarea: JQuery<HTMLTextAreaElement>;
   private $preview!: JQuery<HTMLDivElement>; // Assigned in create()
   private allowColor: boolean;
+  private wikiIncludes: boolean;
   private characterLimit: number | null;
 
   private Logger: Logger;
@@ -67,6 +68,7 @@ export default class DTextFormatter {
     this.$wrapper = $element;
     this.$textarea = $element.find<HTMLTextAreaElement>("textarea.dtext-formatter-input");
     this.allowColor = Boolean($element.data("color"));
+    this.wikiIncludes = Boolean($element.data("wikiIncludes"));
     this.characterLimit = Number($element.data("limit")) || null;
 
     $element.data("instance", this);
@@ -313,10 +315,12 @@ export default class DTextFormatter {
 
   private async fetchPreview (currentText: string): Promise<void> {
     try {
-      const response = await HTTP.post("/dtext_preview.json", new URLSearchParams({
+      const params = new URLSearchParams({
         body: currentText,
         allow_color: String(this.allowColor),
-      }));
+      });
+      if (this.wikiIncludes) params.set("wiki_includes", "true");
+      const response = await HTTP.post("/dtext_preview.json", params);
 
       // Surface the server's reason (login required, body too long, throttled).
       if (!response.ok) {
@@ -360,6 +364,7 @@ export default class DTextFormatter {
       .attr({
         "data-color": $textarea.data("color") || false,
         "data-limit": $textarea.data("limit") || null,
+        "data-wiki-includes": $textarea.data("wikiIncludes") || null,
       })
       .insertAfter($textarea);
 

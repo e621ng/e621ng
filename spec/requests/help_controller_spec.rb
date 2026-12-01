@@ -62,6 +62,13 @@ RSpec.describe HelpController do
       get help_page_path(0)
       expect(response).to have_http_status(:not_found)
     end
+
+    it "expands wiki includes" do
+      create(:wiki_page, title: "help_chart", body: "Chart content")
+      help_page.wiki.update!(body: "[include=help_chart]")
+      get help_page_path(help_page.id)
+      expect(response.parsed_body.at_css(".dtext-include").text).to include("Chart content")
+    end
   end
 
   # ---------------------------------------------------------------------------

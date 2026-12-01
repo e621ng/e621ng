@@ -13,7 +13,11 @@ class DtextPreviewsController < ApplicationController
     max_size = Danbooru.config.dtext_preview_max_size.to_i
     return render_expected_error(413, "Preview input is too long (max #{max_size} characters)") if body.length > max_size
 
-    dtext = helpers.format_text(body, allow_color: params[:allow_color].to_s.truthy?)
+    dtext = if params[:wiki_includes].to_s.truthy?
+              helpers.format_wiki_text(body)
+            else
+              helpers.format_text(body, allow_color: params[:allow_color].to_s.truthy?)
+            end
     return render_expected_error(413, "Preview output is too large") if dtext.bytesize > MAX_OUTPUT_BYTES
 
     render json: { html: dtext, posts: deferred_posts }

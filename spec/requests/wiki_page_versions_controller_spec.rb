@@ -183,6 +183,15 @@ RSpec.describe WikiPageVersionsController do
       get wiki_page_version_path(id: 0)
       expect(response).to have_http_status(:not_found)
     end
+
+    it "renders includes as links instead of expanding them" do
+      create(:wiki_page, title: "size_chart", body: "Chart content")
+      host = create(:wiki_page, body: "[include=size_chart]")
+      get wiki_page_version_path(host.versions.first)
+      doc = response.parsed_body
+      expect(doc.at_css("#wiki-page-body .dtext-include-link")).to be_present
+      expect(doc.at_css("#wiki-page-body").text).not_to include("Chart content")
+    end
   end
 
   describe "GET /wiki_page_versions/diff" do

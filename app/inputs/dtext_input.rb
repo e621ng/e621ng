@@ -9,7 +9,7 @@ class DtextInput < SimpleForm::Inputs::TextInput
     end
 
     merged_input_options = merge_wrapper_options(input_html_options, wrapper_options)
-    @builder.template.render("dtext_input", textarea: super(merged_input_options), limit: @options[:limit], allow_color: @options.key?(:allow_color) ? @options[:allow_color] : CurrentUser.user.is_privileged?)
+    @builder.template.render("dtext_input", textarea: super(merged_input_options), limit: @options[:limit], allow_color: @options.key?(:allow_color) ? @options[:allow_color] : CurrentUser.user.is_privileged?, wiki_includes: @options[:wiki_includes] || false)
   end
 
   def input_html_classes

@@ -29,6 +29,8 @@
     <% if @wiki_page.persisted? %>
       <%= subnav_link_to "History", wiki_page_versions_path(search: { wiki_page_id: @wiki_page.id }), data: { hotkey: "history" } %>
 
+      <%= subnav_link_to "Included in", wiki_pages_path(search: { body_matches: "*[include=#{@wiki_page.title}]*" }) %>
+
       <% if CurrentUser.is_member? && params[:action] != "edit" %>
         <%= subnav_link_to "Edit", edit_wiki_page_path(@wiki_page), data: { hotkey: "edit" } %>
       <% end %>
