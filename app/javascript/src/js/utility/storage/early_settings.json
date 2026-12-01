@@ -32,6 +32,7 @@
       "attr": "th-logo",
       "options": [
         "default", "default_blue",
+        "e926", "e926_blue",
         "pride", "pride_progressive", "pride_philadelphia",
         "aegosexual", "agender", "ace", "androgyne", "aro", "bear", "bigender", "bi",
         "demibisexual", "demiboy", "demigirl", "demiromantic", "demisexual",

@@ -46,4 +46,15 @@ body {
   &[data-th-logo="default_blue"] {
     a.nav-logo-link { background-image: url("~/images/logo/default.svg"); }
   }
+
+  &[data-th-logo="e926"] {
+    a.nav-logo-link { background-image: url("~/images/logo/e926.svg"); }
+    &[data-th-main="bloodlust"] a.nav-logo-link { background-image: url("~/images/logo/e926_bloodlust.svg"); }
+    &[data-th-main="pony"] a.nav-logo-link { background-image: url("~/images/logo/e926_pony.svg"); }
+    &[data-th-main="forest"] a.nav-logo-link { background-image: url("~/images/logo/e926_forest.svg"); }
+  }
+
+  &[data-th-logo="e926_blue"] {
+    a.nav-logo-link { background-image: url("~/images/logo/e926.svg"); }
+  }
 }
