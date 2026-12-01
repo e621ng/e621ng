@@ -94,16 +94,21 @@ export default class Recommended {
       `\n ⤷ Valid Actions: ${this.validActions.join(", ")}`,
     );
 
-    // Only the first click is tracked; the link navigates away regardless.
-    if (Analytics.enabled)
-      this.wrapper.one("click", "a", (event) => {
+    // Links may be opened in new tabs, so track every distinct one, once per page view.
+    // auxclick covers middle-clicks, which do not fire click.
+    if (Analytics.enabled) {
+      const tracked = new Set<string>();
+      this.wrapper.on("click auxclick", "a", (event) => {
+        if (event.type === "auxclick" && event.button !== 1) return;
         const target = event.currentTarget.dataset.target;
-        if (!target) return;
+        if (!target || tracked.has(target)) return;
+        tracked.add(target);
         Analytics.track("recommendation", {
           target: "/posts/" + target,
           action: this.action,
         });
       });
+    }
 
     this.waitUntilReady().then(() => {
       this.initialized = true;

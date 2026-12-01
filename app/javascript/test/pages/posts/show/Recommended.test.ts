@@ -321,9 +321,9 @@ describe("Recommended", () => {
     expect(toggle.getAttribute("aria-label")).toBe("Hide Recommendations");
   });
 
-  it("tracks the first thumbnail click when analytics are enabled", async () => {
+  it("tracks each distinct thumbnail click once, including middle-clicks", async () => {
     stubFetch({
-      "/similar/artist.json": jsonResponse(recommendations([1, 2], [post(1), post(2)])),
+      "/similar/artist.json": jsonResponse(recommendations([1, 2, 3], [post(1), post(2), post(3)])),
     });
     const track = vi.fn();
     vi.doMock("@/core/Analytics", () => ({ default: { enabled: true, track } }));
@@ -331,15 +331,18 @@ describe("Recommended", () => {
     intersect();
     await settle();
 
-    const clickLink = (id: number) => {
-      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    const clickLink = (id: number, type = "click", button = 0) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button });
       event.preventDefault();
       document.querySelector(`article.thumbnail[data-id="${id}"] a.thm-link`)!.dispatchEvent(event);
     };
     clickLink(1);
-    clickLink(2);
+    clickLink(1);
+    clickLink(2, "auxclick", 1);
+    clickLink(3, "auxclick", 2); // Right-click is ignored
 
-    expect(track).toHaveBeenCalledTimes(1);
-    expect(track).toHaveBeenCalledWith("recommendation", { target: "/posts/1", action: "artist" });
+    expect(track).toHaveBeenCalledTimes(2);
+    expect(track).toHaveBeenNthCalledWith(1, "recommendation", { target: "/posts/1", action: "artist" });
+    expect(track).toHaveBeenNthCalledWith(2, "recommendation", { target: "/posts/2", action: "artist" });
   });
 });
