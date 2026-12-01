@@ -25,6 +25,18 @@ export default class FilterUtilities {
     favcount: (token, post) => FilterUtilities.compare(post.fav_count, token),
     fav: (_token, post) => post.is_favorited,
 
+    // Current user's votes only; the value is ignored, as in search for non-moderators
+    votedup: (_token, post) => post.vote > 0,
+    upvote: (_token, post) => post.vote > 0,
+    upvoted: (_token, post) => post.vote > 0,
+    voteup: (_token, post) => post.vote > 0,
+    voteddown: (_token, post) => post.vote < 0,
+    downvote: (_token, post) => post.vote < 0,
+    downvoted: (_token, post) => post.vote < 0,
+    votedown: (_token, post) => post.vote < 0,
+    voted: (_token, post) => post.vote !== 0,
+    vote: (_token, post) => post.vote !== 0,
+
     uploader: (token, post) => post.uploader === token.value,
     user: (token, post) => post.uploader === token.value,
     userid: (token, post) => FilterUtilities.compare(post.uploader_id, token),

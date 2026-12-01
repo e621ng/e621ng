@@ -15,6 +15,7 @@ const BASE = {
   score: 5,
   fav_count: 7,
   is_favorited: false,
+  vote: 0,
   comment_count: 3,
   uploader: "Someone",
   uploader_id: 9,
