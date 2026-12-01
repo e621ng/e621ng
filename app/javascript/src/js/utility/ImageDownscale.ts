@@ -12,6 +12,7 @@ import Settings from "@/utility/Settings";
 
 export async function downscaleImage (file: File, maxDim = 300): Promise<Blob> {
   try {
+    if (!canvasReadable()) return file;
     const source = await decode(file);
     const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
     const canvas = document.createElement("canvas");
@@ -34,6 +35,42 @@ export async function downscaleImage (file: File, maxDim = 300): Promise<Blob> {
   } catch {
     return file;
   }
+}
+
+// Anti-fingerprinting (Firefox resistFingerprinting, Brave, CanvasBlocker) makes canvas reads
+// return blank or random pixels instead of failing, which would silently poison the query.
+// Probe once with known colors; small noise is tolerated since IQDB only sees a 128px thumbnail.
+const PROBE: [number, number, number][] = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [17, 34, 51]];
+const PROBE_TOLERANCE = 8;
+let probeResult: boolean | undefined;
+
+function canvasReadable (): boolean {
+  if (probeResult === undefined) probeResult = probeCanvas();
+  return probeResult;
+}
+
+function probeCanvas (): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = PROBE.length;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return false;
+    PROBE.forEach(([r, g, b], x) => {
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.fillRect(x, 0, 1, 1);
+    });
+    const data = ctx.getImageData(0, 0, PROBE.length, 1).data;
+    return PROBE.every((color, x) => color.every((value, c) => Math.abs(data[(x * 4) + c] - value) <= PROBE_TOLERANCE)
+      && data[(x * 4) + 3] === 255);
+  } catch {
+    return false;
+  }
+}
+
+/** Test hook: forget the cached probe result. */
+export function resetCanvasProbe (): void {
+  probeResult = undefined;
 }
 
 interface DecodedImage {

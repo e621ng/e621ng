@@ -175,7 +175,7 @@ async function fireQuery () {
     } else {
       const blob = await downscaleImage(value);
       if (id !== requestId) return;
-      body.append("search[file]", blob, "query.jpg");
+      body.append("search[file]", blob, blob === value ? value.name : "query.jpg");
     }
 
     const response = await HTTP.post("/iqdb_queries.json", body);
