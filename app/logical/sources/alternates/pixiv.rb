@@ -93,13 +93,14 @@ module Sources
            # http://i1.pixiv.net/img-zip-ugoira/img/2014/10/03/17/29/16/46323924_ugoira1920x1080.zip
            # https://i.pximg.net/img-original/img/2014/10/03/18/10/20/46324488_p0.png
            # https://i.pximg.net/img-master/img/2014/10/03/18/10/20/46324488_p0_master1200.jpg
+           # https://i.pximg.net/img-original/img/2026/11/21/19/46/52/152322172-bb173302fa04d2b37ee449254844602d_p0.png
            #
            # but not:
            #
            # https://i.pximg.net/novel-cover-original/img/2019/01/14/01/15/05/10617324_d84daae89092d96bbe66efafec136e42.jpg
            # https://img-sketch.pixiv.net/uploads/medium/file/4463372/8906921629213362989.jpg
            (parsed_url.host =~ /\A(?:i\.pximg\.net|i\d+\.pixiv\.net)\z/i &&
-            (match = parsed_url.path.match(%r{\A(/c/\w+)?/img-[a-z-]+/img/#{DATE}/(?<id>\d+)(?:_\w+)?#{EXT}}i)))
+            (match = parsed_url.path.match(%r{\A(/c/\w+)?/img-[a-z-]+/img/#{DATE}/(?<id>\d+)(?:-\h+)?(?:_\w+)?#{EXT}}i)))
           id = match[:id].to_i
           return id if id > 0
         end

@@ -108,6 +108,14 @@ RSpec.describe Sources::Alternates::Pixiv do
       expect(submission_url_for("https://i.pximg.net/img-original/img/2014/10/03/18/10/20/46324488_p0.png")).to eq("https://www.pixiv.net/artworks/46324488")
     end
 
+    it "extracts submission URL from i.pximg.net img-original URL with a hashed filename" do
+      expect(submission_url_for("https://i.pximg.net/img-original/img/2026/11/21/19/46/52/152322172-bb173302fa04d2b37ee449254844602d_p0.png")).to eq("https://www.pixiv.net/artworks/152322172")
+    end
+
+    it "extracts submission URL from i.pximg.net img-master URL with a hashed filename" do
+      expect(submission_url_for("https://i.pximg.net/img-master/img/2012/02/04/00/07/06/24810450-306f8e2c568e491a81af9a881eb999cf_p0_master1200.jpg")).to eq("https://www.pixiv.net/artworks/24810450")
+    end
+
     it "extracts submission URL from i1.pixiv.net img-zip-ugoira URL" do
       expect(submission_url_for("https://i1.pixiv.net/img-zip-ugoira/img/2014/10/03/17/29/16/46323924_ugoira1920x1080.zip")).to eq("https://www.pixiv.net/artworks/46323924")
     end
