@@ -135,6 +135,34 @@ RSpec.describe WikiPagesController do
     end
   end
 
+  describe "GET /wiki_pages/:id (includes)" do
+    let!(:chart) { create(:wiki_page, title: "size_chart", body: "h2. Size Examples\n\nChart content") }
+    let(:host)   { create(:wiki_page, body: "Intro\n\n[include=size_chart]") }
+
+    it "renders the included page into the body" do
+      get wiki_page_path(host)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#wiki-page-body .dtext-include").text).to include("Chart content")
+    end
+
+    it "lists the included headings in the outline" do
+      get wiki_page_path(host)
+      expect(Nokogiri::HTML(response.body).at_css("#wiki-page-body h2#size-examples")).to be_present
+    end
+
+    it "does not leak the directive into the embed description" do
+      get wiki_page_path(host)
+      description = Nokogiri::HTML(response.body).at_css("meta[property='og:description']")&.[]("content")
+      expect(description.to_s).not_to include("[include=")
+    end
+
+    it "links to the pages that include it" do
+      get wiki_page_path(chart)
+      link = Nokogiri::HTML(response.body).css("a").find { |a| a.text == "Included in" }
+      expect(link["href"]).to include(CGI.escape("[include=size_chart]"))
+    end
+  end
+
   describe "subscribe button" do
     let(:tag) { Tag.find_or_create_by_name(wiki_page.title) }
 

@@ -4,12 +4,17 @@
 
 module DtextHelper
   def dtext_ragel(text, **)
+    raw parse_dtext(text, **)[0]
+  end
+
+  # Returns [html, post_ids] and registers the thumbnails for deferred loading.
+  def parse_dtext(text, **)
     parsed = DText.parse(text, **)
-    return raw "" if parsed.nil?
+    return ["", []] if parsed.nil?
     deferred_post_ids.merge(parsed[1]) if parsed[1].present? && respond_to?(:deferred_post_ids)
-    raw parsed[0]
+    [parsed[0], parsed[1] || []]
   rescue DText::Error
-    raw ""
+    ["", []]
   end
 
   def format_text(text, **options)

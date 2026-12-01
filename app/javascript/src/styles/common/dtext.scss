@@ -156,6 +156,29 @@
     border-left-color: theme.color("dtext-section");
   }
 
+  // Wiki page transclusion: [include=title]
+  .dtext-include {
+    margin-bottom: 0.75em;
+    padding-left: 0.5rem;
+    border-left: 0.125rem dashed theme.color("section-lighten-10");
+  }
+
+  .dtext-include-source {
+    font-size: 0.75em;
+    color: theme.color("text-muted");
+    margin-bottom: 0.25em;
+  }
+
+  .dtext-include-link, .dtext-include-missing {
+    padding: 0.25rem 0.5rem;
+    color: theme.color("text-muted");
+    font-style: italic;
+  }
+
+  .dtext-include-missing {
+    border-left-color: theme.color("danger");
+  }
+
   @each $tag-category, $tag-category-name in $tag-categories-short {
     .dtext-color-#{$tag-category} {
       color: theme.color("tag-#{$tag-category-name}");

@@ -5,7 +5,8 @@
       <div style="margin-bottom: 1em;">
         <h1><%= "Help: #{@help.pretty_title}" %></h1>
         <div class="dtext-container">
-          <%= format_text(WikiPage.find_by(title: @help.wiki_page).body, allow_color: true) %>
+          <% help_wiki = WikiPage.find_by(title: @help.wiki_page) %>
+          <%= format_wiki_text(help_wiki.body, title: help_wiki.title) %>
         </div>
       </div>
     </section>

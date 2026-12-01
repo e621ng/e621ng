@@ -9,14 +9,14 @@ async function loadFormatter () {
   return DTextFormatter;
 }
 
-function buildEditor (text: string) {
-  return $<HTMLTextAreaElement>("<textarea>").val(text).appendTo(document.body);
+function buildEditor (text: string, data: Record<string, string> = {}) {
+  return $<HTMLTextAreaElement>("<textarea>").attr(data).val(text).appendTo(document.body);
 }
 
 // Opens the preview tab and waits for the request to settle.
-async function previewWith (fetchSpy: ReturnType<typeof stubFetch>, text = "hello") {
+async function previewWith (fetchSpy: ReturnType<typeof stubFetch>, text = "hello", data: Record<string, string> = {}) {
   const DTextFormatter = await loadFormatter();
-  const formatter = DTextFormatter.buildFromTextarea(buildEditor(text));
+  const formatter = DTextFormatter.buildFromTextarea(buildEditor(text, data));
   formatter.state = "preview";
 
   const $preview = $(".dtext-formatter-preview");
@@ -47,10 +47,19 @@ describe("DTextFormatter preview", () => {
     const body = init.body as URLSearchParams;
     expect(body.get("body")).toBe("hello");
     expect(body.get("allow_color")).toBe("false");
+    expect(body.has("wiki_includes")).toBe(false);
 
     expect($preview.html()).toBe("<p>rendered</p>");
     expect(DeferredPostLoader.loadPostData).toHaveBeenCalledWith(posts);
     expect(DeferredPostLoader.renderDTextThumbnails).toHaveBeenCalled();
+  });
+
+  it("asks for wiki includes to be expanded when the editor opts in", async () => {
+    const fetchSpy = stubFetch(jsonResponse({ html: "<p>rendered</p>", posts: {} }));
+    await previewWith(fetchSpy, "hello", { "data-wiki-includes": "true" });
+
+    const body = lastFetch(fetchSpy).init.body as URLSearchParams;
+    expect(body.get("wiki_includes")).toBe("true");
   });
 
   it("shows the server's reason when the request is rejected", async () => {

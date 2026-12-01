@@ -45,10 +45,7 @@ class PostsController < ApplicationController
 
         @wiki_text = @wiki_page.present? ? @wiki_page.body : ""
         if @wiki_text.present?
-          @wiki_text = @wiki_text
-                       .gsub(/thumb #\d+ ?/, "")
-                       .strip
-                       .truncate(512)
+          @wiki_text = WikiPage.strip_includes(@wiki_text).gsub(/thumb #\d+ ?/, "").strip.truncate(512)
         end
       end
 

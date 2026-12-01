@@ -50,7 +50,7 @@
   </div>
 </div>
 
-<% render(partial: "static/embed", locals: { record: wiki_content, name: wiki_content.pretty_title, description: wiki_content.body.present? ? format_plaintext(wiki_content.body) : "" }) %>
+<% render(partial: "static/embed", locals: { record: wiki_content, name: wiki_content.pretty_title, description: wiki_content.body.present? ? format_plaintext(WikiPage.strip_includes(wiki_content.body)) : "" }) %>
 
 <% content_for(:page_title) do %>
   Wiki - <%= wiki_content.pretty_title %>

@@ -138,4 +138,25 @@ RSpec.describe WikiPage do
       expect(results.index(second)).to be < results.index(first)
     end
   end
+
+  # -------------------------------------------------------------------------
+  # .strip_includes
+  # -------------------------------------------------------------------------
+  describe ".strip_includes" do
+    it "removes include lines" do
+      expect(WikiPage.strip_includes("Intro\n[include=size_chart]\nOutro")).to eq("Intro\nOutro")
+    end
+
+    it "removes an include on the last line" do
+      expect(WikiPage.strip_includes("Intro\n  [INCLUDE=size_chart]  ")).to eq("Intro\n")
+    end
+
+    it "leaves inline mentions alone" do
+      expect(WikiPage.strip_includes("Use [include=x] to include")).to eq("Use [include=x] to include")
+    end
+
+    it "returns an empty string for nil" do
+      expect(WikiPage.strip_includes(nil)).to eq("")
+    end
+  end
 end

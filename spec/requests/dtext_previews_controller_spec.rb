@@ -52,6 +52,19 @@ RSpec.describe DtextPreviewsController do
         expect(body["posts"]).to be_a(Hash)
       end
 
+      it "expands wiki includes when asked to" do
+        CurrentUser.scoped(create(:admin_user)) { create(:wiki_page, title: "preview_chart", body: "Chart content") }
+        post dtext_preview_path(format: :json), params: { body: "[include=preview_chart]", wiki_includes: "true" }
+        expect(response.parsed_body["html"]).to include("Chart content")
+      end
+
+      it "does not expand wiki includes by default" do
+        CurrentUser.scoped(create(:admin_user)) { create(:wiki_page, title: "preview_chart", body: "Chart content") }
+        post dtext_preview_path(format: :json), params: { body: "[include=preview_chart]" }
+        expect(response.parsed_body["html"]).to include("[include=preview_chart]")
+        expect(response.parsed_body["html"]).not_to include("Chart content")
+      end
+
       it "returns 200 when body param is omitted" do
         post dtext_preview_path
         expect(response).to have_http_status(:ok)
