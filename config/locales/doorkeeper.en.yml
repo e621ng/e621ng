@@ -161,3 +161,5 @@ en:
       email: 'See your email address'
       full: 'Act on your behalf'
       full_detail: 'Do anything you can do on the site.'
+      wrapped: 'View your yearly activity summary'
+      wrapped_detail: 'Read the statistics for your e621 Wrapped year-in-review. Nothing else.'

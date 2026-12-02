@@ -19,7 +19,7 @@ Doorkeeper.configure do
   force_pkce
 
   default_scopes :openid
-  optional_scopes :profile, :email, :full
+  optional_scopes :profile, :email, :full, :wrapped
 
   access_token_expires_in 15.minutes
   # Rotation requires the previous_refresh_token column from the migration.

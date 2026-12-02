@@ -619,6 +619,37 @@ RSpec.describe SessionLoader do
       end
     end
 
+    context "with a narrow `wrapped`-scoped token" do
+      let(:token) { mint_token("openid wrapped") }
+
+      before { env["HTTP_AUTHORIZATION"] = "Bearer #{token.token}" }
+
+      it "raises InsufficientScope naming `full` when the action allows no narrow scopes" do
+        expect { loader.load }.to raise_error(SessionLoader::InsufficientScope) { |e| expect(e.required_scope).to eq("full") }
+      end
+
+      it "sets CurrentUser.user when the action allows the `wrapped` scope" do
+        described_class.new(request, allowed_oauth_scopes: [:wrapped]).load
+        expect(CurrentUser.user).to eq(user)
+      end
+
+      it "raises InsufficientScope when the action allows a different narrow scope" do
+        expect { described_class.new(request, allowed_oauth_scopes: [:other]).load }
+          .to raise_error(SessionLoader::InsufficientScope) { |e| expect(e.required_scope).to eq("other") }
+      end
+    end
+
+    context "with a `full`-scoped token on an action that allows a narrow scope" do
+      let(:token) { mint_token("openid full") }
+
+      before { env["HTTP_AUTHORIZATION"] = "Bearer #{token.token}" }
+
+      it "still accepts the token" do
+        described_class.new(request, allowed_oauth_scopes: [:wrapped]).load
+        expect(CurrentUser.user).to eq(user)
+      end
+    end
+
     context "with a revoked token" do
       let(:token) do
         t = mint_token("openid full")
