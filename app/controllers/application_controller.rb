@@ -31,6 +31,16 @@ class ApplicationController < ActionController::Base
       (loader.has_login_param_authentication? && loader.same_origin_request?)
   end
 
+  class_attribute :oauth_scope_allowlist, instance_accessor: false, default: []
+
+  # Lets OAuth bearer tokens with a narrow scope (instead of `full`) reach the given actions.
+  #   allow_oauth_scopes :wrapped, only: %i[show]
+  def self.allow_oauth_scopes(*scopes, only:)
+    actions = Array(only).map(&:to_s)
+    entries = scopes.map(&:to_s).product(actions)
+    self.oauth_scope_allowlist = oauth_scope_allowlist + entries
+  end
+
   before_action :reset_current_user
   before_action :sanitize_params
   before_action :sanitize_cookies
@@ -137,7 +147,7 @@ class ApplicationController < ActionController::Base
     when ActionDispatch::Http::Parameters::ParseError, ActionController::BadRequest, PostVersion::UndoError
       render_error_page(400, exception)
     when SessionLoader::InsufficientScope
-      response.set_header("WWW-Authenticate", %(Bearer error="insufficient_scope", scope="full"))
+      response.set_header("WWW-Authenticate", %(Bearer error="insufficient_scope", scope="#{exception.required_scope}"))
       render_expected_error(401, "Insufficient scope")
     when SessionLoader::LevelBelowMinimum
       response.set_header("WWW-Authenticate", %(Bearer error="invalid_token", error_description="user level below application minimum"))
@@ -253,8 +263,12 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  def allowed_oauth_scopes
+    self.class.oauth_scope_allowlist.filter_map { |scope, action| scope if action == action_name }
+  end
+
   def set_current_user
-    SessionLoader.new(request).load
+    SessionLoader.new(request, allowed_oauth_scopes: allowed_oauth_scopes).load
     session.send(:load!) unless session.send(:loaded?)
   end
 
