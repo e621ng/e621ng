@@ -3415,6 +3415,43 @@ ALTER SEQUENCE public.wiki_pages_id_seq OWNED BY public.wiki_pages.id;
 
 
 --
+-- Name: wrapped_reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.wrapped_reports (
+    id bigint NOT NULL,
+    user_id integer NOT NULL,
+    year integer NOT NULL,
+    status character varying DEFAULT 'pending'::character varying NOT NULL,
+    data jsonb,
+    schema_version integer DEFAULT 0 NOT NULL,
+    final boolean DEFAULT false NOT NULL,
+    generated_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: wrapped_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.wrapped_reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: wrapped_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.wrapped_reports_id_seq OWNED BY public.wrapped_reports.id;
+
+
+--
 -- Name: api_keys id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4021,6 +4058,13 @@ ALTER TABLE ONLY public.wiki_page_versions ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.wiki_pages ALTER COLUMN id SET DEFAULT nextval('public.wiki_pages_id_seq'::regclass);
+
+
+--
+-- Name: wrapped_reports id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wrapped_reports ALTER COLUMN id SET DEFAULT nextval('public.wrapped_reports_id_seq'::regclass);
 
 
 --
@@ -4735,6 +4779,14 @@ ALTER TABLE ONLY public.wiki_page_versions
 
 ALTER TABLE ONLY public.wiki_pages
     ADD CONSTRAINT wiki_pages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: wrapped_reports wrapped_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wrapped_reports
+    ADD CONSTRAINT wrapped_reports_pkey PRIMARY KEY (id);
 
 
 --
@@ -6573,6 +6625,13 @@ CREATE INDEX index_wiki_pages_on_updated_at ON public.wiki_pages USING btree (up
 
 
 --
+-- Name: index_wrapped_reports_on_user_id_and_year; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_wrapped_reports_on_user_id_and_year ON public.wrapped_reports USING btree (user_id, year);
+
+
+--
 -- Name: posts posts_update_change_seq; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -6924,6 +6983,14 @@ ALTER TABLE ONLY public.avoid_postings
 
 
 --
+-- Name: wrapped_reports fk_rails_db5ec2d13f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.wrapped_reports
+    ADD CONSTRAINT fk_rails_db5ec2d13f FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: staff_notes fk_rails_eaa7223eea; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6954,6 +7021,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261201120000'),
 ('20261130153010'),
 ('20261120180646'),
 ('20261120180642'),

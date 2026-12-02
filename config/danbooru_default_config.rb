@@ -650,6 +650,23 @@ module Danbooru
       false
     end
 
+    # e621 Wrapped (year-in-review). Wrapped year Y covers [boundary in Y-1, boundary in Y), UTC.
+    def wrapped_period_boundary
+      { month: 12, day: 15 }
+    end
+
+    # Allow generating a preview report for a Wrapped year that has not ended yet.
+    # Previews are never frozen; see WrappedReport.
+    def wrapped_early_access?
+      false
+    end
+
+    # Posts carrying any of these tags are never shown as images in Wrapped, and the tags
+    # themselves are left out of its tag lists.
+    def wrapped_image_blacklisted_tags
+      %w[gore snuff rape young bestiality diaper feces urine fart_fetish politics]
+    end
+
     # # Who can see the provided flag reason, in addition to the flagger/creator (who can always see
     # their own flag note) and staff.
     # ### Returns
