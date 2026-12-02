@@ -28,9 +28,11 @@ module Wrapped
     RISING_MIN_COUNT = 5
     TOP_POSTS = 9
     TOP_UPLOADS = 3
-    # A tag is dropped from a top list when a more specific tag that implies it covers at
-    # least this share of its count (e.g. "fox" hides "canine" and "mammal").
-    DEDUP_COVERAGE = 0.5
+    # A tag is dropped from a top list when a more specific candidate tag that implies it
+    # covers at least this share of its count. Umbrella tags ("mammal", "canine") are spread
+    # over many children, so a low threshold keeps lists specific ("fox", "wolf") while a
+    # child seen on only a handful of posts doesn't hide its parent.
+    DEDUP_COVERAGE = 0.1
     BATCH_SIZE = 2_000
 
     # Artist "tags" that are not really artists.

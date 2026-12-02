@@ -124,6 +124,27 @@ RSpec.describe Wrapped::ReportBuilder do
       expect(species).not_to include("canine")
     end
 
+    it "drops umbrella tags that are spread over several listed children" do
+      create(:active_tag_implication, antecedent_name: "fox", consequent_name: "mammal")
+      create(:active_tag_implication, antecedent_name: "wolf", consequent_name: "mammal")
+      create(:active_tag_implication, antecedent_name: "otter", consequent_name: "mammal")
+      %w[fox wolf otter].each_with_index do |species, i|
+        3.times { |j| fav(create(:post, tag_string: "species:#{species} species:mammal"), Time.utc(2026, 5, 1 + (i * 3) + j)) }
+      end
+
+      species = build[:favorites][:top_tags]["5"].pluck(:name)
+      expect(species).to include("fox", "wolf", "otter")
+      expect(species).not_to include("mammal")
+    end
+
+    it "keeps a parent tag when its only listed child is marginal" do
+      create(:active_tag_implication, antecedent_name: "fennec", consequent_name: "fox")
+      fav(create(:post, tag_string: "species:fennec species:fox"), Time.utc(2026, 5, 1))
+      11.times { |i| fav(create(:post, tag_string: "species:fox"), Time.utc(2026, 6, 1 + i)) }
+
+      expect(build[:favorites][:top_tags]["5"].pluck(:name)).to include("fox")
+    end
+
     it "excludes meta artist tags" do
       fav(create(:post, tag_string: "artist:conditional_dnp artist:real_artist"), Time.utc(2026, 5, 1))
       expect(build[:favorites][:top_tags]["1"].pluck(:name)).to eq(["real_artist"])
