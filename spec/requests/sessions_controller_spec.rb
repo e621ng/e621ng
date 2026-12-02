@@ -30,7 +30,8 @@ RSpec.describe SessionsController do
       end
 
       def authorize_path(redirect_uri)
-        "/oauth/authorize?#{{ response_type: "code", client_id: oauth_app.uid, redirect_uri: redirect_uri }.to_query}"
+        query = { response_type: "code", client_id: oauth_app.uid, redirect_uri: redirect_uri }.to_query
+        "/oauth/authorize?#{query}"
       end
 
       it "allows the registered redirect origin as a form-action" do
