@@ -20,6 +20,7 @@ import "@/core/news_updates";
 import "@/core/PaginatorFastTravel";
 import "@/core/RegionNotice";
 import "@/core/SavedSearchBadge";
+import SettingsSync from "@/core/SettingsSync";
 import "@/core/themes";
 import "@/core/TOSWarning";
 import "@/core/user_warning"; // Realistically, should only be on specific pages
@@ -29,4 +30,5 @@ import ToastManager from "@/utility/Toast";
 Logger.log("Loading");
 getE621Instance();
 ToastManager.bootstrap();
+SettingsSync.sync();
 

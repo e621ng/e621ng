@@ -56,6 +56,15 @@ class LStorage extends StorageObject {
     TimeSwitch: false,
   };
 
+  // Account settings sync metadata, see core/SettingsSync.ts. Only a full GET
+  // sets UserID/Revision. The cache is dirty while DirtyToken != ReconciledToken.
+  Sync = {
+    UserID: 0, // -1 while a reconciliation is in progress
+    Revision: 0,
+    DirtyToken: "",
+    ReconciledToken: "",
+  };
+
   // Site themes and other visual options
   // Settings applied to <body> before first paint live in early_settings.json (defaults per site, see EarlySettings)
   Theme = {
@@ -63,7 +72,7 @@ class LStorage extends StorageObject {
     Extra: Early.Theme.Extra.default as "aurora" | "autumn" | "fennec" | "hexagon" | "none" | "scales" | "space" | "spring" | "stars" | "winter",
     Palette: Early.Theme.Palette.default as "default" | "deut" | "trit",
     Font: Early.Theme.Font.default as "Verdana" | "Lato" | "Lexend" | "Monospace" | "OpenDyslexic" | "OpenSans" | "ComicSans" | "Papyrus",
-    Navbar: Early.Theme.Navbar.default as "top" | "bottom" | "none",
+    Navbar: Early.Theme.Navbar.default as "top" | "bottom" | "both" | "none",
     Gestures: false,
     StickyHeader: Early.Theme.StickyHeader.default,
     Logo: Early.Theme.Logo.default, // Too many to list
@@ -263,31 +272,38 @@ class LStorage extends StorageObject {
 }
 
 
-const StorageKeys: StorageConfig<LStorage> = {
+export const StorageKeys: StorageConfig<LStorage> = {
   "Site": {
     NewsID: "hide_news_notice",
-    Events: "e6.events",
-    TimeSwitch: "e6.timeswitch",
+    Events: { key: "e6.events", sync: true },
+    TimeSwitch: { key: "e6.timeswitch", sync: true },
+  },
+
+  "Sync": {
+    UserID: "e6.sync.uid",
+    Revision: "e6.sync.rev",
+    DirtyToken: "e6.sync.dtoken",
+    ReconciledToken: "e6.sync.rtoken",
   },
 
   "Theme": {
-    Main: Early.Theme.Main.key,
-    Extra: Early.Theme.Extra.key,
-    Palette: Early.Theme.Palette.key,
-    Font: Early.Theme.Font.key,
-    Navbar: Early.Theme.Navbar.key,
-    Gestures: "emg",
-    StickyHeader: Early.Theme.StickyHeader.key,
-    Logo: Early.Theme.Logo.key,
+    Main: { key: Early.Theme.Main.key, sync: true },
+    Extra: { key: Early.Theme.Extra.key, sync: true },
+    Palette: { key: Early.Theme.Palette.key, sync: true },
+    Font: { key: Early.Theme.Font.key, sync: true },
+    Navbar: { key: Early.Theme.Navbar.key, sync: true },
+    Gestures: { key: "emg", sync: true },
+    StickyHeader: { key: Early.Theme.StickyHeader.key, sync: true },
+    Logo: { key: Early.Theme.Logo.key, sync: true },
   },
 
   "Posts": {
     ShowPostChildren: "show-relationship-previews", // legacy
     Set: "set", // legacy
-    WikiExcerpt: "e6.posts.wiki",
+    WikiExcerpt: { key: "e6.posts.wiki", sync: true },
     Fullscreen: Early.Posts.Fullscreen.key,
     CornerRibbons: Early.Posts.CornerRibbons.key,
-    StickySearch: Early.Posts.StickySearch.key,
+    StickySearch: { key: Early.Posts.StickySearch.key, sync: true },
     SkipVariants: "e6.posts.scvideos",
     Contain: Early.Posts.Contain.key,
     Size: Early.Posts.Size.key,
@@ -295,9 +311,9 @@ const StorageKeys: StorageConfig<LStorage> = {
     HoverText: "e6.posts.hovertext",
     TagPreview: "e6.posts.tagpreview",
     Recommendations: "e6.posts.recommended.type",
-    AutocompleteCache: "e6.posts.acache",
-    VideoPlayer: "e6.posts.video_player",
-    VideoAutoPlay: "e6.posts.video_autoplay",
+    AutocompleteCache: { key: "e6.posts.acache", sync: true },
+    VideoPlayer: { key: "e6.posts.video_player", sync: true },
+    VideoAutoPlay: { key: "e6.posts.video_autoplay", sync: true },
 
     Video: {
       Volume: "e6.posts.video.volume",

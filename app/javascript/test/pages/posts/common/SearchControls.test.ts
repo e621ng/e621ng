@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 async function load () {
   const SearchControls = (await import("@/pages/posts/common/SearchControls")).default;
@@ -17,6 +17,22 @@ describe("SearchControls", () => {
     expect(document.body.dataset.stFullscreen).toBe("true");
     expect(document.getElementById("toggle-fullscreen").classList.contains("active")).toBe(true);
     expect(LStorage.Posts.Fullscreen).toBe(true);
+  });
+
+  it("saves the sticky search toggle through the synchronization-aware theme setter", async () => {
+    document.body.innerHTML = "<input type=\"checkbox\" id=\"ssc-sticky-searchbar\">";
+    const SettingsSync = (await import("@/core/SettingsSync")).default;
+    const notify = vi.spyOn(SettingsSync, "notifyLocalChange").mockResolvedValue();
+    const { SearchControls, LStorage } = await load();
+    void SearchControls.instance;
+
+    const checkbox = document.getElementById("ssc-sticky-searchbar") as HTMLInputElement;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(LStorage.Posts.StickySearch).toBe(true);
+    expect(document.body.dataset.stStickysearch).toBe("true");
+    expect(notify).toHaveBeenCalledWith("Posts", "StickySearch", true, false);
   });
 
   it("binds once, however often it is requested", async () => {
