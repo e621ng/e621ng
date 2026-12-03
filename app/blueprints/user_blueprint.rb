@@ -4,9 +4,14 @@
 # /users/:id/upload_limit.json (full view). Viewer-dependent fields must match
 # what the HTML profile shows to the same viewer.
 class UserBlueprint < Blueprinter::Base
-  SELF = ->(_field, user, _options) { user.id == CurrentUser.user.id }
-  SELF_OR_ADMIN = ->(_field, user, _options) { user.id == CurrentUser.user.id || CurrentUser.is_admin? }
-  SELF_OR_STAFF = ->(_field, user, _options) { user.id == CurrentUser.user.id || CurrentUser.is_staff? }
+  # Unsaved users (anonymous, User.new) all have a nil id, so they must never match
+  def self.current_user?(user)
+    user.persisted? && user.id == CurrentUser.user.id
+  end
+
+  SELF = ->(_field, user, _options) { current_user?(user) }
+  SELF_OR_ADMIN = ->(_field, user, _options) { current_user?(user) || CurrentUser.is_admin? }
+  SELF_OR_STAFF = ->(_field, user, _options) { current_user?(user) || CurrentUser.is_staff? }
 
   identifier :id
 

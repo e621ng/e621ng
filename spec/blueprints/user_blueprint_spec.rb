@@ -28,6 +28,11 @@ RSpec.describe UserBlueprint do
       expect(render(user, viewer: user)).to include(email: user.email, has_mail: user.has_mail?)
     end
 
+    it "does not treat an unsaved user as the anonymous viewer's own record" do
+      expect(render(User.new, viewer: User.anonymous)).not_to include(:email, :blacklisted_tags, :last_logged_in_at)
+      expect(render(User.anonymous, viewer: User.anonymous, view: :full)).not_to include(:email, :flag_count)
+    end
+
     it "shows last_logged_in_at to the user and admins only" do
       expect(render(user, viewer: create(:moderator_user))).not_to have_key(:last_logged_in_at)
       expect(render(user, viewer: create(:admin_user))).to have_key(:last_logged_in_at)

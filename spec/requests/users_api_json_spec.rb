@@ -129,6 +129,12 @@ RSpec.describe "Users JSON API" do
   end
 
   describe "GET /users/me.json" do
+    it "shows only the public full view to anonymous callers" do
+      expect(keys_for(me_users_path(format: :json)))
+        .to match_array(public_keys + full_keys + %w[favorite_count])
+      expect(response.parsed_body).to include("id" => nil, "level_string" => "Anonymous")
+    end
+
     it "shows the full self view" do
       sign_in_as target
       expect(keys_for(me_users_path(format: :json)))
@@ -147,6 +153,13 @@ RSpec.describe "Users JSON API" do
       sign_in_as target
       expect(keys_for(upload_limit_user_path(target, format: :json)))
         .to match_array(public_keys + self_keys + full_keys + %w[flag_count])
+    end
+  end
+
+  describe "GET /users/new.json" do
+    it "shows only public fields for the unsaved user" do
+      allow(Danbooru.config.custom_configuration).to receive(:enable_signups?).and_return(true)
+      expect(keys_for(new_user_path(format: :json))).to match_array(public_keys)
     end
   end
 end
