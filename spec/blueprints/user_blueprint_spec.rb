@@ -59,22 +59,24 @@ RSpec.describe UserBlueprint do
       let(:private_user) { create(:user, enable_privacy_mode: true) }
 
       it "is shown for users without privacy mode" do
-        expect(render(user, viewer: User.anonymous, view: :full)).to have_key(:favorite_count)
+        user.user_status.update_columns(favorite_count: 3)
+        expect(render(user, viewer: User.anonymous, view: :full)).to include(favorite_count: 3)
       end
 
-      it "is hidden for privacy-mode users from other members and janitors" do
-        expect(render(private_user, viewer: User.anonymous, view: :full)).not_to have_key(:favorite_count)
-        expect(render(private_user, viewer: create(:janitor_user), view: :full)).not_to have_key(:favorite_count)
+      it "is null for privacy-mode users when viewed by other members and janitors" do
+        expect(render(private_user, viewer: User.anonymous, view: :full)).to include(favorite_count: nil)
+        expect(render(private_user, viewer: create(:janitor_user), view: :full)).to include(favorite_count: nil)
       end
 
       it "is shown for privacy-mode users to themselves and moderators" do
-        expect(render(private_user, viewer: private_user, view: :full)).to have_key(:favorite_count)
-        expect(render(private_user, viewer: create(:moderator_user), view: :full)).to have_key(:favorite_count)
+        private_user.user_status.update_columns(favorite_count: 5)
+        expect(render(private_user, viewer: private_user, view: :full)).to include(favorite_count: 5)
+        expect(render(private_user, viewer: create(:moderator_user), view: :full)).to include(favorite_count: 5)
       end
 
-      it "is hidden for restricted users" do
+      it "is null for restricted users" do
         allow(user).to receive(:is_restricted?).and_return(true)
-        expect(render(user, viewer: create(:user), view: :full)).not_to have_key(:favorite_count)
+        expect(render(user, viewer: create(:user), view: :full)).to include(favorite_count: nil)
       end
     end
   end

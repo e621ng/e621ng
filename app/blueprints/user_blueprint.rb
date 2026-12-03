@@ -7,7 +7,6 @@ class UserBlueprint < Blueprinter::Base
   SELF = ->(_field, user, _options) { user.id == CurrentUser.user.id }
   SELF_OR_ADMIN = ->(_field, user, _options) { user.id == CurrentUser.user.id || CurrentUser.is_admin? }
   SELF_OR_STAFF = ->(_field, user, _options) { user.id == CurrentUser.user.id || CurrentUser.is_staff? }
-  FAVORITES_VISIBLE = ->(_field, user, _options) { !user.hide_favorites? }
 
   identifier :id
 
@@ -47,7 +46,8 @@ class UserBlueprint < Blueprinter::Base
            :upload_slots, :profile_about, :profile_artinfo
 
     field :flag_count, if: SELF_OR_STAFF
-    # Replaces the self-only definition from the default view
-    field :favorite_count, if: FAVORITES_VISIBLE
+    # Overrides the self-only default-view field. Hidden by the target's privacy
+    # setting rather than the viewer's role, so null instead of omitted.
+    field(:favorite_count) { |user| user.favorite_count unless user.hide_favorites? }
   end
 end

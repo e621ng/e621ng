@@ -54,9 +54,10 @@ RSpec.describe "Users JSON API" do
         .to match_array(public_keys + full_keys + %w[favorite_count])
     end
 
-    it "hides favorite_count of a privacy-mode user from anonymous callers" do
+    it "nulls favorite_count of a privacy-mode user for anonymous callers" do
       expect(keys_for(user_path(private_target, format: :json)))
-        .to match_array(public_keys + full_keys)
+        .to match_array(public_keys + full_keys + %w[favorite_count])
+      expect(response.parsed_body["favorite_count"]).to be_nil
     end
 
     it "shows the same to another member" do
@@ -64,7 +65,8 @@ RSpec.describe "Users JSON API" do
       expect(keys_for(user_path(target, format: :json)))
         .to match_array(public_keys + full_keys + %w[favorite_count])
       expect(keys_for(user_path(private_target, format: :json)))
-        .to match_array(public_keys + full_keys)
+        .to match_array(public_keys + full_keys + %w[favorite_count])
+      expect(response.parsed_body["favorite_count"]).to be_nil
     end
 
     it "shows everything to the user themselves" do
@@ -73,16 +75,19 @@ RSpec.describe "Users JSON API" do
         .to match_array(public_keys + self_keys + full_keys + %w[flag_count])
     end
 
-    it "adds flag_count for staff, but not a privacy-mode favorite_count" do
+    it "adds flag_count for staff, but nulls a privacy-mode favorite_count" do
       sign_in_as create(:staff_user)
       expect(keys_for(user_path(private_target, format: :json)))
-        .to match_array(public_keys + full_keys + %w[flag_count])
+        .to match_array(public_keys + full_keys + %w[flag_count favorite_count])
+      expect(response.parsed_body["favorite_count"]).to be_nil
     end
 
-    it "adds favorite_count of a privacy-mode user for moderators" do
+    it "shows favorite_count of a privacy-mode user to moderators" do
+      private_target.user_status.update_columns(favorite_count: 7)
       sign_in_as create(:moderator_user)
       expect(keys_for(user_path(private_target, format: :json)))
         .to match_array(public_keys + full_keys + %w[flag_count favorite_count])
+      expect(response.parsed_body["favorite_count"]).to eq(7)
     end
 
     it "adds last_logged_in_at for admins" do
