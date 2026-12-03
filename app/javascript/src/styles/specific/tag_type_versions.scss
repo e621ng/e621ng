@@ -1,0 +1,58 @@
+@use "colors/palette";
+@use "base/breakpoints";
+
+// The tag type change columns of the index list (common/index_list.scss). A log, so it does not sort.
+#c-tag-type-version #a-index {
+  .tag-type-version-item {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "tag    date   locked"
+      "footer footer footer";
+
+    .ttv-tag { overflow-wrap: anywhere; }
+    .ttv-date { justify-self: end; }
+
+    // The change and its creator, on a line of their own so a long name does not widen the columns above.
+    .ttv-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 0.75rem;
+    }
+
+    .ttv-user { margin-left: auto; }
+
+    // The old and the new category read as one change on a card ("General → Meta").
+    .ttv-change {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.25em;
+    }
+  }
+
+  .ttv-lock { display: inline-flex; vertical-align: middle; }
+  .ttv-lock-locked { color: palette.color("text-red"); }
+  .ttv-lock-open { color: palette.color("text-green"); }
+
+  .ttv-tag { grid-area: tag; min-width: 0; }
+  .ttv-date { grid-area: date; }
+  .ttv-user { grid-area: user; min-width: 0; }
+  .ttv-old { grid-area: old; }
+  .ttv-new { grid-area: new; }
+  .ttv-footer { grid-area: footer; }
+  .ttv-locked { grid-area: locked; }
+
+  // The columns size to their content (.index-list-fit).
+  @include breakpoints.desktop {
+    .tag-type-version-list { grid-template-columns: minmax(0, 1fr) max-content fit-content(12rem) max-content max-content max-content; }
+
+    .index-list-header, .tag-type-version-item {
+      grid-template-columns: subgrid;
+      grid-template-areas: "tag date user old new locked";
+    }
+
+    .tag-type-version-item .ttv-footer, .tag-type-version-item .ttv-change { display: contents; }
+    .tag-type-version-item .ttv-user { margin-left: 0; }
+    .tag-type-version-item .ttv-date, .tag-type-version-item .ttv-user, .tag-type-version-item .ttv-locked { justify-self: start; }
+  }
+}

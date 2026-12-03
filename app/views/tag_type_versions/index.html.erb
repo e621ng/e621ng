@@ -1,39 +1,43 @@
 <div id="c-tag-type-version">
   <div id="a-index">
     <%= render partial: 'search' %>
-    <div>
-      <table class="striped">
-        <thead>
-        <tr>
-          <th style="width:70px;">Tag</th>
-          <th style="width:60px;">Date</th>
-          <th style="width:220px;">User</th>
-          <th style="width:55px;">Old Type</th>
-          <th style="width:70px;">New type</th>
-          <th style="width:200px;">Locked</th>
-        </tr>
-        </thead>
+    <div class="index-list index-list-fit tag-type-version-list">
+      <div class="index-list-header">
+        <span class="ttv-tag index-list-column-label">Tag</span>
+        <span class="ttv-date index-list-column-label">Date</span>
+        <span class="ttv-user index-list-column-label">User</span>
+        <span class="ttv-old index-list-column-label">Old Type</span>
+        <span class="ttv-new index-list-column-label">New type</span>
+        <span class="ttv-locked index-list-column-label">Locked</span>
+      </div>
 
-        <tbody>
+      <ul class="index-list-items">
         <% @tag_versions.each do |change| %>
-          <tr id="r<%= change.id %>">
-            <td>
+          <li id="r<%= change.id %>" class="index-list-item tag-type-version-item">
+            <div class="ttv-tag">
               <% if change.tag.present? %>
-                <%= link_to change.tag.name, edit_tag_path(change.tag) %>
+                <%= link_to change.tag.name, edit_tag_path(change.tag), class: "tag-type-#{change.tag.category}" %>
               <% else %>
                 <span class="inactive">[deleted tag #<%= change.tag_id %>]</span>
               <% end %>
-            </td>
-            <td><%= compact_time change.created_at %></td>
-            <td><%= link_to_user change.creator %></td>
-
-            <td><a class="<%= "tag-type-#{change.old_type}" %>"><%= Tag.category_for_value(change.old_type) %></a></td>
-            <td><a class="<%= "tag-type-#{change.new_type}" %>"><%= Tag.category_for_value(change.new_type) %></a></td>
-            <td><%= change.is_locked %></td>
-          </tr>
+            </div>
+            <div class="ttv-date index-list-muted"><%= compact_time change.created_at %></div>
+            <%# On a card, the change and its creator share the second line %>
+            <div class="ttv-footer">
+              <div class="ttv-change">
+                <div class="ttv-old"><a class="<%= "tag-type-#{change.old_type}" %>"><%= Tag.category_for_value(change.old_type) %></a></div>
+                <div class="ttv-new"><span class="index-list-label">→ </span><a class="<%= "tag-type-#{change.new_type}" %>"><%= Tag.category_for_value(change.new_type) %></a></div>
+              </div>
+              <div class="ttv-user"><span class="index-list-label">by </span><%= link_to_user change.creator %></div>
+            </div>
+            <%# Whether the change locked the tag's category: a closed lock, or an open one %>
+            <div class="ttv-locked">
+              <% label = change.is_locked ? "Locked" : "Not locked" %>
+              <%= tag.span(svg_icon(change.is_locked ? :lock : :lock_open, width: 16, height: 16), class: ["ttv-lock", change.is_locked ? "ttv-lock-locked" : "ttv-lock-open"], role: "img", aria: { label: label }, title: label) %>
+            </div>
+          </li>
         <% end %>
-        </tbody>
-      </table>
+      </ul>
     </div>
 
     <%= render PaginatorComponent.new(records: @tag_versions) %>
