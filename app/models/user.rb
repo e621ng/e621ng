@@ -995,58 +995,10 @@ class User < ApplicationRecord
   end
 
   module ApiMethods
-    # blacklist all attributes by default. whitelist only safe attributes.
-    def hidden_attributes
-      super + attributes.keys.map(&:to_sym)
-    end
-
-    def method_attributes
-      list = super + %i[
-        id created_at name level base_upload_limit upload_karma upload_karma_free?
-        post_upload_count post_update_count note_update_count
-        is_banned can_approve_posts can_upload_free
-        level_string avatar_id is_verified?
-        has_cropped_avatar?
-      ]
-
-      if id == CurrentUser.user.id
-        boolean_attributes = %i[
-          blacklist_users description_collapsed_initially
-          hide_comments show_hidden_comments show_post_statistics
-          is_banned receive_email_notifications
-          enable_keyboard_navigation enable_privacy_mode
-          enable_auto_complete
-          can_approve_posts can_upload_free
-          enable_safe_mode
-          disable_responsive_mode no_flagging disable_user_dmails
-          enable_compact_uploader replacements_beta forum_notification_dot
-          oauth_applications_beta
-        ]
-        list += boolean_attributes + %i[
-          updated_at email last_logged_in_at last_forum_read_at
-          recent_tags comment_threshold default_image_size
-          favorite_tags blacklisted_tags time_zone per_page
-          custom_style favorite_count
-          api_regen_multiplier api_burst_limit remaining_api_limit
-          statement_timeout favorite_limit
-          tag_query_limit has_mail? unread_dmail_count
-        ]
-      # Expose logged-in time to admins.
-      elsif CurrentUser.is_admin?
-        list << :last_logged_in_at
-      end
-
-      list
-    end
-
-    # extra attributes returned for /users/:id.json but not for /users.json.
-    def full_attributes
-      %i[
-        wiki_page_version_count artist_version_count pool_version_count
-        forum_post_count comment_count flag_count favorite_count
-        positive_feedback_count neutral_feedback_count negative_feedback_count
-        upload_slots profile_about profile_artinfo
-      ]
+    # All user JSON goes through UserBlueprint, including implicit serialization
+    # (respond_with, to_json, nested includes). Only the default view is used here.
+    def serializable_hash(*)
+      UserBlueprint.render_as_hash(self).as_json
     end
   end
 
