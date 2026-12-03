@@ -728,6 +728,13 @@ RSpec.shared_examples "tag_relationship search" do |factory_name, model_class|
         expect(ids.index(older_record.id)).to be < ids.index(newer_record.id)
       end
 
+      it "orders reverse alphabetically by antecedent_name when order: 'name_desc'" do
+        older_record.update_columns(antecedent_name: "aaa_antecedent")
+        newer_record.update_columns(antecedent_name: "zzz_antecedent")
+        ids = model_class.search(order: "name_desc").ids
+        expect(ids.index(newer_record.id)).to be < ids.index(older_record.id)
+      end
+
       it "uses pending_first ordering by default" do
         pending_rec = create(factory_name)
         active_rec  = create(factory_name).tap { |r| r.update_columns(status: "active") }

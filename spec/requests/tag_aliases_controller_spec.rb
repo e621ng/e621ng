@@ -25,6 +25,10 @@ RSpec.describe TagAliasesController do
       expect(response.parsed_body).to be_an(Array)
     end
 
+    describe "sortable list" do
+      it_behaves_like "tag_relationship sortable list", :tag_alias, :tag_aliases_path
+    end
+
     context "with aliases of different statuses" do
       let!(:pending_alias) { create(:tag_alias) }
       let!(:active_alias)  { create(:active_tag_alias) }

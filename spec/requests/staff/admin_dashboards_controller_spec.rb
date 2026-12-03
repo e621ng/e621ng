@@ -31,6 +31,15 @@ RSpec.describe Staff::AdminDashboardsController do
         get staff_admin_dashboard_path
         expect(response).to have_http_status(:ok)
       end
+
+      it "lists the tag relationships without sort links" do
+        create(:tag_alias)
+        get staff_admin_dashboard_path
+        page = response.parsed_body
+        expect(page.css(".tag-relationship-list")).not_to be_empty
+        expect(page.css(".tag-relationship-list .index-sort-link")).to be_empty
+        expect(page.at_css(".tag-relationship-list .index-list-header .trl-status").text.strip).to eq("Status")
+      end
     end
   end
 end
