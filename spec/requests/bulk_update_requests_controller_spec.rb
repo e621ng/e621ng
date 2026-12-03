@@ -39,6 +39,96 @@ RSpec.describe BulkUpdateRequestsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(%(href="#{forum_topic_path(topic)}"))
     end
+
+    describe "sortable list" do
+      before { bur }
+
+      def sort_link(column)
+        response.parsed_body.at_css(".index-list-header a.bl-#{column}")
+      end
+
+      def sort_link_order(column)
+        uri = URI.parse(sort_link(column)["href"])
+        Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
+      end
+
+      # The direction the list is sorted by this column, or nil when it is sorted by another one.
+      def sorted(column)
+        link = sort_link(column)
+        return nil unless link["aria-current"] == "true"
+        link["aria-label"][/sorted (\w+)\z/, 1]
+      end
+
+      it "renders the request with its ids and links" do
+        get bulk_update_requests_path
+        item = response.parsed_body.at_css("li#request-#{bur.id}.bur-item")
+        expect(item.at_css(".bl-id").text.strip).to eq("##{bur.id}")
+        expect(item.at_css(".bl-script").text).to include(bur.script.split.last)
+        expect(item.at_css("#request-status-for-#{bur.id}").text.strip).to eq("pending")
+        expect(Time.zone.parse(item.at_css(".bl-updated time")["datetime"])).to eq(bur.updated_at.change(sec: 0))
+        expect(item.at_css(".bl-actions").text.strip).not_to end_with("|")
+      end
+
+      it "colours each tag of the script by its category, followed by its muted post count" do
+        create(:artist_tag, name: "bur_list_from", post_count: 5)
+        bur.update_columns(script: "alias bur_list_from -> bur_list_to")
+        get bulk_update_requests_path
+        command = response.parsed_body.at_css("li#request-#{bur.id} .bl-command")
+        expect(command.at_css(".bl-cmd-action").text).to eq("create alias")
+        expect(command.at_css(".bl-cmd-from").text.squish).to eq("bur_list_from 5")
+        expect(command.at_css(".bl-cmd-to").text.squish).to eq("bur_list_to 0")
+        expect(command.at_css(".category-#{Tag.categories.artist} a").text).to eq("bur_list_from")
+        expect(command.css(".count").map(&:text)).to eq(%w[5 0])
+        expect(command["class"]).to eq("bl-command")
+      end
+
+      it "strikes the commands already carried out through for admins" do
+        create(:active_tag_alias, antecedent_name: "bur_list_from", consequent_name: "bur_list_to")
+        bur.update_columns(script: "alias bur_list_from -> bur_list_to")
+        sign_in_as admin
+        get bulk_update_requests_path
+        expect(response.parsed_body.at_css("li#request-#{bur.id} .bl-command")["class"].split).to include("bl-command-done")
+      end
+
+      it "marks the status column as sorted by default" do
+        get bulk_update_requests_path
+        expect(sorted(:status)).to eq("ascending")
+        expect(sort_link_order(:status)).to eq("status_desc")
+        expect(sorted(:id)).to be_nil
+        expect(sort_link_order(:id)).to eq("id_desc")
+      end
+
+      it "reverses the order of the sorted column" do
+        get bulk_update_requests_path, params: { search: { order: "updated_at_desc" } }
+        expect(sorted(:updated)).to eq("descending")
+        expect(sort_link_order(:updated)).to eq("updated_at_asc")
+        expect(sorted(:status)).to be_nil
+      end
+
+      it "marks no column for the vote score orders" do
+        %w[score_desc score_asc].each do |order|
+          get bulk_update_requests_path, params: { search: { order: order } }
+          expect(%i[id status updated].map { |column| sorted(column) }).to all(be_nil)
+        end
+      end
+
+      it "offers every sort link order in the search form" do
+        get bulk_update_requests_path
+        options = response.parsed_body.css("select#search_order option").pluck("value")
+        expect(options).to include(*BulkUpdateRequestsHelper::BUR_INDEX_SORTS.values.flat_map(&:keys))
+      end
+
+      it "keeps the other search params and drops the page" do
+        get bulk_update_requests_path, params: { search: { status: "pending", order: "id_desc" }, page: 2, limit: 10 }
+        params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:id)["href"]).query)
+        expect(params).to eq("search" => { "status" => "pending", "order" => "id_asc" }, "limit" => "10")
+      end
+
+      it "keeps the search form closed when the list is only sorted" do
+        get bulk_update_requests_path, params: { search: { order: "id_asc" } }
+        expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
+      end
+    end
   end
 
   # ---------------------------------------------------------------------------
