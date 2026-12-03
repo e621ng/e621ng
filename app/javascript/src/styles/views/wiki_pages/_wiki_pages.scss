@@ -93,3 +93,44 @@
     }
   }
 }
+
+// The wiki page columns of the index list (common/index_list.scss).
+#c-wiki-pages #a-index {
+  .wiki-list-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title  title  posts"
+      "id     edited history";
+
+    .wl-title { overflow-wrap: anywhere; }
+    .wl-posts, .wl-history { justify-self: end; }
+
+    // The edit stays on one line on a card; a long editor name is cut off with an ellipsis.
+    .wl-edited {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .wl-id { grid-area: id; }
+  .wl-title { grid-area: title; min-width: 0; }
+  .wl-posts { grid-area: posts; }
+  .wl-edited { grid-area: edited; min-width: 0; }
+  .wl-history { grid-area: history; }
+
+  // The columns size to their content (.index-list-fit).
+  @include breakpoints.desktop {
+    .wiki-list { grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; }
+
+    .index-list-header, .wiki-list-item {
+      grid-template-columns: subgrid;
+      grid-template-areas: "id title posts edited history";
+    }
+
+    .wl-id, .wl-posts { justify-self: end; }
+
+    // The column fits the longest edit, so nothing is cut off.
+    .wiki-list-item .wl-edited { overflow: visible; }
+  }
+}

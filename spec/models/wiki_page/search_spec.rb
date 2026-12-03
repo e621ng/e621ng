@@ -234,6 +234,25 @@ RSpec.describe WikiPage do
       result = WikiPage.search(title: "*_order_page").to_a
       expect(result.first).to eq(page_aaa)
     end
+
+    it "orders by title descending when order is 'title_desc'" do
+      result = WikiPage.search(title: "*_order_page", order: "title_desc").map(&:title)
+      expect(result).to eq(result.sort.reverse)
+    end
+
+    it "orders by tag post_count ascending when order is 'post_count_asc'" do
+      create(:tag, name: "aaa_order_page", post_count: 10)
+      create(:tag, name: "zzz_order_page", post_count: 1)
+      result = WikiPage.search(title: "*_order_page", order: "post_count_asc").to_a
+      expect(result.first).to eq(page_zzz)
+      expect(result.last).to eq(page_aaa)
+    end
+
+    it "orders by updated_at ascending when order is 'updated_at_asc'" do
+      page_aaa.update_columns(updated_at: 1.minute.from_now)
+      result = WikiPage.search(title: "*_order_page", order: "updated_at_asc").to_a
+      expect(result.last).to eq(page_aaa)
+    end
   end
 
   # -------------------------------------------------------------------------
