@@ -63,7 +63,13 @@ export default class SettingsAutosave {
     }
 
     this.form.addEventListener("change", (event) => this.handleChange(event));
-    this.form.addEventListener("input", (event) => this.updateSaveButton(this.entryOf(event.target)));
+    this.form.addEventListener("input", (event) => {
+      this.updateSaveButton(this.entryOf(event.target));
+      this.dismissError(event);
+    });
+    // Errors cover the controls, so they go away once the user gets back to the entry
+    this.form.addEventListener("pointerdown", (event) => this.dismissError(event));
+    this.form.addEventListener("focusin", (event) => this.dismissError(event));
     this.form.addEventListener("submit", (event) => this.handleSubmit(event));
     this.form.addEventListener("keydown", (event) => this.handleEnter(event));
     window.addEventListener("beforeunload", (event) => {
@@ -92,7 +98,7 @@ export default class SettingsAutosave {
 
     state.saving = true;
     state.pending = false;
-    SettingsStatus.show(entry, "Saving…");
+    SettingsStatus.show(entry, "Saving…", { busy: true });
 
     const values = this.valuesOf(entry);
     const body = new FormData();
@@ -222,6 +228,11 @@ export default class SettingsAutosave {
       else if (!(control instanceof HTMLInputElement && control.type === "hidden") && saved.length > 0)
         control.value = saved[saved.length - 1];
     }
+  }
+
+  private dismissError (event: Event): void {
+    const entry = this.entryOf(event.target);
+    if (entry?.hasAttribute("data-status-error")) SettingsStatus.clear(entry);
   }
 
   private updateSaveButton (entry: HTMLElement | null): void {

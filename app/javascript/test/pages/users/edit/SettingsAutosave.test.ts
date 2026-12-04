@@ -88,6 +88,7 @@ describe("SettingsAutosave", () => {
 
     toggle($id("hide"));
     expect($id("hide-comments").getAttribute("data-status")).toBe("Saving…");
+    expect($id("hide-comments").hasAttribute("data-status-busy")).toBe(true);
     await tick();
 
     expect(fetch).toHaveBeenCalledOnce();
@@ -95,6 +96,7 @@ describe("SettingsAutosave", () => {
     expect(fetch.mock.calls[0][1].method).toBe("PATCH");
     expect(sentFields(fetch)).toEqual([["user[hide_comments]", "0"]]);
     expect($id("hide-comments").getAttribute("data-status")).toBe("Saved");
+    expect($id("hide-comments").hasAttribute("data-status-busy")).toBe(false);
   });
 
   it("puts the control back and shows the error when saving fails", async () => {
@@ -189,6 +191,36 @@ describe("SettingsAutosave", () => {
     expect($id<HTMLTextAreaElement>("blacklist-input").value).toBe("gore\nscat");
     expect($id<HTMLButtonElement>("blacklist-save").disabled).toBe(false);
     expect($id("blacklist").getAttribute("data-status")).toBe("is too long");
+  });
+
+  it("clears an error once the user gets back to the entry", async () => {
+    mockFetch(
+      jsonResponse({ errors: { blacklisted_tags: ["is too long"] } }, { status: 422 }),
+      jsonResponse({ errors: { per_page: ["is not included in the list"] } }, { status: 422 }),
+    );
+    render();
+    await load();
+
+    type($id("blacklist-input"), "gore\nscat");
+    $id<HTMLButtonElement>("blacklist-save").click();
+    await tick();
+    expect($id("blacklist").hasAttribute("data-status-error")).toBe(true);
+
+    // Other entries leave it alone
+    $id("avatar-input").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect($id("blacklist").hasAttribute("data-status-error")).toBe(true);
+
+    type($id("blacklist-input"), "gore");
+    expect($id("blacklist").hasAttribute("data-status")).toBe(false);
+
+    const select = $id<HTMLSelectElement>("per");
+    select.value = "25";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect($id("per-page").hasAttribute("data-status-error")).toBe(true);
+
+    select.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect($id("per-page").hasAttribute("data-status")).toBe(false);
   });
 
   it("saves the entry on Enter in a text field, instead of submitting the form", async () => {
@@ -311,5 +343,25 @@ describe("SettingsStatus", () => {
     vi.advanceTimersByTime(2_000);
     expect(entry.hasAttribute("data-status")).toBe(false);
     vi.useRealTimers();
+  });
+
+  it("announces finished saves and errors, but not saves in progress", async () => {
+    const SettingsStatus = (await import("@/pages/users/edit/SettingsStatus")).default;
+    document.body.innerHTML = `
+      <settings-entry id="entry"><settings-head> Per page </settings-head></settings-entry>
+      <div class="settings-announcer" role="status" aria-live="polite"></div>`;
+    const entry = $id("entry");
+    const announcer = document.querySelector(".settings-announcer");
+
+    SettingsStatus.show(entry, "Saving…", { busy: true });
+    expect(entry.hasAttribute("data-status-busy")).toBe(true);
+    expect(announcer.textContent).toBe("");
+
+    SettingsStatus.flash(entry);
+    expect(entry.hasAttribute("data-status-busy")).toBe(false);
+    expect(announcer.textContent).toBe("Per page: Saved");
+
+    SettingsStatus.show(entry, "is not included in the list", { error: true });
+    expect(announcer.textContent).toBe("Per page: is not included in the list");
   });
 });
