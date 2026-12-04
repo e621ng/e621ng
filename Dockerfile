@@ -40,9 +40,9 @@ RUN apk --no-cache add vips vips-tools \
   sudo gcompat ragel build-base \
   tmux
 
-# Alpine's ffmpeg lags behind production (6.1.x vs 8.x). Pull a fully-static,
+# Alpine's ffmpeg lags behind production (6.1.x vs 9.x). Pull a fully-static,
 # version-pinned ffmpeg/ffprobe instead so dev matches prod regardless of base image.
-COPY --from=mwader/static-ffmpeg:8.1.2 /ffmpeg /ffprobe /usr/bin/
+COPY --from=mwader/static-ffmpeg:9.1 /ffmpeg /ffprobe /usr/bin/
 
 WORKDIR /app
 
@@ -119,7 +119,7 @@ RUN apk --no-cache add vips vips-tools \
   postgresql16-client \
   jemalloc tzdata gcompat
 
-COPY --from=mwader/static-ffmpeg:8.1.2 /ffmpeg /ffprobe /usr/bin/
+COPY --from=mwader/static-ffmpeg:9.1 /ffmpeg /ffprobe /usr/bin/
 
 WORKDIR /app
 
