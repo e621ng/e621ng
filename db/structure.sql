@@ -1558,7 +1558,8 @@ CREATE TABLE public.pools (
     post_ids integer[] DEFAULT '{}'::integer[] NOT NULL,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
-    category character varying DEFAULT 'series'::character varying NOT NULL
+    category character varying DEFAULT 'series'::character varying NOT NULL,
+    posts_updated_at timestamp without time zone NOT NULL
 );
 
 
@@ -5585,6 +5586,13 @@ CREATE INDEX index_pools_on_post_ids ON public.pools USING gin (post_ids);
 
 
 --
+-- Name: index_pools_on_posts_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pools_on_posts_updated_at ON public.pools USING btree (posts_updated_at);
+
+
+--
 -- Name: index_pools_on_updated_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6954,6 +6962,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261204214224'),
 ('20261130153010'),
 ('20261120180646'),
 ('20261120180642'),

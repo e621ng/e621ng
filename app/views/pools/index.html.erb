@@ -8,7 +8,7 @@
         <%= pool_sort_link(:id, "ID", "pl-id") %>
         <%= pool_sort_link(:name, "Name", "pl-name") %>
         <%= pool_sort_link(:post_count, "Posts", "pl-posts") %>
-        <%= pool_sort_link(:updated_at, "Updated", "pl-updated") %>
+        <%= pool_sort_link(pool_updated_column, pool_updated_column_name, "pl-updated") %>
       </nav>
 
       <ul class="index-list-items">
@@ -23,7 +23,7 @@
               <% end %>
             </div>
             <div class="pl-posts index-list-number"><%= pool.post_count %><span class="index-list-label"> <%= "post".pluralize(pool.post_count) %></span></div>
-            <div class="pl-updated index-list-muted index-list-number"><span class="index-list-label">Updated </span><%= compact_time(pool.updated_at) %></div>
+            <div class="pl-updated index-list-muted index-list-number"><span class="index-list-label"><%= pool_updated_column_name %> </span><%= compact_time(pool.public_send(pool_updated_column)) %></div>
           <% end %>
         <% end %>
       </ul>

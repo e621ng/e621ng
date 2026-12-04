@@ -7,7 +7,7 @@ class PoolsController < ApplicationController
   before_action :ensure_lockdown_disabled, except: %i[index show gallery]
 
   def index
-    @pools = Pool.search(search_params).paginate(params[:page], limit: params[:limit], search_count: params[:search])
+    @pools = Pool.search(ordered_search_params).paginate(params[:page], limit: params[:limit], search_count: params[:search])
     respond_with(@pools) do |format|
       format.json do
         render json: @pools.to_json
@@ -36,7 +36,7 @@ class PoolsController < ApplicationController
   end
 
   def gallery
-    @pools = Pool.search(search_params).paginate_posts(params[:page], limit: params[:limit], search_count: params[:search])
+    @pools = Pool.search(ordered_search_params).paginate_posts(params[:page], limit: params[:limit], search_count: params[:search])
     cover_ids = @pools.map(&:cover_post_id).compact
     covers = Post.where(id: cover_ids).index_by(&:id)
     Post.preload_stats!(covers.values)
@@ -82,6 +82,15 @@ class PoolsController < ApplicationController
   def pool_params
     permitted_params = %i[name description category is_active post_ids post_ids_string]
     params.require(:pool).permit(*permitted_params, post_ids: [])
+  end
+
+  def search_params
+    permit_search_params(%i[name_matches description_matches creator_id creator_name category is_active order])
+  end
+
+  def ordered_search_params
+    return search_params unless request.format.html?
+    search_params.tap { |p| p[:order] = "posts_updated_at" if p[:order].blank? }
   end
 
   def ensure_lockdown_disabled

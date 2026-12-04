@@ -22,6 +22,7 @@ class Pool < ApplicationRecord
   validate :validate_number_of_posts
   before_validation :normalize_post_ids
   before_validation :normalize_name
+  before_save :touch_posts_updated_at, if: -> { new_record? || post_ids_changed? }
   after_create :synchronize!
   after_save :create_version
   after_save :synchronize, if: :saved_change_to_post_ids?
@@ -86,8 +87,14 @@ class Pool < ApplicationRecord
         q = q.order("pools.name desc")
       when "created_at"
         q = q.order("pools.created_at desc")
+      when "updated_at"
+        q = q.order(updated_at: :desc)
       when "updated_at_asc"
         q = q.order(updated_at: :asc)
+      when "posts_updated_at"
+        q = q.order(posts_updated_at: :desc, id: :desc)
+      when "posts_updated_at_asc"
+        q = q.order(posts_updated_at: :asc, id: :asc)
       when "post_count"
         q = q.order(Arel.sql("cardinality(post_ids) desc")).default_order
       when "post_count_asc"
@@ -186,6 +193,10 @@ class Pool < ApplicationRecord
 
   def pretty_category
     category.titleize
+  end
+
+  def touch_posts_updated_at
+    self.posts_updated_at = Time.current
   end
 
   def normalize_post_ids

@@ -178,6 +178,22 @@ RSpec.describe Pool do
         expect(Pool.search(order: "updated_at_asc").to_a).to eq([series_pool, other_pool, collection_pool])
       end
     end
+
+    describe "by posts_updated_at" do
+      before do
+        series_pool.update_columns(posts_updated_at: 3.days.ago)
+        collection_pool.update_columns(posts_updated_at: 1.day.ago)
+        other_pool.update_columns(posts_updated_at: 2.days.ago)
+      end
+
+      it "orders by posts_updated_at descending when order is 'posts_updated_at'" do
+        expect(Pool.search(order: "posts_updated_at").to_a).to eq([collection_pool, other_pool, series_pool])
+      end
+
+      it "orders by posts_updated_at ascending when order is 'posts_updated_at_asc'" do
+        expect(Pool.search(order: "posts_updated_at_asc").to_a).to eq([series_pool, other_pool, collection_pool])
+      end
+    end
   end
 
   # -------------------------------------------------------------------------
