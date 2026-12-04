@@ -23,13 +23,14 @@
 
   // Status indicator for unread topics
   & &-status {
-    border: 0.5rem solid transparent;
+    border: 0.25rem solid transparent;
     position: absolute;
-    left: 0;
+    left: 0.35rem;
     top: 50%;
     transform: translateY(-50%);
+    border-radius: 50%;
   }
-  &.unread &-status { border-left-color: theme.color("link-active"); }
+  &.unread &-status { border-color: theme.color("link-active"); }
 
   // Row main content container
   & &-main {
@@ -46,17 +47,37 @@
     .forum-topic-item-title {
       min-width: 0;
       overflow-wrap: anywhere;
+      font-size: 110%;
+    }
+
+    .forum-topic-pinned {
+      vertical-align: middle;
+      svg {
+        transform: rotate(45deg);
+        color: theme.color("link-active");
+        width: 16px;
+        height: 16px;
+        margin: -2px;
+      }
     }
 
     .forum-topic-item-details {
-      // Drop details on narrow screens
-      display: none;
-      @include breakpoints.desktop {
-        display: block;
-      }
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
 
       font-size: 85%;
       color: theme.color("text-muted");
+
+      .forum-topic-item-replies {
+        display: flex;
+        align-items: center;
+        gap: 0.125rem;
+      }
+
+      .forum-topic-item-unread {
+        color: theme.color("link-active");
+      }
     }
   }
 
@@ -81,23 +102,19 @@
 
   // Meta information container within the topic row
   & &-meta {
-    display: flex;
+    display: none;
     align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
+    flex: 1 1 14rem;
+
     gap: 0.75rem;
     font-size: 85%;
     color: theme.color("text-muted");
 
     @include breakpoints.desktop {
-      margin-left: auto;
-      justify-content: space-between;
-      flex: 1 1 14rem;
+      display: flex;
     }
-  }
-
-  .forum-topic-item-replies {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
   }
 
   .forum-topic-item-activity {
@@ -115,18 +132,14 @@
   }
 }
 
+.forum-topic-item:hover {
+  background: theme.color("section-lighten-5");
+}
+
 // Sticky topic row styles
 .forum-topic-item.pinned {
-  background: linear-gradient(
-      135deg,
-      transparent 0%,
-      theme.color("section") 100px,
-      theme.color("section") 100%
-    ), repeating-linear-gradient(
-      -55deg,
-      theme.color("section"),
-      theme.color("section") 10px,
-      theme.color("section-darken-5") 10px,
-      theme.color("section-darken-5") 20px
-    );
+  background: linear-gradient(90deg, theme.color("section-darken-5") 0%, var(--color-section) 30rem);
+  &:hover {
+    background: linear-gradient(90deg, theme.color("section-darken-5") 0%, var(--color-section-lighten-5) 30rem);
+  }
 }
