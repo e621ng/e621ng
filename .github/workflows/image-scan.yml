@@ -1,0 +1,79 @@
+name: Image Scan
+
+# Rescans the latest published image so vulnerabilities disclosed after a
+# release still surface between deploys. Results land in the Security tab;
+# the run fails on high/critical findings that have a fix available.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to scan (default: latest release tag)"
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+  security-events: write
+
+env:
+  # anchore/grype v0.122.1 (2026-11-18), pinned by digest.
+  GRYPE_IMAGE: anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
+
+jobs:
+  scan:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve image tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$(git tag --list --sort=-v:refname | head -n1)}"
+          if [[ ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "Error: invalid tag: '$tag'" >&2
+            exit 1
+          fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY}:${tag}" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull image
+        run: docker pull "$IMAGE"
+
+      # Two passes over one DB download: SARIF for the Security tab (all
+      # findings), then a table that fails the run on fixable high/critical.
+      - name: Scan image
+        run: |
+          mkdir -p grype-cache
+          grype() {
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.grype.yaml:/.grype.yaml:ro" \
+              -v "$PWD/grype-cache:/cache" \
+              -v "$PWD:/out" \
+              -e GRYPE_DB_CACHE_DIR=/cache \
+              "$GRYPE_IMAGE" --config /.grype.yaml "docker:$IMAGE" "$@"
+          }
+          grype -o sarif --file /out/grype.sarif
+          grype --only-fixed --fail-on high
+
+      - name: Upload results to the Security tab
+        if: ${{ !cancelled() && hashFiles('grype.sarif') != '' }}
+        # github/codeql-action v4.39.5 (2026-11-24)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          sarif_file: grype.sarif
+          category: container-image
