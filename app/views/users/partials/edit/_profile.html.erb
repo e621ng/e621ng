@@ -6,13 +6,13 @@
   <settings-head><%= form.label :avatar_id, "Avatar Post ID" %></settings-head>
   <settings-body>
     <%= form.input_field :avatar_id, as: :string, label: false %>
-    <% if @user.avatar_id.present? %>
-      <%= link_to "Crop", edit_maintenance_user_avatar_path, class: "st-button" %>
-    <% end %>
+    <%# Shown by SettingsAutosave once an avatar is saved %>
+    <%= link_to "Crop", edit_maintenance_user_avatar_path, class: "st-button", hidden: @user.avatar_id.blank?, data: { avatar_crop: true } %>
   </settings-body>
   <settings-hint>
     The image with this ID will be set as your avatar.
   </settings-hint>
+  <%= settings_save_button %>
 </settings-entry>
 
 <settings-entry group="profile" class="bigtext" search="user profile about me">
@@ -26,6 +26,7 @@
       allow_color: true
     %>
   </settings-body>
+  <%= settings_save_button %>
 </settings-entry>
 
 <settings-entry group="profile" class="bigtext" search="user profile artist info">
@@ -39,6 +40,7 @@
       allow_color: true
     %>
   </settings-body>
+  <%= settings_save_button %>
 </settings-entry>
 <% end %>
 
@@ -46,7 +48,7 @@
 <!-- Privacy -->
 <settings-group name="privacy">Privacy</settings-group>
 
-<settings-entry group="privacy" class="inline" search="user profile posts favorites hide disable private privacy">
+<settings-entry autosave group="privacy" class="inline" search="user profile posts favorites hide disable private privacy">
   <settings-head>Hide Favorites</settings-head>
   <settings-body>
     <%= form.input_field :enable_privacy_mode, as: :boolean, class: "st-toggle" %>

@@ -252,14 +252,16 @@ class UsersController < ApplicationController
     @user.validate_email_format = true
     check_privilege(@user)
     @user.update(user_params(:update))
-    if @user.errors.any?
-      flash[:notice] = @user.errors.full_messages.join("; ")
-    elsif @user.saved_change_to_bcrypt_password_hash? && CurrentUser.user_session
+    if @user.errors.none? && @user.saved_change_to_bcrypt_password_hash? && CurrentUser.user_session
       # The model hook ended every other session; this one keeps going.
       session[:ph] = @user.password_token
     end
     respond_with(@user) do |format|
-      format.html { redirect_back fallback_location: settings_users_path }
+      format.html do
+        # JSON requests (settings autosave) get the errors in the response body instead
+        flash[:notice] = @user.errors.full_messages.join("; ") if @user.errors.any?
+        redirect_back fallback_location: settings_users_path
+      end
     end
   end
 

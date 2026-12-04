@@ -182,6 +182,7 @@
 
     background: theme.color("section");
     padding: 0.5rem;
+    position: relative; // For the status overlay
 
     settings-head {
       grid-area: head;
@@ -191,11 +192,57 @@
       label { font-weight: normal; }
     }
 
-    // Set briefly by SettingsStatus after a change is saved
-    &[data-status] settings-head::after {
+    // Status overlay, set by SettingsStatus while saving, after a change is saved, or on errors.
+    // Absolutely positioned, so it takes no grid cell and never moves anything around.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      // From the body's row and the hint's column to the bottom right corner: covers the body,
+      // the hint and the Save button. On narrow inline entries, that is the whole entry.
+      grid-row-start: body;
+      grid-column-start: hint;
+      z-index: 1;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.5rem;
+      border-radius: 0.25rem;
+      background: color-mix(in srgb, theme.color("section") 85%, transparent);
+      color: theme.color("text");
+      font-size: 0.9rem;
+      text-align: center;
+
+      // Hides instantly; only showing up is animated
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+    &[data-status]::after {
       content: attr(data-status);
-      margin-left: 0.5em;
+      visibility: visible;
+      opacity: 1;
+      transition: opacity 0.15s, visibility 0s;
+    }
+    // Delayed, so fast saves don't flicker; blocks repeated clicks while visible
+    &[data-status-busy]::after {
+      transition-delay: 0.3s;
       color: theme.color("text-muted");
+      pointer-events: auto;
+      cursor: progress;
+    }
+    // Stays until the user interacts with the entry, but never blocks it
+    &[data-status-error]::after {
+      background: color-mix(in srgb, theme.color("section") 95%, transparent);
+      color: palette.color("text-red");
+      font-weight: bold;
+    }
+
+    // Per-entry Save button for long-form fields, on its own row
+    settings-save {
+      grid-column: 1 / -1;
+      justify-self: end;
     }
 
     select:disabled, button:disabled, input:disabled + label.st-toggle {
@@ -292,6 +339,9 @@
     }
   }
 
+  // Hidden once SettingsAutosave has loaded; without it, this saves the whole form
+  form.settings-content[data-autosave="ready"] settings-submit { display: none; }
+
   settings-submit {
     position: sticky;
     bottom: 0;
@@ -367,6 +417,16 @@ body.c-users.a-edit {
   }
 
   #page #news { margin: 0; }
+}
+
+// Reads out SettingsStatus messages, which are otherwise only shown as generated content
+.settings-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 // Sticky header offset

@@ -38,6 +38,13 @@ module UsersHelper
     settings_sections.find { |section| section.key == key } || settings_sections.first
   end
 
+  # Saves one long-form settings entry. Without JavaScript, it submits the whole settings form instead.
+  def settings_save_button
+    tag.settings_save do
+      tag.button("Save", type: "submit", class: "st-button settings-save", data: { settings_save: true })
+    end
+  end
+
   def email_sig(user, purpose, expires = nil)
     EmailLinkValidator.generate(user.id.to_s, purpose, expires)
   end
