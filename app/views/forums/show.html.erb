@@ -18,6 +18,9 @@
 
     <section class="forum-category" data-category-id="<%= @category.id %>">
       <%= render "category_header", category: @category, link: false, heading: :h1 %>
+      <% if CurrentUser.user.is_member? && @category.id == Danbooru.config.alias_implication_forum_category %>
+        <%= render "aibur_actions" %>
+      <% end %>
       <%= render ForumTopicRowComponent.with_collection(@stickies, pinned: true) %>
       <%= render ForumTopicRowComponent.with_collection(@forum_topics) %>
       <% if @stickies.empty? && @forum_topics.empty? %>
