@@ -23,13 +23,14 @@
 
   // Status indicator for unread topics
   & &-status {
-    border: 0.5rem solid transparent;
+    border: 0.25rem solid transparent;
     position: absolute;
-    left: 0;
+    left: 0.35rem;
     top: 50%;
     transform: translateY(-50%);
+    border-radius: 50%;
   }
-  &.unread &-status { border-left-color: theme.color("link-active"); }
+  &.unread &-status { border-color: theme.color("link-active"); }
 
   // Row main content container
   & &-main {
@@ -72,6 +73,10 @@
         display: flex;
         align-items: center;
         gap: 0.125rem;
+      }
+
+      .forum-topic-item-unread {
+        color: theme.color("link-active");
       }
     }
   }

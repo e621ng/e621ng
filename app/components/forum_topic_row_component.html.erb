@@ -26,6 +26,9 @@
         <% end %>
       </span>
       <%= helpers.time_ago_in_words_tagged(topic.updated_at, compact: true) %>
+      <% if unread? %>
+        <span class="forum-topic-item-unread" title="Unread">new</span>
+      <% end %>
     </div>
   </div>
   <div class="forum-topic-item-meta">
