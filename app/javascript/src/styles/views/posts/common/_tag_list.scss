@@ -53,7 +53,7 @@ ul.tag-list {
   // Fixed width so the star and "?" line up the tag names
   .tag-list-wiki {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: center;
     box-sizing: content-box;
     width: 0.8em;
