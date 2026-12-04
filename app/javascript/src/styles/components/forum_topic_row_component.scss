@@ -132,7 +132,14 @@
   }
 }
 
+.forum-topic-item:hover {
+  background: theme.color("section-lighten-5");
+}
+
 // Sticky topic row styles
 .forum-topic-item.pinned {
-  background: linear-gradient(90deg, var(--color-section-darken-5) 0%, var(--color-section) 30rem);
+  background: linear-gradient(90deg, theme.color("section-darken-5") 0%, var(--color-section) 30rem);
+  &:hover {
+    background: linear-gradient(90deg, theme.color("section-darken-5") 0%, var(--color-section-lighten-5) 30rem);
+  }
 }
