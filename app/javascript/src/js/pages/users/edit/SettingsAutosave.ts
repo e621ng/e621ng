@@ -99,6 +99,7 @@ export default class SettingsAutosave {
     state.saving = true;
     state.pending = false;
     SettingsStatus.show(entry, "Saving…", { busy: true });
+    this.updateSaveButton(entry);
 
     const values = this.valuesOf(entry);
     const body = new FormData();
@@ -107,7 +108,7 @@ export default class SettingsAutosave {
     let error: string | null = null;
     try {
       const response = await HTTP.request(this.url, { method: "PATCH", body, headers: { Accept: "application/json" } });
-      if (!response.ok) error = await HTTP.errorMessage(response, "Failed to save");
+      if (!response.ok) error = await this.errorMessage(entry, response);
     } catch {
       error = "Failed to save. Check your connection.";
     }
@@ -122,7 +123,9 @@ export default class SettingsAutosave {
     }
 
     state.snapshot = values;
-    if (state.pending) {
+    this.updateAvatarCrop(entry, values);
+    // Repeated clicks or Enter presses can queue a save of the values that were just sent
+    if (state.pending && this.isDirty(entry)) {
       void this.saveEntry(entry);
       return;
     }
@@ -237,7 +240,47 @@ export default class SettingsAutosave {
 
   private updateSaveButton (entry: HTMLElement | null): void {
     const button = entry?.querySelector<HTMLButtonElement>("button[data-settings-save]");
-    if (button) button.disabled = !this.isDirty(entry);
+    if (button) button.disabled = this.states.get(entry)?.saving || !this.isDirty(entry);
+  }
+
+  /**
+   * Validation errors name their field, unless the entry has only that one field.
+   * Keys are attribute paths (`per_page`, `dmail_filter.words`); `base` errors have no field.
+   */
+  private async errorMessage (entry: HTMLElement, response: Response): Promise<string> {
+    const body = await response.clone().json().catch(() => null);
+    const errors = body?.errors;
+    if (!errors || typeof errors !== "object" || Array.isArray(errors))
+      return HTTP.errorMessage(response, "Failed to save");
+
+    const fields = Array.from(
+      entry.querySelectorAll<HTMLInputElement>("input[name]:not([type='hidden']), select[name], textarea[name]"),
+      (control) => control.name.replace(/^user\[/, "").replace(/\]\[/g, ".").replace(/\]$/, ""),
+    );
+    const messages: string[] = [];
+    for (const [key, list] of Object.entries(errors)) {
+      for (const message of [list].flat()) {
+        if (typeof message !== "string" || !message) continue;
+        if (key === "base" || (fields.length === 1 && fields[0] === key)) messages.push(message);
+        else messages.push(`${SettingsAutosave.humanize(key)} ${message}`);
+      }
+    }
+    return messages.length > 0 ? messages.join("; ") : HTTP.errorMessage(response, "Failed to save");
+  }
+
+  private static humanize (key: string): string {
+    const text = key.replace(/[._]/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // The Crop button is rendered only once an avatar is saved
+  private updateAvatarCrop (entry: HTMLElement, values: Snapshot): void {
+    const crop = entry.querySelector<HTMLElement>("[data-avatar-crop]");
+    if (!crop) return;
+
+    const hasAvatar = values.some(([name, value]) => name === "user[avatar_id]" && value.trim() !== "");
+    crop.hidden = !hasAvatar;
+    entry.classList.toggle("with-buttons", hasAvatar);
   }
 
   private hasUnsavedText (): boolean {

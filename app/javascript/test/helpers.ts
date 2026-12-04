@@ -80,6 +80,7 @@ export function jsonResponse (
     headers: { get: (name: string) => lower.get(String(name).toLowerCase()) ?? null },
     json: async () => body,
     text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
+    clone () { return { ...this }; },
   };
 }
 

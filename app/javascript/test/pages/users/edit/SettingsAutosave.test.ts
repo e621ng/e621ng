@@ -20,6 +20,7 @@ function render ({ form = true } = {}): void {
     <settings-entry id="avatar">
       <settings-head>Avatar</settings-head>
       <input type="text" name="user[avatar_id]" id="avatar-input" value="">
+      <a class="st-button" id="avatar-crop" data-avatar-crop hidden>Crop</a>
       <settings-save><button type="submit" data-settings-save id="avatar-save">Save</button></settings-save>
     </settings-entry>
     <settings-entry id="device">
@@ -138,7 +139,6 @@ describe("SettingsAutosave", () => {
 
     toggle($id("hide")); // off
     toggle($id("hide")); // on again, while the first request is running
-    toggle($id("hide")); // off
     expect(fetch).toHaveBeenCalledOnce();
 
     finish(jsonResponse(null, { status: 204 }));
@@ -146,7 +146,77 @@ describe("SettingsAutosave", () => {
     await tick();
 
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(sentFields(fetch, 1)).toEqual([["user[hide_comments]", "0"]]);
+    expect(sentFields(fetch, 1)).toEqual([["user[hide_comments]", "0"], ["user[hide_comments]", "1"]]);
+  });
+
+  it("skips the follow-up save when the latest value is the one just saved", async () => {
+    let finish: (value: unknown) => void;
+    const fetch = vi.fn()
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValue(jsonResponse(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    render();
+    await load();
+
+    toggle($id("hide")); // off
+    toggle($id("hide")); // on
+    toggle($id("hide")); // off, as sent
+
+    finish(jsonResponse(null, { status: 204 }));
+    await tick();
+    await tick();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("disables the Save button while saving, so repeated clicks send once", async () => {
+    let finish: (value: unknown) => void;
+    const fetch = vi.fn().mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetch);
+    render();
+    await load();
+
+    const button = $id<HTMLButtonElement>("avatar-save");
+    type($id("avatar-input"), "12345");
+    button.click();
+    expect(button.disabled).toBe(true);
+    button.click();
+    // Enter goes through the same queue
+    $id("avatar-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    finish(jsonResponse(null, { status: 204 }));
+    await tick();
+    await tick();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(true);
+  });
+
+  it("names the field in errors, unless the entry only has that field", async () => {
+    mockFetch(jsonResponse({ errors: { "blacklisted_tags": ["is too long"], "dmail_filter.words": ["is too long"], "base": ["Try again"] } }, { status: 422 }));
+    render();
+    await load();
+
+    type($id("blacklist-input"), "gore\nscat");
+    $id<HTMLButtonElement>("blacklist-save").click();
+    await tick();
+    expect($id("blacklist").getAttribute("data-status")).toBe("is too long; Dmail filter words is too long; Try again");
+  });
+
+  it("shows the Crop button once an avatar is saved, and hides it once removed", async () => {
+    mockFetch();
+    render();
+    await load();
+
+    type($id("avatar-input"), "12345");
+    $id<HTMLButtonElement>("avatar-save").click();
+    await tick();
+    expect($id("avatar-crop").hidden).toBe(false);
+    expect($id("avatar").classList.contains("with-buttons")).toBe(true);
+
+    type($id("avatar-input"), "");
+    $id<HTMLButtonElement>("avatar-save").click();
+    await tick();
+    expect($id("avatar-crop").hidden).toBe(true);
+    expect($id("avatar").classList.contains("with-buttons")).toBe(false);
   });
 
   it("enables an entry's Save button only when its text has changed", async () => {
