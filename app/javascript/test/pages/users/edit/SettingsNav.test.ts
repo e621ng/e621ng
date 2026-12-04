@@ -83,7 +83,7 @@ describe("SettingsNav", () => {
     const length = window.history.length;
 
     type("privacy");
-    expect(section("basic").hidden).toBe(false);
+    expect(section("basic").hidden).toBe(true); // No matching entries
     expect(section("advanced").hidden).toBe(false);
     expect(entry("Hide favorites").hidden).toBe(false);
     expect(entry("DMail filter").hidden).toBe(true);
@@ -94,6 +94,23 @@ describe("SettingsNav", () => {
     expect(noResults().hidden).toBe(true);
     expect(window.location.search).toBe("?find=privacy");
     expect(window.history.length).toBe(length);
+  });
+
+  it("hides section-level content in sections without matches", async () => {
+    render();
+    section("basic").insertAdjacentHTML("afterbegin", "<p class=\"notice\">Basic notice</p>");
+    section("advanced").insertAdjacentHTML("afterbegin", "<p class=\"notice\">Advanced notice</p>");
+    await load();
+
+    type("dmails");
+    const visible = Array.from(document.querySelectorAll<HTMLElement>(".notice"))
+      .filter((notice) => !notice.closest<HTMLElement>(".settings-section").hidden)
+      .map((notice) => notice.textContent);
+    expect(visible).toEqual(["Advanced notice"]);
+
+    type("");
+    expect(section("basic").hidden).toBe(false);
+    expect(section("advanced").hidden).toBe(true);
   });
 
   it("requires every term to match", async () => {

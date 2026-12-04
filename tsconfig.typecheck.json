@@ -5,6 +5,7 @@
   // files elsewhere stay explicit until their directory is fully migrated.
   "include": [
     "app/javascript/src/js/jquery-shims.d.ts",
+    "app/javascript/src/js/core/Theme.ts",
     "app/javascript/src/js/models/Favorite.ts",
     "app/javascript/src/js/models/Post.ts",
     "app/javascript/src/js/models/PostApproval.ts",
@@ -18,6 +19,7 @@
     "app/javascript/src/js/pages/uploads/new/**/*",
     "app/javascript/src/js/pages/post_replacements/new/**/*",
     "app/javascript/src/js/pages/pool-orders/**/*",
+    "app/javascript/src/js/pages/users/edit/**/*",
     "app/javascript/src/js/pages/posts/show/tag_editor.vue",
     "app/javascript/src/js/pages/posts/show/TagEditor.ts",
     "app/javascript/src/js/pages/posts/BulkActions.ts",

@@ -7,9 +7,10 @@
   [hidden] { display: none !important; }
 
   // Background and padding come from .settings-content
-  form.simple_form {
-    margin: unset;
+  form.simple_form { margin: unset; }
 
+  // Logged-out users get a plain <div> instead of the form
+  .settings-content {
     input[type="text"], input[type="number"], textarea, select {
       width: 100%;
       max-width: unset;
@@ -87,7 +88,9 @@
     margin: 0;
 
     a {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       padding: 0.5rem 0.75rem;
       border-radius: 0.25rem;
       font-size: 1rem;
@@ -98,6 +101,15 @@
         color: theme.color("text");
       }
     }
+  }
+
+  // Marks the sections stored in the browser
+  .settings-nav-device {
+    display: flex;
+    margin-left: auto;
+    color: theme.color("text-muted");
+
+    svg { width: 1rem; height: 1rem; }
   }
 
   .settings-nav-select {
@@ -126,6 +138,18 @@
   .settings-section {
     display: flex;
     flex-flow: column;
+  }
+
+  .settings-login-notice, .settings-device-notice {
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: 0.25rem;
+    background: theme.color("section");
+  }
+
+  .settings-device-notice {
+    color: theme.color("text-muted");
+    p + p { margin-top: 0.5rem; }
   }
 
   .settings-no-results {
@@ -164,6 +188,18 @@
       font-size: 0.85rem;
 
       label { font-weight: normal; }
+    }
+
+    // Set briefly by SettingsStatus after a change is saved
+    &[data-status] settings-head::after {
+      content: attr(data-status);
+      margin-left: 0.5em;
+      color: theme.color("text-muted");
+    }
+
+    select:disabled, button:disabled, input:disabled + label.st-toggle {
+      cursor: not-allowed;
+      opacity: 0.6;
     }
 
     settings-body {

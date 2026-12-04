@@ -9,7 +9,12 @@
 
       <ul class="settings-nav-list">
         <% settings_sections.each do |section| %>
-          <li><%= link_to section.label, "?tab=#{section.key}", data: { section: section.key }, aria: { current: section == active_section ? "true" : nil } %></li>
+          <li><%= link_to "?tab=#{section.key}", data: { section: section.key }, aria: { current: section == active_section ? "true" : nil } do %>
+            <%= section.label %>
+            <% if section.device? %>
+              <span class="settings-nav-device" title="Stored in this browser only"><%= svg_icon(:monitor_smartphone) %></span>
+            <% end %>
+          <% end %></li>
         <% end %>
       </ul>
 
@@ -21,16 +26,21 @@
       </form>
     </nav></div>
 
-    <%= custom_form_for @user, html: { class: "settings-content" } do |form| %>
-      <% settings_sections.each do |section| %>
-        <section class="settings-section" id="settings-<%= section.key %>" data-section="<%= section.key %>" <%= "hidden" unless section == active_section %>>
-          <%= render "users/partials/edit/#{section.key}", form: form %>
-        </section>
+    <% if CurrentUser.user.is_logged_in? %>
+      <%= custom_form_for @user, html: { class: "settings-content" } do |form| %>
+        <%= render "users/partials/edit/sections", form: form, active_section: active_section %>
+        <settings-submit>
+          <%= form.button :submit, "Save Settings" %>
+        </settings-submit>
       <% end %>
-      <p class="settings-no-results" hidden>No settings found.</p>
-      <settings-submit>
-        <%= form.button :submit, "Save Settings" %>
-      </settings-submit>
+    <% else %>
+      <div class="settings-content">
+        <p class="settings-login-notice">
+          You are not logged in. Only settings stored on this device are shown.
+          <%= link_to "Log in", safe_new_session_path %> to change your account settings.
+        </p>
+        <%= render "users/partials/edit/sections", form: nil, active_section: active_section %>
+      </div>
     <% end %>
   </div>
 </div></div>

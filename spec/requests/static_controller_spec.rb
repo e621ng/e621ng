@@ -15,9 +15,10 @@ RSpec.describe StaticController do
   end
 
   describe "GET /static/theme" do
-    it "returns 200" do
-      get theme_path
-      expect(response).to have_http_status(:ok)
+    it "redirects to the appearance settings" do
+      get "/static/theme"
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to("/users/settings?tab=appearance")
     end
   end
 

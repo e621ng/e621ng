@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 module UsersHelper
-  SettingsSection = Struct.new(:key, :label)
+  # Device sections are stored in the browser, and are the only ones shown to logged-out users.
+  SettingsSection = Struct.new(:key, :label, :device) do
+    def device? = device == true
+  end
 
-  # Order matters: the first section is the default. Each key renders users/partials/edit/_<key>.
+  # Order matters: the first visible section is the default. Each key renders users/partials/edit/_<key>.
   SETTINGS_SECTIONS = [
     SettingsSection.new("account", "Account"),
     SettingsSection.new("profile", "Profile"),
@@ -11,6 +14,8 @@ module UsersHelper
     SettingsSection.new("filtering", "Filtering"),
     SettingsSection.new("messages", "Messages"),
     SettingsSection.new("interface", "Interface"),
+    SettingsSection.new("appearance", "Appearance", true),
+    SettingsSection.new("device", "Device", true),
     SettingsSection.new("developer", "Developer"),
   ].freeze
 
@@ -23,12 +28,13 @@ module UsersHelper
   }.freeze
 
   def settings_sections
-    SETTINGS_SECTIONS
+    return SETTINGS_SECTIONS if CurrentUser.user.is_logged_in?
+    SETTINGS_SECTIONS.select(&:device?)
   end
 
   def active_settings_section(key)
     key = LEGACY_SETTINGS_SECTIONS.fetch(key, key)
-    SETTINGS_SECTIONS.find { |section| section.key == key } || SETTINGS_SECTIONS.first
+    settings_sections.find { |section| section.key == key } || settings_sections.first
   end
 
   def email_sig(user, purpose, expires = nil)

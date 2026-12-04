@@ -21,7 +21,7 @@
           v. <%= link_to GitHelper.version, GitHelper.version_url %>
         <% end %>
       </span>
-      <%= link_to "Themes / Gestures", theme_path %>
+      <%= link_to "Settings", settings_users_path %>
       <% if CurrentUser.user.enable_keyboard_navigation %>
         <%= link_to "Keyboard Shortcuts", keyboard_shortcuts_path %>
       <% end %>
