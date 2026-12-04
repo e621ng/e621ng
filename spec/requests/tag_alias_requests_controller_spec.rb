@@ -131,6 +131,41 @@ RSpec.describe TagAliasRequestsController do
   end
 
   # ---------------------------------------------------------------------------
+  # GET /tag_alias_request/check.json
+  # ---------------------------------------------------------------------------
+
+  describe "GET /tag_alias_request/check.json" do
+    let(:check_params) { { antecedent_name: "chk_ant", consequent_name: "chk_con" } }
+
+    it "returns 403 for anonymous" do
+      get check_tag_alias_request_path(format: :json), params: check_params
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns the dry-run result for a member without creating anything" do
+      sign_in_as member
+      expect { get check_tag_alias_request_path(format: :json), params: check_params }.not_to change(Tag, :count)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("antecedent_name" => "chk_ant", "consequent_name" => "chk_con", "errors" => [])
+      expect(response.parsed_body.keys).to include("antecedent", "consequent", "warnings", "related")
+    end
+
+    it "returns validation errors" do
+      sign_in_as member
+      get check_tag_alias_request_path(format: :json), params: { antecedent_name: "chk_same", consequent_name: "chk_same" }
+      expect(response.parsed_body["errors"]).to eq(["Pick two different tags"])
+    end
+
+    it "returns 403 for a member during lockdown" do
+      allow(Security::Lockdown).to receive(:aiburs_disabled?).and_return(true)
+      sign_in_as member
+      get check_tag_alias_request_path(format: :json), params: check_params
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # ensure_lockdown_disabled — cross-cutting lockdown behaviour
   # ---------------------------------------------------------------------------
 

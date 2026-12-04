@@ -1,0 +1,16 @@
+<%# locals: (object_name:, url:, check_url:, kind:, antecedent:, consequent:) %>
+<%= custom_form_for(object_name, url: url, html: { class: "tag-request-form", data: { check_url: check_url, kind: kind } }) do |f| %>
+  <div class="tag-request-tags">
+    <%= f.input :antecedent_name, label: antecedent[:label], hint: antecedent[:hint], autocomplete: "tag", input_html: { spellcheck: false, autocapitalize: "none" } %>
+    <%= f.input :consequent_name, label: consequent[:label], hint: consequent[:hint], autocomplete: "tag", input_html: { spellcheck: false, autocapitalize: "none" } %>
+    <button type="button" class="st-button tag-request-swap" hidden>Swap tags</button>
+  </div>
+
+  <div class="tag-request-preview" aria-live="polite" hidden></div>
+
+  <%= f.input :reason, as: :dtext, limit: Danbooru.config.forum_post_max_size, hint: "Explain why this #{kind} is needed. Links to example posts or wiki pages make the request much easier to review." %>
+  <% if CurrentUser.is_admin? %>
+    <%= f.input :skip_forum, as: :boolean, label: "Skip forum topic creation" %>
+  <% end %>
+  <%= f.button :submit, "Submit request" %>
+<% end %>

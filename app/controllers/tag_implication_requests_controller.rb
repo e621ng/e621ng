@@ -7,6 +7,10 @@ class TagImplicationRequestsController < ApplicationController
   def new
   end
 
+  def check
+    render json: TagRelationshipRequestCheck.new(TagImplication, params[:antecedent_name], params[:consequent_name])
+  end
+
   def create
     @tag_implication_request = TagImplicationRequest.new(tir_params)
     @tag_implication_request.create

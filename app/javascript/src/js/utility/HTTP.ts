@@ -3,6 +3,7 @@ export interface HTTPOptions {
   params?: Record<string, string | number | undefined | null>;
   body?: FormData | URLSearchParams | string;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 }
 
 /**
@@ -23,11 +24,12 @@ export default class HTTP {
       headers,
       credentials: "same-origin", // Match jQuery XHR (withCredentials:false)
       body: opts.body,
+      signal: opts.signal,
     });
   }
 
-  static get (url: string, params?: HTTPOptions["params"]): Promise<Response> {
-    return HTTP.request(url, { method: "GET", params });
+  static get (url: string, params?: HTTPOptions["params"], signal?: AbortSignal): Promise<Response> {
+    return HTTP.request(url, { method: "GET", params, signal });
   }
 
   static async getJSON<T = any> (url: string, params?: HTTPOptions["params"]): Promise<T> {
