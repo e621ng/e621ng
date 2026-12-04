@@ -123,6 +123,65 @@ describe("ShortcutSettings", () => {
     expect(rebind("downvote", 0).textContent).toBe("...");
   });
 
+  it("abandons a pending rebind when focus moves into a text field", async () => {
+    render();
+    await load();
+
+    rebind("upvote", 0).click();
+    document.querySelector<HTMLInputElement>("input[name=find]").focus();
+    expect(rebind("upvote", 0).textContent).toBe("Z");
+    expect(rebind("upvote", 0).dataset.ready).toBeUndefined();
+
+    press("H");
+    releaseAll();
+    expect(rebind("upvote", 0).textContent).toBe("Z");
+    expect(localStorage.getItem("e6.htk.upvote")).toBeNull();
+  });
+
+  it("ignores keys typed into a text field while a rebind is pending", async () => {
+    render();
+    await load();
+
+    // Focused without a focusin reaching the page, e.g. by a script
+    const input = document.querySelector<HTMLInputElement>("input[name=find]");
+    rebind("upvote", 0).click();
+    vi.spyOn(document, "activeElement", "get").mockReturnValue(input);
+
+    press("H");
+    releaseAll();
+    expect(rebind("upvote", 0).textContent).toBe("...");
+    expect(localStorage.getItem("e6.htk.upvote")).toBeNull();
+  });
+
+  it("stops listening when the action is reset during a pending rebind", async () => {
+    render();
+    await load();
+
+    rebind("upvote", 0).click();
+    resetButton("upvote").click();
+    expect(rebind("upvote", 0).textContent).toBe("Z");
+
+    press("H");
+    releaseAll();
+    expect(rebind("upvote", 0).textContent).toBe("Z");
+    expect(localStorage.getItem("e6.htk.upvote")).toBeNull();
+    expect(keys("upvote").dataset.default).toBe("true");
+  });
+
+  it("keeps waiting when the window loses focus before a key is pressed", async () => {
+    render();
+    await load();
+
+    rebind("upvote", 0).click();
+    releaseAll(); // Hotkeys fires this on window blur
+    expect(rebind("upvote", 0).textContent).toBe("...");
+    expect(localStorage.getItem("e6.htk.upvote")).toBeNull();
+
+    press("H");
+    releaseAll();
+    expect(localStorage.getItem("e6.htk.upvote")).toBe("H");
+  });
+
   it("resets a binding to its default", async () => {
     localStorage.setItem("e6.htk.upvote", "Shift+U");
     render();

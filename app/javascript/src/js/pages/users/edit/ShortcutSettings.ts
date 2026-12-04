@@ -134,6 +134,12 @@ export default class ShortcutSettings {
       if (button.classList.contains("hotkey-rebind")) this.startRebind(button);
       else this.reset(button.dataset.action as Types.HotkeyAction);
     });
+
+    // Moving focus elsewhere (e.g. into a text field) abandons a pending rebind
+    document.addEventListener("focusin", (event) => {
+      const pending = this.pendingButton();
+      if (pending && event.target !== pending) this.cancelPending();
+    });
   }
 
 
@@ -204,12 +210,9 @@ export default class ShortcutSettings {
 
   /** Waits for a key combination, and saves it once every key is released. */
   private startRebind (button: HTMLButtonElement): void {
-    // Only one rebind at a time: cancel any other, restoring its previous value
-    const $document = $(document);
-    $document.off("e6.hotkeys.keyup.bind e6.hotkeys.keydown.bind");
-    for (const pending of this.wrapper.querySelectorAll<HTMLButtonElement>("button[data-ready]"))
-      this.endRebind(pending, pending.dataset.old ?? "");
+    this.cancelPending(); // Only one rebind at a time
 
+    const $document = $(document);
     const action = button.dataset.action as Types.HotkeyAction;
     button.dataset.old = button.textContent ?? "";
     button.dataset.ready = "true";
@@ -218,6 +221,7 @@ export default class ShortcutSettings {
     // Hotkeys fires these with jQuery's trigger, so they need jQuery listeners
     let binding = "";
     $document.on("e6.hotkeys.keydown.bind", (_event, keys: Set<string>) => {
+      if (ShortcutSettings.isTyping()) return;
       if ([...keys].some((key) => ShortcutSettings.AbortKeys.includes(key))) {
         $document.off("e6.hotkeys.keyup.bind e6.hotkeys.keydown.bind");
         this.endRebind(button, "");
@@ -230,12 +234,31 @@ export default class ShortcutSettings {
     });
 
     $document.on("e6.hotkeys.keyup.bind", (_event, keys: Set<string>) => {
+      if (ShortcutSettings.isTyping()) return;
       if (keys.size !== 0) return;
+      // Hotkeys also fires an empty keyup when the window loses focus, before any key was pressed
+      if (!binding) return;
 
       $document.off("e6.hotkeys.keyup.bind e6.hotkeys.keydown.bind");
       this.endRebind(button, binding);
       this.save(action);
     });
+  }
+
+  private pendingButton (): HTMLButtonElement | null {
+    return this.wrapper.querySelector<HTMLButtonElement>("button.hotkey-rebind[data-ready]");
+  }
+
+  /** Stops listening for a rebind, and restores the previous value of the pending button, if any. */
+  private cancelPending (): void {
+    $(document).off("e6.hotkeys.keyup.bind e6.hotkeys.keydown.bind");
+    const pending = this.pendingButton();
+    if (pending) this.endRebind(pending, pending.dataset.old ?? "");
+  }
+
+  // Hotkeys reports keys typed into text fields too
+  private static isTyping (): boolean {
+    return document.activeElement?.matches("input, textarea, select, [contenteditable]") ?? false;
   }
 
   private endRebind (button: HTMLButtonElement, value: string): void {
@@ -259,6 +282,7 @@ export default class ShortcutSettings {
 
   private reset (action: Types.HotkeyAction): void {
     if (!(action in HotkeysConfig.Defaults)) return;
+    this.cancelPending();
 
     HotkeysConfig.Keys[action] = HotkeysConfig.Defaults[action];
     Hotkeys.rebuildKeyIndexes();
