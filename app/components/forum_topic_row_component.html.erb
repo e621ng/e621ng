@@ -2,6 +2,9 @@
   <%= tag.div(class: "forum-topic-item-status", title: ("Unread" if unread?)) %>
   <div class="forum-topic-item-main">
     <div class="forum-topic-item-title">
+      <% if pinned %><span class="forum-topic-pinned">
+        <%= svg_icon(:pin, width: 16, height: 16) %>
+      </span><% end %>
       <%= link_to topic.title, forum_topic_path(topic), class: "forum-topic-item-link" %>
       <% if topic.is_locked? %><span class="forum-topic-badge">Locked</span><% end %>
       <% if topic.is_hidden? %><span class="forum-topic-badge">Hidden</span><% end %>

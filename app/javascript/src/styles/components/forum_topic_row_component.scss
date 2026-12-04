@@ -49,6 +49,17 @@
       font-size: 110%;
     }
 
+    .forum-topic-pinned {
+      vertical-align: middle;
+      svg {
+        transform: rotate(45deg);
+        color: theme.color("link-active");
+        width: 16px;
+        height: 16px;
+        margin: -2px;
+      }
+    }
+
     .forum-topic-item-details {
       display: flex;
       gap: 0.35rem;
@@ -118,16 +129,5 @@
 
 // Sticky topic row styles
 .forum-topic-item.pinned {
-  background: linear-gradient(
-      135deg,
-      transparent 0%,
-      theme.color("section") 100px,
-      theme.color("section") 100%
-    ), repeating-linear-gradient(
-      -55deg,
-      theme.color("section"),
-      theme.color("section") 10px,
-      theme.color("section-darken-5") 10px,
-      theme.color("section-darken-5") 20px
-    );
+  background: linear-gradient(90deg, var(--color-section-darken-5) 0%, var(--color-section) 30rem);
 }
