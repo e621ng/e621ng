@@ -10,18 +10,28 @@
       <% end %>
     </div>
     <div class="forum-topic-item-details">
-      <%= helpers.link_to_user(topic.creator) %> · <%= helpers.time_ago_in_words_tagged(topic.created_at, compact: true) %>
+      <span class="forum-topic-item-replies" title="Replies">
+        <%= svg_icon(:message_square, width: 14, height: 14) %>
+        <%= number_with_delimiter(reply_count) %>
+      </span>
+      <%= helpers.link_to_user(topic.updater) %>
+      <span class="forum-topic-item-details-separator">
+        <% if reply_count > 0 %>
+          responded
+        <% else %>
+          posted
+        <% end %>
+      </span>
+      <%= helpers.time_ago_in_words_tagged(topic.updated_at, compact: true) %>
     </div>
   </div>
   <div class="forum-topic-item-meta">
-    <span class="forum-topic-item-replies" title="Replies">
-      <%= svg_icon(:message_square, width: 14, height: 14) %>
-      <%= number_with_delimiter(reply_count) %>
-    </span>
     <span class="forum-topic-item-activity">
-      <%= helpers.link_to_user(topic.updater) %>
+      <%= helpers.link_to_user(topic.creator) %>
       <span class="forum-topic-item-activity-separator">·</span>
-      <%= helpers.time_ago_in_words_tagged(topic.updated_at, compact: true) %>
+      <span class="forum-topic-item-created">
+        created <%= helpers.time_ago_in_words_tagged(topic.created_at, compact: true) %>
+      </span>
     </span>
   </div>
 </div>
