@@ -1,0 +1,16 @@
+# Grype config for the production image scans (3-publish.yml, image-scan.yml).
+#
+# Accepted exceptions: one entry per finding, each with a reason and the date
+# to revisit it. Pin package.version so the exception lapses on upgrade.
+
+ignore:
+  # ffmpeg criticals fixed only in 9.1; no 8.1.x static build carries them.
+  # The 8 -> 9 upgrade needs its own transcode testing. Revisit 2026-12-18.
+  - vulnerability: CVE-2026-135736
+    package:
+      name: ffmpeg
+      version: 8.1.2
+  - vulnerability: CVE-2026-135743
+    package:
+      name: ffmpeg
+      version: 8.1.2
