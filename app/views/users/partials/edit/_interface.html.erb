@@ -1,7 +1,7 @@
 <!-- General -->
 <settings-group name="general">General</settings-group>
 
-<settings-entry group="general" search="user account time zone timezone dates">
+<settings-entry autosave group="general" search="user account time zone timezone dates">
   <settings-head>Time Zone</settings-head>
   <settings-body>
     <%= form.input_field :time_zone,
@@ -15,7 +15,7 @@
 <!-- Input -->
 <settings-group name="input">Input</settings-group>
 
-<settings-entry group="input" class="inline" search="auto complete autocomplete suggestions enable disable">
+<settings-entry autosave group="input" class="inline" search="auto complete autocomplete suggestions enable disable">
   <settings-head>Enable Auto Complete</settings-head>
   <settings-body>
     <%= form.input_field :enable_auto_complete, as: :boolean, class: "st-toggle" %>
@@ -30,7 +30,7 @@
 <!-- Mobile -->
 <settings-group name="mobile">Mobile / Tablet</settings-group>
 
-<settings-entry group="mobile" class="inline" search="enable disable responsive mode mobile tablet layout">
+<settings-entry autosave group="mobile" class="inline" search="enable disable responsive mode mobile tablet layout">
   <settings-head>Disable Responsive Mode</settings-head>
   <settings-body>
     <%= form.input_field :disable_responsive_mode, as: :boolean, class: "st-toggle" %>

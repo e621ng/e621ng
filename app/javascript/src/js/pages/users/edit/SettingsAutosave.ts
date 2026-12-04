@@ -1,0 +1,210 @@
+import HTTP from "@/utility/HTTP";
+
+import SettingsStatus from "./SettingsStatus";
+
+type Snapshot = [string, string][];
+
+interface EntryState {
+  snapshot: Snapshot;
+  saving: boolean;
+  pending: boolean;
+}
+
+/**
+ * Saves account settings one entry at a time.
+ * Entries marked `autosave` save on change; long-form entries have their own Save button.
+ * Without this module, the page falls back to submitting the whole form with the global Save button.
+ */
+export default class SettingsAutosave {
+
+  /* ============================== */
+  /* ===== Singleton pattern ====== */
+  /* ============================== */
+
+  private static _instance: SettingsAutosave | null = null;
+  public static get instance (): SettingsAutosave {
+    if (!SettingsAutosave._instance)
+      SettingsAutosave._instance = new SettingsAutosave();
+    return SettingsAutosave._instance;
+  }
+
+
+  /* ============================== */
+  /* ======= Initialization ======= */
+  /* ============================== */
+
+  private readonly form: HTMLFormElement | null;
+  private readonly url: string = "";
+  private readonly states = new Map<HTMLElement, EntryState>();
+
+  private constructor () {
+    if (SettingsAutosave._instance)
+      throw new Error("SettingsAutosave is a singleton class. Use SettingsAutosave.instance to access the instance.");
+
+    // Logged-out users have no settings form
+    this.form = document.querySelector<HTMLFormElement>("form.settings-content");
+    if (!this.form) return;
+
+    const action = new URL(this.form.action, window.location.href);
+    this.url = action.pathname + ".json";
+
+    for (const entry of this.form.querySelectorAll<HTMLElement>("settings-entry[autosave]"))
+      this.track(entry);
+    for (const button of this.form.querySelectorAll<HTMLButtonElement>("button[data-settings-save]")) {
+      const entry = button.closest<HTMLElement>("settings-entry");
+      if (!entry) continue;
+      this.track(entry);
+      button.disabled = true;
+    }
+
+    this.form.addEventListener("change", (event) => this.handleChange(event));
+    this.form.addEventListener("input", (event) => this.updateSaveButton(this.entryOf(event.target)));
+    this.form.addEventListener("submit", (event) => this.handleSubmit(event));
+    this.form.addEventListener("keydown", (event) => this.handleEnter(event));
+    window.addEventListener("beforeunload", (event) => {
+      if (!this.hasUnsavedText()) return;
+      event.preventDefault();
+      event.returnValue = ""; // Required by older browsers
+    });
+
+    // Last: hides the global Save button, so it stays visible if anything above failed
+    this.form.dataset.autosave = "ready";
+  }
+
+
+  /* ============================== */
+  /* ========== Saving ============ */
+  /* ============================== */
+
+  /** Saves every named control in the entry. Only one request per entry runs at a time. */
+  public async saveEntry (entry: HTMLElement): Promise<void> {
+    const state = this.states.get(entry);
+    if (!state) return;
+    if (state.saving) {
+      state.pending = true;
+      return;
+    }
+
+    state.saving = true;
+    state.pending = false;
+    SettingsStatus.show(entry, "Saving…");
+
+    const values = this.valuesOf(entry);
+    const body = new FormData();
+    for (const [name, value] of values) body.append(name, value);
+
+    let error: string | null = null;
+    try {
+      const response = await HTTP.request(this.url, { method: "PATCH", body, headers: { Accept: "application/json" } });
+      if (!response.ok) error = await HTTP.errorMessage(response, "Failed to save");
+    } catch {
+      error = "Failed to save. Check your connection.";
+    }
+    state.saving = false;
+
+    if (error) {
+      state.pending = false;
+      if (entry.hasAttribute("autosave")) this.restore(entry, state.snapshot);
+      SettingsStatus.show(entry, error, { error: true });
+      this.updateSaveButton(entry);
+      return;
+    }
+
+    state.snapshot = values;
+    if (state.pending) {
+      void this.saveEntry(entry);
+      return;
+    }
+    SettingsStatus.flash(entry);
+    this.updateSaveButton(entry);
+  }
+
+
+  /* ============================== */
+  /* ========== Events ============ */
+  /* ============================== */
+
+  private handleChange (event: Event): void {
+    const entry = this.entryOf(event.target);
+    if (!entry) return;
+
+    // A text field saved with Enter still fires a change on blur
+    if (entry.hasAttribute("autosave")) {
+      if (this.isDirty(entry) || this.states.get(entry)?.saving) void this.saveEntry(entry);
+    } else this.updateSaveButton(entry);
+  }
+
+  // The settings form must only be submitted by the global Save button, which is hidden once this has loaded
+  private handleSubmit (event: SubmitEvent): void {
+    const submitter = event.submitter as HTMLElement | null;
+    if (submitter && !submitter.closest("settings-entry")) return;
+
+    event.preventDefault();
+    const entry = this.entryOf(submitter);
+    if (entry && this.isDirty(entry)) void this.saveEntry(entry);
+  }
+
+  // Enter in a text field would submit the form with its first submit button, which belongs to some other entry
+  private handleEnter (event: KeyboardEvent): void {
+    if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+    const entry = this.entryOf(event.target);
+    if (!entry) return;
+
+    event.preventDefault();
+    if (this.isDirty(entry)) void this.saveEntry(entry);
+  }
+
+
+  /* ============================== */
+  /* ========== Helpers =========== */
+  /* ============================== */
+
+  private track (entry: HTMLElement): void {
+    this.states.set(entry, { snapshot: this.valuesOf(entry), saving: false, pending: false });
+  }
+
+  private entryOf (target: EventTarget | null): HTMLElement | null {
+    if (!(target instanceof Element)) return null;
+    const entry = target.closest<HTMLElement>("settings-entry");
+    return entry && this.states.has(entry) ? entry : null;
+  }
+
+  /** The entry's part of the form data: includes Rails' hidden checkbox fields, skips disabled controls. */
+  private valuesOf (entry: HTMLElement): Snapshot {
+    const names = new Set<string>();
+    for (const control of entry.querySelectorAll<HTMLInputElement>("input[name], select[name], textarea[name]"))
+      names.add(control.name);
+
+    const values: Snapshot = [];
+    for (const [name, value] of new FormData(this.form))
+      if (names.has(name) && typeof value === "string") values.push([name, value]);
+    return values;
+  }
+
+  private isDirty (entry: HTMLElement): boolean {
+    const state = this.states.get(entry);
+    return !!state && JSON.stringify(this.valuesOf(entry)) !== JSON.stringify(state.snapshot);
+  }
+
+  /** Puts the controls back to the last saved values. */
+  private restore (entry: HTMLElement, snapshot: Snapshot): void {
+    for (const control of entry.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input[name], select[name], textarea[name]")) {
+      const saved = snapshot.filter(([name]) => name === control.name).map(([, value]) => value);
+      if (control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio"))
+        control.checked = saved.includes(control.value);
+      else if (!(control instanceof HTMLInputElement && control.type === "hidden") && saved.length > 0)
+        control.value = saved[saved.length - 1];
+    }
+  }
+
+  private updateSaveButton (entry: HTMLElement | null): void {
+    const button = entry?.querySelector<HTMLButtonElement>("button[data-settings-save]");
+    if (button) button.disabled = !this.isDirty(entry);
+  }
+
+  private hasUnsavedText (): boolean {
+    for (const entry of this.states.keys())
+      if (entry.isConnected && !entry.hasAttribute("autosave") && this.isDirty(entry)) return true;
+    return false;
+  }
+}

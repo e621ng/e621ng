@@ -191,11 +191,21 @@
       label { font-weight: normal; }
     }
 
-    // Set briefly by SettingsStatus after a change is saved
+    // Set by SettingsStatus while saving, after a change is saved, or on errors
     &[data-status] settings-head::after {
       content: attr(data-status);
       margin-left: 0.5em;
       color: theme.color("text-muted");
+    }
+    &[data-status-error] settings-head::after {
+      color: palette.color("text-red");
+      font-weight: bold;
+    }
+
+    // Per-entry Save button for long-form fields, on its own row
+    settings-save {
+      grid-column: 1 / -1;
+      justify-self: end;
     }
 
     select:disabled, button:disabled, input:disabled + label.st-toggle {
@@ -291,6 +301,9 @@
       }
     }
   }
+
+  // Hidden once SettingsAutosave has loaded; without it, this saves the whole form
+  form.settings-content[data-autosave="ready"] settings-submit { display: none; }
 
   settings-submit {
     position: sticky;
