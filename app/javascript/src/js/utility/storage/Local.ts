@@ -54,6 +54,7 @@ class LStorage extends StorageObject {
     NewsID: 0,
     Events: true,
     TimeSwitch: false,
+    Hotkeys: false, // Logged-out users only; logged-in users use the account setting
   };
 
   // Site themes and other visual options
@@ -268,6 +269,7 @@ const StorageKeys: StorageConfig<LStorage> = {
     NewsID: "hide_news_notice",
     Events: "e6.events",
     TimeSwitch: "e6.timeswitch",
+    Hotkeys: "e6.hotkeys",
   },
 
   "Theme": {

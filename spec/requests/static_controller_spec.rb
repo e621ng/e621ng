@@ -23,9 +23,10 @@ RSpec.describe StaticController do
   end
 
   describe "GET /static/keyboard_shortcuts" do
-    it "returns 200" do
-      get keyboard_shortcuts_path
-      expect(response).to have_http_status(:ok)
+    it "redirects to the keyboard shortcut settings" do
+      get "/static/keyboard_shortcuts"
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to("/users/settings?tab=shortcuts")
     end
   end
 

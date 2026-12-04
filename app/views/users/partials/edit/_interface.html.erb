@@ -15,17 +15,6 @@
 <!-- Input -->
 <settings-group name="input">Input</settings-group>
 
-<settings-entry group="input" class="inline" search="keyboard hotkeys shortcut navigation enable disable">
-  <settings-head>Enable Keyboard Shortcuts</settings-head>
-  <settings-body>
-    <%= form.input_field :enable_keyboard_navigation, as: :boolean, class: "st-toggle" %>
-    <%= form.label :enable_keyboard_navigation, "!", class: "st-toggle", role: "switch" %>
-  </settings-body>
-  <settings-hint>
-    The full list of shortcuts is available <%= link_to "here", keyboard_shortcuts_path %>.
-  </settings-hint>
-</settings-entry>
-
 <settings-entry group="input" class="inline" search="auto complete autocomplete suggestions enable disable">
   <settings-head>Enable Auto Complete</settings-head>
   <settings-body>

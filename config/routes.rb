@@ -646,7 +646,7 @@ Rails.application.routes.draw do
   get "/wiki/history/:title" => redirect("/wiki_page_versions?title=%{title}")
 
   # Static controller routes
-  get "/static/keyboard_shortcuts" => "static#keyboard_shortcuts", :as => "keyboard_shortcuts"
+  get "/static/keyboard_shortcuts" => redirect("/users/settings?tab=shortcuts", status: 301)
   get "/static/site_map" => "static#site_map", :as => "site_map"
   get "/static/privacy" => "static#privacy", as: "privacy_policy"
   get "/static/privacy/discordbot" => "static#privacy_discordbot", as: "privacy_discordbot"
