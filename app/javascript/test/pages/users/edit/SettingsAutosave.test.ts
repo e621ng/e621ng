@@ -229,6 +229,58 @@ describe("SettingsAutosave", () => {
     expect(leave()).toBe(true);
   });
 
+  // Firefox restores typed form state on reload, before module scripts run
+  describe("with form state restored by the browser", () => {
+    it("treats restored text as unsaved", async () => {
+      const fetch = mockFetch();
+      render();
+      $id<HTMLTextAreaElement>("blacklist-input").value = "gore\nscat";
+      await load();
+
+      expect($id<HTMLButtonElement>("blacklist-save").disabled).toBe(false);
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+
+      $id<HTMLButtonElement>("blacklist-save").click();
+      await tick();
+      expect(sentFields(fetch)).toEqual([["user[blacklisted_tags]", "gore\nscat"]]);
+    });
+
+    it("puts restored autosave controls back to the saved values, without saving them", async () => {
+      const fetch = mockFetch();
+      render();
+      $id<HTMLInputElement>("hide").checked = false;
+      $id<HTMLSelectElement>("per").value = "25";
+      await load();
+
+      expect($id<HTMLInputElement>("hide").checked).toBe(true);
+      expect($id<HTMLSelectElement>("per").value).toBe("75");
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("saves a toggle changed after a restore against the server value", async () => {
+      const fetch = mockFetch();
+      render();
+      $id<HTMLInputElement>("hide").checked = false;
+      await load();
+
+      toggle($id("hide")); // Back to the restored, unsaved state: a real change
+      await tick();
+      expect(sentFields(fetch)).toEqual([["user[hide_comments]", "0"]]);
+    });
+
+    it("does not mistake CRLF line breaks in the rendered text for a change", async () => {
+      render();
+      const textarea = $id<HTMLTextAreaElement>("blacklist-input");
+      textarea.textContent = "gore\r\nscat";
+      textarea.value = "gore\nscat"; // What browsers expose for that text
+      await load();
+
+      expect($id<HTMLButtonElement>("blacklist-save").disabled).toBe(true);
+    });
+  });
+
   it("never sends device settings or form plumbing", async () => {
     const fetch = mockFetch();
     render();

@@ -48,13 +48,18 @@ export default class SettingsAutosave {
     const action = new URL(this.form.action, window.location.href);
     this.url = action.pathname + ".json";
 
-    for (const entry of this.form.querySelectorAll<HTMLElement>("settings-entry[autosave]"))
+    // Browsers can restore form state from before a reload before this runs, so the saved
+    // values come from the server-rendered markup rather than the controls' current state.
+    for (const entry of this.form.querySelectorAll<HTMLElement>("settings-entry[autosave]")) {
       this.track(entry);
+      // A restored autosave control holds a change that was never saved: show what the server has
+      if (this.isDirty(entry)) this.restore(entry, this.states.get(entry).snapshot);
+    }
     for (const button of this.form.querySelectorAll<HTMLButtonElement>("button[data-settings-save]")) {
       const entry = button.closest<HTMLElement>("settings-entry");
       if (!entry) continue;
       this.track(entry);
-      button.disabled = true;
+      this.updateSaveButton(entry); // Restored text stays, as unsaved
     }
 
     this.form.addEventListener("change", (event) => this.handleChange(event));
@@ -160,7 +165,7 @@ export default class SettingsAutosave {
   /* ============================== */
 
   private track (entry: HTMLElement): void {
-    this.states.set(entry, { snapshot: this.valuesOf(entry), saving: false, pending: false });
+    this.states.set(entry, { snapshot: this.defaultValuesOf(entry), saving: false, pending: false });
   }
 
   private entryOf (target: EventTarget | null): HTMLElement | null {
@@ -178,6 +183,28 @@ export default class SettingsAutosave {
     const values: Snapshot = [];
     for (const [name, value] of new FormData(this.form))
       if (names.has(name) && typeof value === "string") values.push([name, value]);
+    return values;
+  }
+
+  /** Same shape as valuesOf, but from the values the page was rendered with. */
+  private defaultValuesOf (entry: HTMLElement): Snapshot {
+    const values: Snapshot = [];
+    for (const control of entry.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input[name], select[name], textarea[name]")) {
+      if (control.disabled) continue;
+
+      if (control instanceof HTMLSelectElement) {
+        const options = Array.from(control.options);
+        const selected = options.filter((option) => option.defaultSelected);
+        // Without a selected attribute, a single select falls back to its first option
+        if (selected.length === 0 && !control.multiple && options.length > 0) selected.push(options[0]);
+        for (const option of selected) values.push([control.name, option.value]);
+      } else if (control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio")) {
+        if (control.defaultChecked) values.push([control.name, control.value]);
+      } else if (control instanceof HTMLTextAreaElement) {
+        // defaultValue is the raw text; value (and so FormData) normalizes line breaks to \n
+        values.push([control.name, control.defaultValue.replace(/\r\n?/g, "\n")]);
+      } else values.push([control.name, control.defaultValue]);
+    }
     return values;
   }
 
