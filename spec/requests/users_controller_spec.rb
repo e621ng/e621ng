@@ -271,7 +271,7 @@ RSpec.describe UsersController do
 
     it "renders every section with only the first one visible" do
       doc = settings_page
-      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface appearance device developer])
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface appearance device shortcuts developer])
       expect(visible_sections(doc)).to eq(%w[account])
     end
 
@@ -300,13 +300,21 @@ RSpec.describe UsersController do
     it "keeps the navigation outside the settings form" do
       doc = settings_page
       expect(doc.at_css("form.settings-content .settings-nav")).to be_nil
-      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(9)
+      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(10)
     end
 
     it "marks the device sections in the navigation" do
       doc = settings_page
       device = doc.css(".settings-nav-list a:has(.settings-nav-device)").pluck("data-section")
-      expect(device).to eq(%w[appearance device])
+      expect(device).to eq(%w[appearance device shortcuts])
+    end
+
+    it "puts the account keyboard shortcut toggle in the shortcuts section" do
+      doc = settings_page
+      expect(doc.at_css("#settings-shortcuts input[name='user[enable_keyboard_navigation]']")).to be_present
+      expect(doc.at_css("#settings-interface input[name='user[enable_keyboard_navigation]']")).to be_nil
+      expect(doc.at_css("#settings-shortcuts [data-local-setting='Site.Hotkeys']")).to be_nil
+      expect(doc.at_css("#settings-shortcuts [data-shortcut-settings]")).to be_present
     end
 
     it "renders device settings without names, so the form never submits them" do
@@ -326,7 +334,7 @@ RSpec.describe UsersController do
     it "renders only the device sections, without the settings form" do
       doc = settings_page
       expect(response).to have_http_status(:ok)
-      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[appearance device])
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[appearance device shortcuts])
       expect(doc.css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[appearance])
       expect(doc.at_css("form.settings-content")).to be_nil
       expect(doc.at_css("settings-submit")).to be_nil
@@ -343,6 +351,13 @@ RSpec.describe UsersController do
 
     it "shows the device section when asked" do
       expect(settings_page(tab: "device").css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[device])
+    end
+
+    it "offers a browser-stored keyboard shortcut toggle" do
+      doc = settings_page(tab: "shortcuts")
+      expect(doc.css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[shortcuts])
+      expect(doc.at_css("#settings-shortcuts [data-local-setting='Site.Hotkeys']")).to be_present
+      expect(doc.css("#settings-shortcuts [name^='user[']")).to be_empty
     end
   end
 

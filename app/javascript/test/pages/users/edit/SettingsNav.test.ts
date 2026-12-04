@@ -113,6 +113,29 @@ describe("SettingsNav", () => {
     expect(section("advanced").hidden).toBe(true);
   });
 
+  it("re-applies the search to entries added after boot", async () => {
+    render({ find: "shortcut" });
+    const nav = await load();
+    expect(noResults().hidden).toBe(false);
+
+    const late = "<settings-group name=\"keys\">Keys</settings-group><settings-entry group=\"keys\" search=\"keyboard shortcut\">Late entry</settings-entry>";
+    section("advanced").insertAdjacentHTML("beforeend", late);
+    nav.refresh();
+
+    expect(entry("Late entry").hidden).toBe(false);
+    expect(section("advanced").hidden).toBe(false);
+    expect(noResults().hidden).toBe(true);
+  });
+
+  it("shows the active section on refresh without a search", async () => {
+    render({ active: "advanced" });
+    const nav = await load();
+
+    nav.refresh();
+    expect(section("advanced").hidden).toBe(false);
+    expect(section("basic").hidden).toBe(true);
+  });
+
   it("requires every term to match", async () => {
     render();
     await load();

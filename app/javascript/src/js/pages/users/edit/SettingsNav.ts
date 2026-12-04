@@ -93,6 +93,13 @@ export default class SettingsNav {
     return true;
   }
 
+  /** Re-applies the current search, e.g. after entries were added to the page. */
+  public refresh (): void {
+    const query = this.search?.value.trim() ?? "";
+    if (query) this.filter(query);
+    else this.show(this.active);
+  }
+
   /** Shows the entries matching every term in the query, across all sections. An empty query shows the active section. */
   public filter (query: string): void {
     const terms = query.toLowerCase().split(" ").filter(Boolean);

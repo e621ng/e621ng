@@ -13,7 +13,7 @@ require "rails_helper"
 # the value. sanitize_cookies scrubs the decoded jar to close that gap.
 RSpec.describe "Cookie sanitization" do
   # Anonymous, HTML, renders the default layout (and thus disable_mobile_mode?).
-  let(:path) { keyboard_shortcuts_path }
+  let(:path) { furid_path }
 
   it "renders without crashing when a cookie decodes to invalid UTF-8" do
     get path, headers: { "HTTP_COOKIE" => "nmm=%FF" }

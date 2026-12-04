@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Region notice" do
-  let(:path) { keyboard_shortcuts_path }
+  let(:path) { furid_path }
   let(:tos_cookie) { "tos_accepted=#{Setting.tos_version}" }
 
   def visit(country: nil, cookies: [tos_cookie], params: {})

@@ -16,6 +16,7 @@ module UsersHelper
     SettingsSection.new("interface", "Interface"),
     SettingsSection.new("appearance", "Appearance", true),
     SettingsSection.new("device", "Device", true),
+    SettingsSection.new("shortcuts", "Keyboard Shortcuts", true),
     SettingsSection.new("developer", "Developer"),
   ].freeze
 

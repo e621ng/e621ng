@@ -1,6 +1,7 @@
 import HotkeysConfig from "@/core/hotkeys/HotkeysConfig";
 import * as Types from "@/core/hotkeys/Types";
 import CurrentUser from "@/models/CurrentUser";
+import LStorage from "@/utility/storage/Local";
 import TextUtils from "@/utility/TextUtils";
 
 class Hotkeys {
@@ -164,7 +165,7 @@ class Hotkeys {
       $document.trigger("e6.hotkeys.keydown", [this.heldKeys]);
       if (this.debug) console.log("Key Down:", key, keybindString);
 
-      if (!CurrentUser.settings.hotkeys) return; // User has disabled hotkeys
+      if (!userEnabled()) return; // User has disabled hotkeys
       if (!this.enabled) return; // Global hotkey toggle
       if (isInputFocused()) return; // Input or Textarea focused
 
@@ -213,6 +214,11 @@ class Hotkeys {
     });
 
 
+    // Logged-out users have no account setting, so theirs is stored in the browser
+    function userEnabled () {
+      if (CurrentUser.is.anonymous) return LStorage.Site.Hotkeys;
+      return CurrentUser.settings.hotkeys;
+    }
     function isInputFocused () { return $(document.activeElement).is("input, textarea, video"); }
     function formatKey (input: string) {
       if (/^\w{1}$/.test(input)) return input.toUpperCase();
