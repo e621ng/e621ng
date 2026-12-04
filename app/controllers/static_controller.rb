@@ -87,9 +87,6 @@ class StaticController < ApplicationController
     render layout: "blank", formats: [:html]
   end
 
-  def theme
-  end
-
   def disable_mobile_mode
     if CurrentUser.user.is_logged_out?
       if cookies[:nmm]

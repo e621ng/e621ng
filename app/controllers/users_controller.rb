@@ -3,7 +3,7 @@
 class UsersController < ApplicationController
   respond_to :html, :json
   skip_before_action :api_check
-  before_action :logged_in_only, only: %i[edit settings upload_limit update avatar_menu upload_tags]
+  before_action :logged_in_only, only: %i[edit upload_limit update avatar_menu upload_tags]
   before_action :member_only, only: %i[custom_style]
   before_action :janitor_only, only: %i[toggle_uploads disable_uploads fix_counts toggle_karma_free disable_karma_free]
   before_action :admin_only, only: %i[flush_favorites]
@@ -76,7 +76,8 @@ class UsersController < ApplicationController
 
   def settings
     @user = CurrentUser.user
-    check_privilege(@user)
+    # Logged-out users only see the device sections, which have nothing to protect
+    check_privilege(@user) if @user.is_logged_in?
 
     render :edit
   end

@@ -191,10 +191,6 @@ nav.navigation {
       &.nav-tools-login { grid-column: 1 / -1; }
     }
 
-    &.anonymous li.nav-tools-themes {
-      grid-column: 1 / -1;
-    }
-
     .nav-tools-notifications { display: none; }
   }
 

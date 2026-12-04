@@ -63,7 +63,7 @@ class LStorage extends StorageObject {
     Extra: Early.Theme.Extra.default as "aurora" | "autumn" | "fennec" | "hexagon" | "none" | "scales" | "space" | "spring" | "stars" | "winter",
     Palette: Early.Theme.Palette.default as "default" | "deut" | "trit",
     Font: Early.Theme.Font.default as "Verdana" | "Lato" | "Lexend" | "Monospace" | "OpenDyslexic" | "OpenSans" | "ComicSans" | "Papyrus",
-    Navbar: Early.Theme.Navbar.default as "top" | "bottom" | "none",
+    Navbar: Early.Theme.Navbar.default as "top" | "bottom" | "both" | "none",
     Gestures: false,
     StickyHeader: Early.Theme.StickyHeader.default,
     Logo: Early.Theme.Logo.default, // Too many to list

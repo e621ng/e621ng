@@ -271,7 +271,7 @@ RSpec.describe UsersController do
 
     it "renders every section with only the first one visible" do
       doc = settings_page
-      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface developer])
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface appearance device developer])
       expect(visible_sections(doc)).to eq(%w[account])
     end
 
@@ -300,7 +300,49 @@ RSpec.describe UsersController do
     it "keeps the navigation outside the settings form" do
       doc = settings_page
       expect(doc.at_css("form.settings-content .settings-nav")).to be_nil
-      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(7)
+      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(9)
+    end
+
+    it "marks the device sections in the navigation" do
+      doc = settings_page
+      device = doc.css(".settings-nav-list a:has(.settings-nav-device)").pluck("data-section")
+      expect(device).to eq(%w[appearance device])
+    end
+
+    it "renders device settings without names, so the form never submits them" do
+      controls = settings_page.css("[data-local-setting]")
+      expect(controls).not_to be_empty
+      expect(controls.pluck("name").compact).to be_empty
+      expect(controls.pluck("disabled")).to all(be_present)
+    end
+  end
+
+  describe "GET /users/settings as anonymous" do
+    def settings_page(**params)
+      get settings_users_path(params)
+      Nokogiri::HTML(response.body)
+    end
+
+    it "renders only the device sections, without the settings form" do
+      doc = settings_page
+      expect(response).to have_http_status(:ok)
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[appearance device])
+      expect(doc.css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[appearance])
+      expect(doc.at_css("form.settings-content")).to be_nil
+      expect(doc.at_css("settings-submit")).to be_nil
+    end
+
+    it "links to the login page and back" do
+      doc = settings_page
+      expect(doc.at_css(".settings-login-notice a")["href"]).to eq(new_session_path(url: settings_users_path))
+    end
+
+    it "falls back to the first device section for an account tab" do
+      expect(settings_page(tab: "posts").css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[appearance])
+    end
+
+    it "shows the device section when asked" do
+      expect(settings_page(tab: "device").css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[device])
     end
   end
 
