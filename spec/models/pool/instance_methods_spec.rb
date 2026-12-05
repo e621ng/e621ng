@@ -10,6 +10,29 @@ RSpec.describe Pool do
   include_context "as admin"
 
   # -------------------------------------------------------------------------
+  # #posts_updated_at
+  # -------------------------------------------------------------------------
+  describe "#posts_updated_at" do
+    let(:pool) { create(:pool) }
+    let(:post) { create(:post) }
+
+    before { pool.update_columns(posts_updated_at: 1.day.ago) }
+
+    it "is set on create" do
+      expect(create(:pool).posts_updated_at).to be_within(1.minute).of(Time.current)
+    end
+
+    it "is updated when the posts change" do
+      pool.update!(post_ids: [post.id])
+      expect(pool.reload.posts_updated_at).to be_within(1.minute).of(Time.current)
+    end
+
+    it "is not updated when only the details change" do
+      expect { pool.update!(description: "changed") }.not_to(change { pool.reload.posts_updated_at })
+    end
+  end
+
+  # -------------------------------------------------------------------------
   # #pretty_name
   # -------------------------------------------------------------------------
   describe "#pretty_name" do

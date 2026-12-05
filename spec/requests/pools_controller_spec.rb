@@ -49,6 +49,41 @@ RSpec.describe PoolsController do
       expect(ids).not_to include(collection_pool.id)
     end
 
+    describe "search params" do
+      it "returns 403 for an unpermitted search param" do
+        get pools_path(format: :json), params: { search: { post_ids: "1" } }
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      it "accepts every param of the search form" do
+        search = { name_matches: "x", description_matches: "x", creator_id: admin.id, creator_name: admin.name, category: "series", is_active: "true", order: "name", id: pool.id, created_at: ">2000-01-01", updated_at: ">2000-01-01" }
+        get pools_path, params: { search: search }
+        expect(response).to have_http_status(:ok)
+        get gallery_pools_path, params: { search: search }
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "default order" do
+      let!(:edited_pool) { CurrentUser.scoped(admin) { create(:pool) } }
+
+      before do
+        pool.update_columns(updated_at: 1.day.ago, posts_updated_at: 1.hour.ago)
+        edited_pool.update_columns(updated_at: 1.hour.ago, posts_updated_at: 1.day.ago)
+      end
+
+      it "orders HTML by posts_updated_at" do
+        get pools_path
+        ids = response.parsed_body.css("li.pool-list-item").map { |li| li["id"].delete_prefix("pool-").to_i }
+        expect(ids).to eq([pool.id, edited_pool.id])
+      end
+
+      it "orders JSON by updated_at" do
+        get pools_path(format: :json)
+        expect(response.parsed_body.pluck("id")).to eq([edited_pool.id, pool.id])
+      end
+    end
+
     describe "sortable list" do
       def sort_link(column)
         response.parsed_body.at_css(".index-list-header a.pl-#{column}")
@@ -67,18 +102,19 @@ RSpec.describe PoolsController do
       end
 
       it "renders the pool's id, post count and update time" do
+        pool.update_columns(posts_updated_at: 1.day.ago)
         get pools_path
         item = response.parsed_body.at_css("li#pool-#{pool.id}.pool-list-item")
         expect(item.at_css(".pl-id").text.strip).to eq("##{pool.id}")
         expect(item.at_css(".pl-name a")["href"]).to eq(pool_path(pool))
         expect(item.at_css(".pl-posts").text.strip).to eq("#{pool.post_count} #{'post'.pluralize(pool.post_count)}")
-        expect(Time.zone.parse(item.at_css(".pl-updated time")["datetime"])).to eq(pool.updated_at.change(sec: 0))
+        expect(Time.zone.parse(item.at_css(".pl-updated time")["datetime"])).to eq(pool.posts_updated_at.change(sec: 0))
       end
 
       it "marks the updated column as sorted by default, and its link reverses the order" do
         get pools_path
         expect(sorted(:updated)).to eq("descending")
-        expect(sort_link_order(:updated)).to eq("updated_at_asc")
+        expect(sort_link_order(:updated)).to eq("posts_updated_at_asc")
         expect(sorted(:name)).to be_nil
         expect(sort_link_order(:name)).to eq("name")
       end
@@ -88,7 +124,39 @@ RSpec.describe PoolsController do
         expect(sorted(:name)).to eq("ascending")
         expect(sort_link_order(:name)).to eq("name_desc")
         expect(sorted(:updated)).to be_nil
-        expect(sort_link_order(:updated)).to eq("updated_at")
+        expect(sort_link_order(:updated)).to eq("posts_updated_at")
+      end
+
+      it "switches the updated column to updated_at for the updated_at orders" do
+        pool.update_columns(posts_updated_at: 1.day.ago)
+        get pools_path, params: { search: { order: "updated_at" } }
+        expect(sorted(:updated)).to eq("descending")
+        expect(sort_link_order(:updated)).to eq("updated_at_asc")
+        expect(sort_link(:updated).at_css(".sort-label").text).to eq("Updated")
+        item = response.parsed_body.at_css("li#pool-#{pool.id}.pool-list-item")
+        expect(Time.zone.parse(item.at_css(".pl-updated time")["datetime"])).to eq(pool.updated_at.change(sec: 0))
+      end
+
+      it "keeps the updated column on posts_updated_at for the posts_updated_at orders" do
+        pool.update_columns(posts_updated_at: 1.day.ago)
+        get pools_path, params: { search: { order: "posts_updated_at_asc" } }
+        expect(sorted(:updated)).to eq("ascending")
+        expect(sort_link_order(:updated)).to eq("posts_updated_at")
+        expect(sort_link(:updated).at_css(".sort-label").text).to eq("Posts updated")
+        expect(sorted(:id)).to be_nil
+        item = response.parsed_body.at_css("li#pool-#{pool.id}.pool-list-item")
+        expect(Time.zone.parse(item.at_css(".pl-updated time")["datetime"])).to eq(pool.posts_updated_at.change(sec: 0))
+      end
+
+      it "treats the updated_at_desc order as the updated_at column sorted descending" do
+        get pools_path, params: { search: { order: "updated_at_desc" } }
+        expect(sorted(:updated)).to eq("descending")
+        expect(sort_link_order(:updated)).to eq("updated_at_asc")
+      end
+
+      it "labels the updated column as posts updated by default" do
+        get pools_path
+        expect(sort_link(:updated).at_css(".sort-label").text).to eq("Posts updated")
       end
 
       it "treats the created_at order as the id column sorted descending" do
