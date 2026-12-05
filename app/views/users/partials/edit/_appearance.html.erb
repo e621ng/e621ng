@@ -1,0 +1,119 @@
+<%= render "users/partials/edit/device_storage_notice" %>
+
+<!-- Theme -->
+<settings-group name="theme">Theme</settings-group>
+
+<settings-entry group="theme" search="theme themes colors colours color scheme dark light appearance device browser local">
+  <settings-head><label for="device-theme-main">Theme</label></settings-head>
+  <settings-body>
+    <select id="device-theme-main" data-local-setting="Theme.Main" disabled>
+      <option value="hexagon">Hexagon</option>
+      <option value="bloodlust">Bloodlust</option>
+      <option value="pony">Pony</option>
+      <option value="forest">Forest</option>
+      <option value="serpent">Serpent</option>
+      <option value="hotdog">Hotdog</option>
+    </select>
+  </settings-body>
+</settings-entry>
+
+<settings-entry group="theme" search="theme embellishments extra background decorations seasonal appearance device browser local">
+  <settings-head><label for="device-theme-extra">Embellishments</label></settings-head>
+  <settings-body>
+    <select id="device-theme-extra" data-local-setting="Theme.Extra" disabled>
+      <option value="none">(None)</option>
+      <option value="aurora">Aurora</option>
+      <option value="autumn">Autumn</option>
+      <option value="hexagon">Hexagon</option>
+      <option value="space">Space</option>
+      <option value="spring">Spring</option>
+      <option value="stars">Stars</option>
+      <option value="winter">Eternal Winter</option>
+      <option value="scales">Scales</option>
+    </select>
+  </settings-body>
+</settings-entry>
+
+<settings-entry group="theme" search="logo pride flag header identity appearance device browser local">
+  <settings-head><label for="device-theme-logo">Logo</label></settings-head>
+  <settings-body>
+    <select id="device-theme-logo" data-local-setting="Theme.Logo" disabled>
+      <option value="default">Default</option>
+      <option value="default_blue">Default (Unthemed)</option>
+      <optgroup label="e926">
+        <option value="e926">e926</option>
+        <option value="e926_blue">e926 (Unthemed)</option>
+      </optgroup>
+      <optgroup label="Pride">
+        <option value="pride">Pride</option>
+        <option value="pride_progressive">Pride (Progressive)</option>
+        <option value="pride_philadelphia">Pride (Philadelphia)</option>
+      </optgroup>
+      <optgroup label="Identities">
+        <option value="aegosexual">Aegosexual</option>
+        <option value="agender">Agender</option>
+        <option value="ace">Asexual</option>
+        <option value="androgyne">Androgyne</option>
+        <option value="aro">Aromantic</option>
+        <option value="bear">Bear</option>
+        <option value="bigender">Bigender</option>
+        <option value="bi">Bisexual</option>
+        <option value="demibisexual">Demibisexual</option>
+        <option value="demiboy">Demiboy</option>
+        <option value="demigirl">Demigirl</option>
+        <option value="demiromantic">Demiromantic</option>
+        <option value="demisexual">Demisexual</option>
+        <option value="gay">Gay</option>
+        <option value="genderfluid">Genderfluid</option>
+        <option value="genderqueer">Genderqueer</option>
+        <option value="intersex">Intersex</option>
+        <option value="lesbian">Lesbian</option>
+        <option value="nonbinary">Nonbinary</option>
+        <option value="omni">Omnisexual</option>
+        <option value="pan">Pansexual</option>
+        <option value="polyamory">Polyamory</option>
+        <option value="queer">Queer</option>
+        <option value="trans">Transgender</option>
+      </optgroup>
+      <optgroup label="???">
+        <option value="french">French</option>
+        <option value="luxembourg">Luxembourg</option>
+        <option value="renamon">Pikachu?</option>
+      </optgroup>
+    </select>
+  </settings-body>
+</settings-entry>
+
+
+<!-- Accessibility -->
+<settings-group name="accessibility">Accessibility</settings-group>
+
+<settings-entry group="accessibility" search="palette colors colours color blind blindness protanopia deuteranopia tritanopia accessibility appearance device browser local">
+  <settings-head><label for="device-theme-palette">Palette</label></settings-head>
+  <settings-body>
+    <select id="device-theme-palette" data-local-setting="Theme.Palette" disabled>
+      <option value="default">Default</option>
+      <option value="deut">Protanopia &amp; Deuteranopia</option>
+      <option value="trit">Tritanopia</option>
+    </select>
+  </settings-body>
+  <settings-hint>
+    Adjusts tag and rating colors for color vision deficiencies.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="accessibility" search="font typeface text dyslexic dyslexia readability accessibility appearance device browser local">
+  <settings-head><label for="device-theme-font">Font</label></settings-head>
+  <settings-body>
+    <select id="device-theme-font" data-local-setting="Theme.Font" disabled>
+      <option value="Verdana">Verdana</option>
+      <option value="Lato">Lato</option>
+      <option value="Lexend">Lexend</option>
+      <option value="Monospace">Monospace</option>
+      <option value="OpenDyslexic">Open Dyslexic</option>
+      <option value="OpenSans">Open Sans</option>
+      <option value="ComicSans">Comic Sans</option>
+      <option value="Papyrus">Papyrus</option>
+    </select>
+  </settings-body>
+</settings-entry>

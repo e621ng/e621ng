@@ -1,0 +1,145 @@
+<%= render "users/partials/edit/device_storage_notice" %>
+
+<!-- Navigation -->
+<settings-group name="navigation">Navigation</settings-group>
+
+<settings-entry group="navigation" class="inline" search="sticky header navbar navigation top scroll fixed device browser local">
+  <settings-head>Sticky Header</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-theme-stickyheader" class="st-toggle" data-local-setting="Theme.StickyHeader" disabled>
+    <label for="device-theme-stickyheader" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Keep the site header in view while scrolling.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="navigation" class="inline" search="sticky search searchbar search bar posts scroll fixed device browser local">
+  <settings-head>Sticky Searchbar</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-posts-stickysearch" class="st-toggle" data-local-setting="Posts.StickySearch" disabled>
+    <label for="device-posts-stickysearch" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Keep the post search bar in view while scrolling.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="navigation" search="navbar navigation bar menu location position top bottom device browser local">
+  <settings-head><label for="device-theme-navbar">Navbar Location</label></settings-head>
+  <settings-body>
+    <select id="device-theme-navbar" data-local-setting="Theme.Navbar" disabled>
+      <option value="top">Top (default)</option>
+      <option value="bottom">Bottom</option>
+      <option value="both">Both</option>
+      <option value="none">Off (not recommended)</option>
+    </select>
+  </settings-body>
+</settings-entry>
+
+<settings-entry group="navigation" class="inline" search="mobile gestures swipe touch phone tablet next previous page device browser local">
+  <settings-head>Mobile Gestures</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-theme-gestures" class="st-toggle" data-local-setting="Theme.Gestures" disabled>
+    <label for="device-theme-gestures" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Swipe left for the next page or post, right for the previous one.
+  </settings-hint>
+</settings-entry>
+
+
+<!-- Posts -->
+<settings-group name="posts">Posts</settings-group>
+
+<settings-entry group="posts" search="wiki excerpt search results posts collapse expand disable device browser local">
+  <settings-head><label for="device-posts-wikiexcerpt">Wiki Excerpt</label></settings-head>
+  <settings-body>
+    <select id="device-posts-wikiexcerpt" data-local-setting="Posts.WikiExcerpt" disabled>
+      <option value="0">Collapsed</option>
+      <option value="1">Expanded</option>
+      <option value="2">Disabled</option>
+    </select>
+  </settings-body>
+  <settings-hint>
+    Wiki summary shown above search results for a single tag.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="posts" class="inline" search="autocomplete auto complete memory cache frequent tags suggestions device browser local">
+  <settings-head>Autocomplete Memory</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-posts-autocompletecache" class="st-toggle" data-local-setting="Posts.AutocompleteCache" disabled>
+    <label for="device-posts-autocompletecache" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Prioritize the tags you use most often in autocomplete.
+  </settings-hint>
+</settings-entry>
+
+
+<!-- Video -->
+<settings-group name="video">Video</settings-group>
+
+<settings-entry group="video" search="video player native custom themed webm mp4 device browser local">
+  <settings-head><label for="device-posts-videoplayer">Video Player</label></settings-head>
+  <settings-body>
+    <select id="device-posts-videoplayer" data-local-setting="Posts.VideoPlayer" disabled>
+      <option value="custom">Custom (Themed)</option>
+      <option value="native">Native (Unthemed)</option>
+    </select>
+  </settings-body>
+  <settings-hint>
+    Select "Native" to use your browser's default player.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="video" class="inline" search="video autoplay auto play start playing device browser local">
+  <settings-head>Video Autoplay</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-posts-videoautoplay" class="st-toggle" data-local-setting="Posts.VideoAutoPlay" disabled>
+    <label for="device-posts-videoautoplay" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Start playing videos when the page loads. Your browser may block this until you interact with the site.
+  </settings-hint>
+</settings-entry>
+
+
+<!-- Other -->
+<settings-group name="other">Other</settings-group>
+
+<settings-entry group="other" class="inline" search="time timestamps relative absolute switch toggle dates device browser local">
+  <settings-head>Time Display Switch</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-site-timeswitch" class="st-toggle" data-local-setting="Site.TimeSwitch" disabled>
+    <label for="device-site-timeswitch" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Add a toggle to timestamps that switches between relative and absolute time.
+  </settings-hint>
+</settings-entry>
+
+<settings-entry group="other" class="inline" search="site events april fools holiday seasonal opt out device browser local">
+  <settings-head>Site Events</settings-head>
+  <settings-body>
+    <input type="checkbox" id="device-site-events" class="st-toggle" data-local-setting="Site.Events" disabled>
+    <label for="device-site-events" class="st-toggle" role="switch">!</label>
+  </settings-body>
+  <settings-hint>
+    Take part in site events, like April Fools' Day.
+  </settings-hint>
+</settings-entry>
+
+
+<settings-entry group="other" class="inline" search="mascot home page front page background image random reset randomize device browser local">
+  <settings-head>Home Page Mascot</settings-head>
+  <settings-body>
+    <button type="button" class="st-button" data-device-reset="mascot" disabled>
+      <%= svg_icon(:reset) %> Randomize
+    </button>
+  </settings-body>
+  <settings-hint data-device-reset-value="mascot">
+    A random mascot is shown on every visit.
+  </settings-hint>
+</settings-entry>

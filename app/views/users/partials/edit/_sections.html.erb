@@ -1,0 +1,8 @@
+<%# form is nil for logged-out users, who only get the device sections %>
+<% settings_sections.each do |section| %>
+  <section class="settings-section" id="settings-<%= section.key %>" data-section="<%= section.key %>" <%= "hidden" unless section == active_section %>>
+    <%# Device partials render their own storage notice, and must handle a nil form %>
+    <%= render "users/partials/edit/#{section.key}", form: form %>
+  </section>
+<% end %>
+<p class="settings-no-results" hidden>No settings found.</p>

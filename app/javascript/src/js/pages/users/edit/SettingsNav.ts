@@ -93,6 +93,13 @@ export default class SettingsNav {
     return true;
   }
 
+  /** Re-applies the current search, e.g. after entries were added to the page. */
+  public refresh (): void {
+    const query = this.search?.value.trim() ?? "";
+    if (query) this.filter(query);
+    else this.show(this.active);
+  }
+
   /** Shows the entries matching every term in the query, across all sections. An empty query shows the active section. */
   public filter (query: string): void {
     const terms = query.toLowerCase().split(" ").filter(Boolean);
@@ -105,22 +112,25 @@ export default class SettingsNav {
 
     let matches = 0;
     for (const section of this.sections) {
-      section.hidden = false;
-
       const visibleGroups = new Set<string>();
+      let sectionMatches = 0;
       for (const entry of section.querySelectorAll<HTMLElement>("settings-entry")) {
         const keywords = entry.getAttribute("search") ?? "";
         const match = keywords !== "" && terms.every((term) => keywords.includes(term));
         entry.hidden = !match;
         if (!match) continue;
 
-        matches++;
+        sectionMatches++;
         const group = entry.getAttribute("group");
         if (group) visibleGroups.add(group);
       }
 
       for (const group of section.querySelectorAll<HTMLElement>("settings-group"))
         group.hidden = !visibleGroups.has(group.getAttribute("name") ?? "");
+
+      // Hides section-level content (e.g. the device storage notice) along with the section
+      section.hidden = sectionMatches === 0;
+      matches += sectionMatches;
     }
 
     if (this.noResults) this.noResults.hidden = matches > 0;

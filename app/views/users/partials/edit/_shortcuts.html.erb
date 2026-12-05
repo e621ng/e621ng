@@ -1,0 +1,31 @@
+<%= render "users/partials/edit/device_storage_notice", lead: "Key bindings are" %>
+
+<!-- Enable -->
+<settings-group name="enable">Shortcuts</settings-group>
+
+<settings-entry autosave group="enable" class="inline" search="keyboard shortcuts hotkeys keys navigation enable disable">
+  <settings-head>Enable Keyboard Shortcuts</settings-head>
+  <settings-body>
+    <% if form %>
+      <%= form.input_field :enable_keyboard_navigation, as: :boolean, class: "st-toggle" %>
+      <%= form.label :enable_keyboard_navigation, "!", class: "st-toggle", role: "switch" %>
+    <% else %>
+      <input type="checkbox" id="device-site-hotkeys" class="st-toggle" data-local-setting="Site.Hotkeys" disabled>
+      <label for="device-site-hotkeys" class="st-toggle" role="switch">!</label>
+    <% end %>
+  </settings-body>
+  <settings-hint>
+    <% if form %>
+      Saved to your account.
+    <% else %>
+      Saved in this browser.
+    <% end %>
+  </settings-hint>
+</settings-entry>
+
+<%# Filled in by ShortcutSettings %>
+<div class="shortcut-settings" data-shortcut-settings></div>
+<template id="shortcut-reset-icon"><%= svg_icon(:reset) %></template>
+<noscript>
+  <p class="text-error">Key bindings require JavaScript.</p>
+</noscript>

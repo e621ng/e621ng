@@ -9,11 +9,19 @@ permissions:
   contents: read
   packages: write
 
+env:
+  IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+  # anchore/grype v0.122.1 (2026-11-18), pinned by digest.
+  GRYPE_IMAGE: anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
+
 jobs:
   push-to-ghcr:
     runs-on: ubuntu-22.04
 
     steps:
+      # Only for .grype.yaml; the image itself builds from the git context.
+      - uses: actions/checkout@v7
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -24,12 +32,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push production image to GHCR
+      - name: Build production image
         uses: docker/build-push-action@v7
         with:
-          push: true
+          load: true
           target: production
           build-args: |
             GIT_TAG=${{ github.ref_name }}
+            APK_UPGRADE_STAMP=${{ github.ref_name }}
           cache-from: type=gha
-          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          tags: ${{ env.IMAGE }}
+
+      # Blocks the release on a critical vulnerability that already has a fix.
+      # Lower severities are reported here and by the weekly image scan.
+      # Accepted exceptions go in .grype.yaml with a reason.
+      - name: Scan image for vulnerabilities
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/.grype.yaml:/.grype.yaml:ro" \
+            "$GRYPE_IMAGE" \
+            --config /.grype.yaml \
+            --only-fixed \
+            --fail-on critical \
+            "docker:$IMAGE"
+
+      - name: Push image to GHCR
+        run: docker push "$IMAGE"

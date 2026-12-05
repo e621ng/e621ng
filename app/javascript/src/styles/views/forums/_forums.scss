@@ -1,4 +1,5 @@
 @use "colors/theme";
+@use "base/breakpoints";
 
 // Forum landing and category pages (doc 46). Topic rows: components/forum_topic_row_component.
 
@@ -45,7 +46,14 @@ body.c-forums {
     gap: 0.5rem;
     overflow-x: auto;
     white-space: nowrap;
-    padding: 0.5rem 1.35rem;
+    padding: 0.5rem 0;
+    justify-content: center;
+    border-top: 1px solid theme.color("foreground");
+
+    @include breakpoints.above(36rem) {
+      padding: 0.5rem 1.35rem;
+      justify-content: flex-start;
+    }
   }
 
   .forum-category {

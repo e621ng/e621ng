@@ -1,0 +1,12 @@
+<div class="settings-device-notice">
+  <p>
+    <%= local_assigns.fetch(:lead, "These settings are") %> saved in this browser only. They are not tied to your account,
+    will not carry over to other devices, and are cleared along with your browser data or in private browsing.
+  </p>
+  <p class="text-error device-storage-unavailable" hidden>
+    Your browser does not allow the site to save these settings.
+  </p>
+  <noscript>
+    <p class="text-error">These settings require JavaScript.</p>
+  </noscript>
+</div>

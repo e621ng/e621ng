@@ -3,7 +3,7 @@
 class UsersController < ApplicationController
   respond_to :html, :json
   skip_before_action :api_check
-  before_action :logged_in_only, only: %i[edit settings upload_limit update avatar_menu upload_tags]
+  before_action :logged_in_only, only: %i[edit upload_limit update avatar_menu upload_tags]
   before_action :member_only, only: %i[custom_style]
   before_action :janitor_only, only: %i[toggle_uploads disable_uploads fix_counts toggle_karma_free disable_karma_free]
   before_action :admin_only, only: %i[flush_favorites]
@@ -76,7 +76,8 @@ class UsersController < ApplicationController
 
   def settings
     @user = CurrentUser.user
-    check_privilege(@user)
+    # Logged-out users only see the device sections, which have nothing to protect
+    check_privilege(@user) if @user.is_logged_in?
 
     render :edit
   end
@@ -251,14 +252,16 @@ class UsersController < ApplicationController
     @user.validate_email_format = true
     check_privilege(@user)
     @user.update(user_params(:update))
-    if @user.errors.any?
-      flash[:notice] = @user.errors.full_messages.join("; ")
-    elsif @user.saved_change_to_bcrypt_password_hash? && CurrentUser.user_session
+    if @user.errors.none? && @user.saved_change_to_bcrypt_password_hash? && CurrentUser.user_session
       # The model hook ended every other session; this one keeps going.
       session[:ph] = @user.password_token
     end
     respond_with(@user) do |format|
-      format.html { redirect_back fallback_location: settings_users_path }
+      format.html do
+        # JSON requests (settings autosave) get the errors in the response body instead
+        flash[:notice] = @user.errors.full_messages.join("; ") if @user.errors.any?
+        redirect_back fallback_location: settings_users_path
+      end
     end
   end
 

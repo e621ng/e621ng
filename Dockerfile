@@ -40,9 +40,9 @@ RUN apk --no-cache add vips vips-tools \
   sudo gcompat ragel build-base \
   tmux
 
-# Alpine's ffmpeg lags behind production (6.1.x vs 8.x). Pull a fully-static,
+# Alpine's ffmpeg lags behind production (6.1.x vs 9.x). Pull a fully-static,
 # version-pinned ffmpeg/ffprobe instead so dev matches prod regardless of base image.
-COPY --from=mwader/static-ffmpeg:8.1.2 /ffmpeg /ffprobe /usr/bin/
+COPY --from=mwader/static-ffmpeg:9.1 /ffmpeg /ffprobe /usr/bin/
 
 WORKDIR /app
 
@@ -113,13 +113,20 @@ RUN RAILS_ENV=production \
 # compiled app from asset-builder.
 FROM ruby:3.4.13-alpine3.24 AS production
 
+# Pulls in Alpine security fixes published since the base image was built.
+# Publish passes the release tag here so the CI layer cache can't serve a
+# stale upgrade; local and check builds leave it empty and may reuse one.
+ARG APK_UPGRADE_STAMP=""
+
 # Runtime dependencies only: no node, no build toolchain, no sudo, no git
 # (all gems come from rubygems; GitHelper reads DANBOORU_IMAGE_TAG instead).
-RUN apk --no-cache add vips vips-tools \
+RUN echo "apk upgrade stamp: ${APK_UPGRADE_STAMP}" \
+  && apk --no-cache upgrade \
+  && apk --no-cache add vips vips-tools \
   postgresql16-client \
   jemalloc tzdata gcompat
 
-COPY --from=mwader/static-ffmpeg:8.1.2 /ffmpeg /ffprobe /usr/bin/
+COPY --from=mwader/static-ffmpeg:9.1 /ffmpeg /ffprobe /usr/bin/
 
 WORKDIR /app
 

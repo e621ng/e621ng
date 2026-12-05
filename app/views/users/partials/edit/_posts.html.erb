@@ -1,7 +1,7 @@
 <!-- Viewing -->
 <settings-group name="viewing">Viewing</settings-group>
 
-<settings-entry group="viewing" search="default images width fit horizontal vertical sample large original display show scale posts">
+<settings-entry autosave group="viewing" search="default images width fit horizontal vertical sample large original display show scale posts">
   <settings-head><%= form.label :default_image_size, "Default image width" %></settings-head>
   <settings-body>
     <%= form.input_field :default_image_size,
@@ -15,7 +15,7 @@
   </settings-hint>
 </settings-entry>
 
-<settings-entry group="viewing" class="inline" search="show hide collapse expand posts descriptions">
+<settings-entry autosave group="viewing" class="inline" search="show hide collapse expand posts descriptions">
   <settings-head>Collapse Descriptions</settings-head>
   <settings-body>
     <%= form.input_field :description_collapsed_initially, as: :boolean, class: "st-toggle" %>
@@ -30,14 +30,14 @@
 <!-- Search results -->
 <settings-group name="results">Search Results</settings-group>
 
-<settings-entry group="results" search="posts number page display show search results">
+<settings-entry autosave group="results" search="posts number page display show search results">
   <settings-head><%= form.label :per_page, "Posts per page" %></settings-head>
   <settings-body>
     <%= form.input_field :per_page, label: false, as: :select, collection: (25..250).step(25), include_blank: false %>
   </settings-body>
 </settings-entry>
 
-<settings-entry group="results" class="inline" search="show hide posts thumbnails statistics stats search results">
+<settings-entry autosave group="results" class="inline" search="show hide posts thumbnails statistics stats search results">
   <settings-head>Show Statistics</settings-head>
   <settings-body>
     <%= form.input_field :show_post_statistics, as: :boolean, class: "st-toggle" %>
@@ -52,7 +52,7 @@
 <!-- Comments -->
 <settings-group name="comments">Comments</settings-group>
 
-<settings-entry group="comments" search="comments score rating upvotes downvotes display show hide threshold">
+<settings-entry autosave group="comments" search="comments score rating upvotes downvotes display show hide threshold">
   <settings-head><%= form.label :comment_threshold %></settings-head>
   <settings-body>
     <%= form.input_field :comment_threshold, label: false %>
@@ -62,7 +62,7 @@
   </settings-hint>
 </settings-entry>
 
-<settings-entry group="comments" class="inline" search="posts comments show hide display hidden">
+<settings-entry autosave group="comments" class="inline" search="posts comments show hide display hidden">
   <settings-head><%= form.label :hide_comments %></settings-head>
   <settings-body>
     <%= form.input_field :hide_comments, as: :boolean, class: "st-toggle" %>
@@ -73,7 +73,7 @@
   </settings-hint>
 </settings-entry>
 
-<settings-entry group="comments" class="inline" search="posts comments show hide display own all your hidden">
+<settings-entry autosave group="comments" class="inline" search="posts comments show hide display own all your hidden">
   <settings-head><%= form.label :show_hidden_comments, "Show #{CurrentUser.user.is_staff? ? 'all' : 'your'} hidden comments" %></settings-head>
   <settings-body>
     <%= form.input_field :show_hidden_comments, as: :boolean, class: "st-toggle" %>
@@ -96,10 +96,11 @@
   <settings-hint>
     A list of tags that you use often. Single line, maximum of 200.<br />They will appear when using the list of Related Tags.
   </settings-hint>
+  <%= settings_save_button %>
 </settings-entry>
 
 <% if @user.post_upload_count >= 10 %>
-<settings-entry group="tagging" class="inline" search="show hide compact uploader upload posts">
+<settings-entry autosave group="tagging" class="inline" search="show hide compact uploader upload posts">
   <settings-head>Compact Uploader</settings-head>
   <settings-body>
     <%= form.input_field :enable_compact_uploader, as: :boolean, class: "st-toggle" %>

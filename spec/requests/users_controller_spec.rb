@@ -271,7 +271,7 @@ RSpec.describe UsersController do
 
     it "renders every section with only the first one visible" do
       doc = settings_page
-      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface developer])
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[account profile posts filtering messages interface appearance device shortcuts developer])
       expect(visible_sections(doc)).to eq(%w[account])
     end
 
@@ -300,7 +300,81 @@ RSpec.describe UsersController do
     it "keeps the navigation outside the settings form" do
       doc = settings_page
       expect(doc.at_css("form.settings-content .settings-nav")).to be_nil
-      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(7)
+      expect(doc.css("form.simple_form.settings-content .settings-section").size).to eq(10)
+    end
+
+    it "marks the device sections in the navigation" do
+      doc = settings_page
+      device = doc.css(".settings-nav-list a:has(.settings-nav-device)").pluck("data-section")
+      expect(device).to eq(%w[appearance device shortcuts])
+    end
+
+    it "puts the account keyboard shortcut toggle in the shortcuts section" do
+      doc = settings_page
+      expect(doc.at_css("#settings-shortcuts input[name='user[enable_keyboard_navigation]']")).to be_present
+      expect(doc.at_css("#settings-interface input[name='user[enable_keyboard_navigation]']")).to be_nil
+      expect(doc.at_css("#settings-shortcuts [data-local-setting='Site.Hotkeys']")).to be_nil
+      expect(doc.at_css("#settings-shortcuts [data-shortcut-settings]")).to be_present
+    end
+
+    it "marks the account settings that save on change" do
+      doc = settings_page
+      autosave = doc.css("settings-entry[autosave] [name^='user[']").pluck("name").uniq
+      expect(autosave).to include("user[time_zone]", "user[per_page]", "user[hide_comments]", "user[enable_keyboard_navigation]")
+      expect(autosave).not_to include("user[blacklisted_tags]", "user[profile_about]")
+    end
+
+    it "gives long-form settings their own Save button inside the settings form" do
+      doc = settings_page
+      fields = doc.css("form.settings-content settings-entry:has(button[type=submit][data-settings-save]) [name^='user[']").pluck("name").uniq
+      expect(fields).to contain_exactly(
+        "user[blacklisted_tags]", "user[favorite_tags]", "user[profile_about]", "user[profile_artinfo]",
+        "user[custom_style]", "user[avatar_id]", "user[dmail_filter_attributes][id]", "user[dmail_filter_attributes][words]"
+      )
+      expect(doc.at_css("form.settings-content settings-submit")).to be_present
+    end
+
+    it "renders device settings without names, so the form never submits them" do
+      controls = settings_page.css("[data-local-setting]")
+      expect(controls).not_to be_empty
+      expect(controls.pluck("name").compact).to be_empty
+      expect(controls.pluck("disabled")).to all(be_present)
+    end
+  end
+
+  describe "GET /users/settings as anonymous" do
+    def settings_page(**params)
+      get settings_users_path(params)
+      Nokogiri::HTML(response.body)
+    end
+
+    it "renders only the device sections, without the settings form" do
+      doc = settings_page
+      expect(response).to have_http_status(:ok)
+      expect(doc.css(".settings-section").pluck("data-section")).to eq(%w[appearance device shortcuts])
+      expect(doc.css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[appearance])
+      expect(doc.at_css("form.settings-content")).to be_nil
+      expect(doc.at_css("settings-submit")).to be_nil
+    end
+
+    it "links to the login page and back" do
+      doc = settings_page
+      expect(doc.at_css(".settings-login-notice a")["href"]).to eq(new_session_path(url: settings_users_path))
+    end
+
+    it "falls back to the first device section for an account tab" do
+      expect(settings_page(tab: "posts").css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[appearance])
+    end
+
+    it "shows the device section when asked" do
+      expect(settings_page(tab: "device").css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[device])
+    end
+
+    it "offers a browser-stored keyboard shortcut toggle" do
+      doc = settings_page(tab: "shortcuts")
+      expect(doc.css(".settings-section:not([hidden])").pluck("data-section")).to eq(%w[shortcuts])
+      expect(doc.at_css("#settings-shortcuts [data-local-setting='Site.Hotkeys']")).to be_present
+      expect(doc.css("#settings-shortcuts [name^='user[']")).to be_empty
     end
   end
 
@@ -510,6 +584,55 @@ RSpec.describe UsersController do
         patch user_path(user), params: { user: { time_zone: "UTC" } }
         expect(response).to redirect_to(settings_users_path)
         expect(user.reload.time_zone).to eq("UTC")
+      end
+
+      # The settings form without JavaScript submits every field at once
+      it "saves a whole-form submission" do
+        patch user_path(user), params: { user: {
+          time_zone: "UTC", per_page: "100", hide_comments: "1", blacklisted_tags: "tag_a\ntag_b",
+          dmail_filter_attributes: { words: "spam" },
+        } }
+        expect(response).to redirect_to(settings_users_path)
+        user.reload
+        expect([user.time_zone, user.per_page, user.hide_comments?, user.blacklisted_tags]).to eq(["UTC", 100, true, "tag_a\ntag_b"])
+        expect(user.dmail_filter.words).to eq("spam")
+      end
+
+      it "shows validation errors on the next page" do
+        patch user_path(user), params: { user: { per_page: "5000" } }
+        expect(flash[:notice]).to include("Per page")
+      end
+    end
+
+    # Settings autosave: one entry per request
+    context "as JSON" do
+      before { sign_in_as user }
+
+      it "saves a single field" do
+        patch user_path(user, format: :json), params: { user: { per_page: "150" } }
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.per_page).to eq(150)
+      end
+
+      it "unchecks a boolean through the hidden field alone" do
+        user.update!(hide_comments: true)
+        patch user_path(user, format: :json), params: { user: { hide_comments: "0" } }
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.hide_comments?).to be(false)
+      end
+
+      it "saves nested dmail filter words" do
+        patch user_path(user, format: :json), params: { user: { dmail_filter_attributes: { id: "", words: "spam eggs" } } }
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.dmail_filter.words).to eq("spam eggs")
+      end
+
+      it "returns validation errors without leaving a flash message behind" do
+        patch user_path(user, format: :json), params: { user: { per_page: "5000" } }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["errors"]).to include("per_page")
+        expect(flash[:notice]).to be_nil
+        expect(user.reload.per_page).not_to eq(5000)
       end
     end
 

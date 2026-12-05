@@ -1,7 +1,7 @@
 <!-- DMails -->
 <settings-group name="dmails">DMails</settings-group>
 
-<settings-entry group="dmails" class="inline" search="user account dmails email e-mail notify notifications messages">
+<settings-entry autosave group="dmails" class="inline" search="user account dmails email e-mail notify notifications messages">
   <settings-head><%= form.label :receive_email_notifications, label: "DMail Email Notifications" %></settings-head>
   <settings-body>
     <%= form.input_field :receive_email_notifications, as: :boolean, class: "st-toggle" %>
@@ -12,7 +12,7 @@
   </settings-hint>
 </settings-entry>
 
-<settings-entry group="dmails" class="inline" search="dmails messages filter banned block enable disable toggle">
+<settings-entry autosave group="dmails" class="inline" search="dmails messages filter banned block enable disable toggle">
   <settings-head>Disable DMails</settings-head>
   <settings-body>
     <%= form.input_field :disable_user_dmails, as: :boolean, class: "st-toggle", disabled: CurrentUser.is_staff? %>
@@ -35,13 +35,14 @@
   <settings-hint>
     A list of banned words (space delimited). Any dmail you receive with a banned word will automatically be deleted.
   </settings-hint>
+  <%= settings_save_button %>
 </settings-entry>
 
 
 <!-- Forum -->
 <settings-group name="forum">Forum</settings-group>
 
-<settings-entry group="forum" class="inline" search="user account forum activity dot bubble toggle notify notification">
+<settings-entry autosave group="forum" class="inline" search="user account forum activity dot bubble toggle notify notification">
   <settings-head><%= form.label :forum_notification_dot, label: "Forum Activity Dot" %></settings-head>
   <settings-body>
     <%= form.input_field :forum_notification_dot, as: :boolean, class: "st-toggle" %>

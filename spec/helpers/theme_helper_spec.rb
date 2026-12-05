@@ -54,11 +54,12 @@ RSpec.describe ThemeHelper do
   end
 
   describe "theme option lists" do
-    let(:template) { Nokogiri::HTML5.fragment(Rails.root.join("app/views/static/theme.html.erb").read) }
+    let(:template) { Nokogiri::HTML5.fragment(render(partial: "users/partials/edit/appearance")) }
 
     Danbooru::EnvironmentConfiguration::THEME_DEFAULT_ENTRIES.each do |name, path|
-      it "lists every #{name} choice from the theme settings page" do
-        options = template.css("#Theme_#{path.last} option").pluck("value")
+      it "lists every #{name} choice from the appearance settings" do
+        options = template.css("[data-local-setting='Theme.#{path.last}'] option").pluck("value")
+        expect(options).not_to be_empty
         expect(ThemeHelper::EARLY_SETTINGS_JSON.dig(*path, "options")).to match_array(options)
       end
     end

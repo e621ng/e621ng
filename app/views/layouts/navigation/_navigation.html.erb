@@ -55,10 +55,8 @@
     <% if CurrentUser.user.is_logged_in? && CurrentUser.user.has_tracked_saved_searches? %>
       <%= decorated_nav_link_to("Notifications", :bell, visit_tag_subscriptions_path, class: "nav-tools-notifications", title: "Notifications", aria: { label: "Notifications" }, data: { notif_count: notif_count, notif_stale: notif_stale }) %>
     <% end %>
-    <%= decorated_nav_link_to("Themes", :swatch, theme_path, class: "nav-tools-themes", title: "Site Themes", aria: { label: "Themes" }) %>
-    <% unless CurrentUser.user.is_logged_out? %>
-      <%= decorated_nav_link_to("Settings", :settings, settings_users_path, class: "nav-tools-settings", title: "User Settings", aria: { label: "Settings" }) %>
-    <% end %>
+    <%= decorated_nav_link_to("Themes", :swatch, settings_users_path(tab: "appearance"), class: "nav-tools-themes", title: "Site Themes", aria: { label: "Themes" }) %>
+    <%= decorated_nav_link_to("Settings", :settings, settings_users_path, class: "nav-tools-settings", title: "Settings", aria: { label: "Settings" }) %>
   </menu>
 
   <menu class="nav-help desktop <%= CurrentUser.user.is_logged_out? ? "anonymous" : "" %>">

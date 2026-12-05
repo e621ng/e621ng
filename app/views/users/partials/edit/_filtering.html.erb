@@ -1,7 +1,7 @@
 <!-- Ratings -->
 <settings-group name="ratings">Ratings</settings-group>
 
-<settings-entry group="ratings" class="inline" search="posts display show hide filter mode explicit questionable safe rated rating">
+<settings-entry autosave group="ratings" class="inline" search="posts display show hide filter mode explicit questionable safe rated rating">
   <settings-head><%= form.label :enable_safe_mode, "Safe mode" %></settings-head>
   <settings-body>
     <%= form.input_field :enable_safe_mode, as: :boolean, class: "st-toggle" %>
@@ -24,9 +24,10 @@
   <settings-hint>
     Put any tag combinations you never want to see here. Each combination should go on a separate line. <a href='/help/blacklist'>View help.</a>
   </settings-hint>
+  <%= settings_save_button %>
 </settings-entry>
 
-<settings-entry group="blacklisting" class="inline" search="posts blacklist blacklisted filter users comments blips forum">
+<settings-entry autosave group="blacklisting" class="inline" search="posts blacklist blacklisted filter users comments blips forum">
   <settings-head>Blacklist Users</settings-head>
   <settings-body>
     <%= form.input_field :blacklist_users, as: :boolean, class: "st-toggle" %>

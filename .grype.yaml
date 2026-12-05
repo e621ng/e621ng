@@ -1,0 +1,14 @@
+# Grype config for the production image scans (3-publish.yml, image-scan.yml).
+#
+# Accepted exceptions: one entry per finding, each with a reason and the date
+# to revisit it. Pin package.version so the exception lapses on upgrade.
+# Example:
+#
+#   ignore:
+#     # CVE-XXXX-YYYY: <why it's accepted>. Revisit YYYY-MM-DD.
+#     - vulnerability: CVE-XXXX-YYYY
+#       package:
+#         name: some-package
+#         version: 1.2.3
+
+ignore: []

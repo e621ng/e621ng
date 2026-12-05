@@ -174,7 +174,6 @@ module SiteMap
   page :tools, :news_updates, "News Updates"
   page :tools, :mascots, "Mascots"
   page :tools, :furid, "FurID"
-  page :tools, :keyboard_shortcuts, "Keyboard Shortcuts"
   page :tools, :stats, "Stats"
   page :tools, :terms_of_use, "Terms of Use"
   page :tools, :privacy_policy, "Privacy Policy"
@@ -257,8 +256,7 @@ module SiteMap
        gate: { inline: "logged-in only" }, visible: ->(u) { u.is_logged_in? }
   page :users, nil, "Profile",
        path: ->(u) { user_path(u) }, gate: { inline: "logged-in only" }, visible: ->(u) { u.is_logged_in? }
-  page :users, :settings_users, "Settings",
-       gate: { inline: "logged-in only" }, visible: ->(u) { u.is_logged_in? }
+  page :users, :settings_users, "Settings" # Logged-out users get the device sections only
   page :users, :new_maintenance_user_count_fixes, "Refresh counts", level: UserLevel::MEMBER
   page :users, :dmails, "DMails", level: UserLevel::MEMBER
   page :users, :help_page, "Help", params: { id: "accounts" }
