@@ -163,6 +163,18 @@ RSpec.describe TagQuery do
       tq = TagQuery.new("-fav:#{target_user.name}")
       expect(tq[:fav_ids_must_not]).to include(target_user.id)
     end
+
+    %w[fav -fav ~fav favoritedby -favoritedby ~favoritedby].each do |metatag|
+      it "enforces hidden favorites for #{metatag}:" do
+        hidden_user = instance_double(User, id: 73)
+        allow(hidden_user).to receive(:hide_favorites?).and_return(true)
+        allow(User).to receive(:find_by_name_or_id).with("hidden_favorites_user").and_return(hidden_user)
+
+        expect do
+          TagQuery.new("#{metatag}:hidden_favorites_user")
+        end.to raise_error(Favorite::HiddenError)
+      end
+    end
   end
 
   describe "privileged voting metatags" do
