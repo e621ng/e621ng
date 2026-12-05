@@ -179,5 +179,43 @@ RSpec.describe Tag do
         expect(lore_tag).to be_valid
       end
     end
+
+    # -------------------------------------------------------------------------
+    # category_is_invalid_while_aliased_to_invalid_tag (on category change)
+    # -------------------------------------------------------------------------
+    describe "category while aliased to invalid_tag" do
+      let(:tag) { create(:tag, category: Tag.categories.invalid) }
+
+      it "is invalid when moved out of the invalid category" do
+        create(:active_tag_alias, antecedent_name: tag.name, consequent_name: Danbooru.config.invalid_tag_name)
+        tag.category = Tag.categories.general
+        expect(tag).not_to be_valid
+        expect(tag.errors[:category]).to include("must be invalid while aliased to #{Danbooru.config.invalid_tag_name}")
+      end
+
+      it "lets the system user move the tag into the invalid category" do
+        other = create(:tag, category: Tag.categories.general)
+        create(:active_tag_alias, antecedent_name: other.name, consequent_name: Danbooru.config.invalid_tag_name)
+        CurrentUser.as_system do
+          other.category = Tag.categories.invalid
+          expect(other).to be_valid
+        end
+      end
+
+      it "does not let other non-admins move the tag into the invalid category" do
+        other = create(:tag, category: Tag.categories.general)
+        create(:active_tag_alias, antecedent_name: other.name, consequent_name: Danbooru.config.invalid_tag_name)
+        CurrentUser.scoped(create(:moderator_user)) do
+          other.category = Tag.categories.invalid
+          expect(other).not_to be_valid
+        end
+      end
+
+      it "is valid when the alias is not active" do
+        create(:tag_alias, antecedent_name: tag.name, consequent_name: Danbooru.config.invalid_tag_name)
+        tag.category = Tag.categories.general
+        expect(tag).to be_valid
+      end
+    end
   end
 end

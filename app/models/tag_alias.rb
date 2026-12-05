@@ -235,6 +235,7 @@ class TagAlias < TagRelationship
       update_posts_undo
       restore_relationships_undo(side_effects["relationships"])
       restore_category_undo(side_effects["category_change"])
+      restore_category_undo(side_effects["antecedent_category_change"])
       restore_artist_undo(side_effects["artist_change"])
       forum_updater.update(retirement_message, "UNDONE") if update_topic
       ModAction.log(:tag_alias_undo, { alias_id: id, alias_desc: mod_action_description })
@@ -403,6 +404,7 @@ class TagAlias < TagRelationship
         create_undo_information
         move_aliases_and_implications
         ensure_category_consistency
+        force_antecedent_invalid_category
         update_posts_locked_tags
         update_blacklists
         move_tag_subscriptions
@@ -484,6 +486,16 @@ class TagAlias < TagRelationship
     return unless should_change_consequent_category?
 
     consequent_tag.update_attribute(:category, antecedent_tag.category)
+  end
+
+  def should_force_antecedent_invalid_category?
+    consequent_name == Danbooru.config.invalid_tag_name && antecedent_tag.category != Tag.categories.invalid
+  end
+
+  def force_antecedent_invalid_category
+    return unless should_force_antecedent_invalid_category?
+
+    antecedent_tag.update!(category: Tag.categories.invalid)
   end
 
   def update_blacklists
@@ -591,12 +603,21 @@ class TagAlias < TagRelationship
                         }
                       end
 
+    antecedent_category_change = if should_force_antecedent_invalid_category?
+                                   {
+                                     "tag_name" => antecedent_name,
+                                     "old_category" => antecedent_tag.category,
+                                     "new_category" => Tag.categories.invalid,
+                                   }
+                                 end
+
     {
       "version" => 2,
       "kind" => "side_effects",
       "alias" => { "antecedent_name" => antecedent_name, "consequent_name" => consequent_name },
       "relationships" => relationships,
       "category_change" => category_change,
+      "antecedent_category_change" => antecedent_category_change,
       "artist_change" => artist_change_snapshot,
     }
   end
