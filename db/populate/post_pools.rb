@@ -32,11 +32,11 @@ module Populate
             ) AS kept
             FROM candidates c
           )
-          INSERT INTO pools (id, name, created_at, updated_at, creator_id, description, is_active, post_ids, category)
-          SELECT id, name, created_at, updated_at, creator_id, COALESCE(description, ''), COALESCE(is_active, true), kept, COALESCE(category, 'series')
+          INSERT INTO pools (id, name, created_at, updated_at, posts_updated_at, creator_id, description, is_active, post_ids, category)
+          SELECT id, name, created_at, updated_at, updated_at, creator_id, COALESCE(description, ''), COALESCE(is_active, true), kept, COALESCE(category, 'series')
           FROM trimmed
           WHERE cardinality(kept) >= LEAST(#{min_overlap}, cardinality(all_ids))
-          ON CONFLICT (id) DO UPDATE SET post_ids = EXCLUDED.post_ids, updated_at = EXCLUDED.updated_at
+          ON CONFLICT (id) DO UPDATE SET post_ids = EXCLUDED.post_ids, updated_at = EXCLUDED.updated_at, posts_updated_at = EXCLUDED.posts_updated_at
           WHERE pools.name = EXCLUDED.name AND pools.post_ids IS DISTINCT FROM EXCLUDED.post_ids
           RETURNING id
         SQL
