@@ -502,10 +502,16 @@ class Artist < ApplicationRecord
       case params[:order]
       when "name"
         q = q.order("artists.name")
+      when "name_desc"
+        q = q.order("artists.name desc")
       when "updated_at"
         q = q.order("artists.updated_at desc")
+      when "updated_at_asc"
+        q = q.order("artists.updated_at asc")
       when "post_count"
         q = q.includes(:tag).order("tags.post_count desc nulls last").order("artists.name").references(:tags)
+      when "post_count_asc"
+        q = q.includes(:tag).order("tags.post_count asc nulls first").order("artists.name").references(:tags)
       else
         q = q.apply_basic_order(params)
       end

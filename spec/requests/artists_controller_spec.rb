@@ -160,6 +160,59 @@ RSpec.describe ArtistsController do
         expect(response.parsed_body.size).to eq(4)
       end
     end
+
+    describe "sortable list" do
+      include_context "with tag categories"
+      include_context "with index sort links", "al"
+
+      before { artist }
+
+      it_behaves_like "a sortable index list",
+                      path: :artists_path,
+                      sorts: ArtistsHelper::ARTIST_INDEX_SORTS,
+                      filter: { any_name_matches: "art*" },
+                      sort: { column: :name, order: "name", reversed: "name_desc" },
+                      plain_option: { label: "Name", column: :name }
+
+      it "renders the artist's id, post count and update time" do
+        Tag.find_by(name: artist.name).update_columns(post_count: 3)
+        get artists_path
+        item = response.parsed_body.at_css("li#artist-#{artist.id}.artist-list-item")
+        expect(item.at_css(".al-id").text.strip).to eq("##{artist.id}")
+        expect(item.at_css(".al-name a")["href"]).to eq(short_artist_path(artist.name, redirect: "no"))
+        expect(item.at_css(".al-name")["class"].split).to include("category-#{artist_tag_category}")
+        expect(item.at_css(".al-posts").text.strip).to eq("3 posts")
+        expect(Time.zone.parse(item.at_css(".al-updated time")["datetime"])).to eq(artist.updated_at.change(sec: 0))
+      end
+
+      it "shows 0 posts for an artist without a tag" do
+        Tag.where(name: artist.name).delete_all
+        get artists_path
+        item = response.parsed_body.at_css("li#artist-#{artist.id}")
+        expect(item.at_css(".al-posts").text.strip).to eq("0 posts")
+        expect(item.at_css(".al-name")["class"]).to eq("al-name")
+      end
+
+      it "marks the id column as sorted by default, and its link reverses the order" do
+        get artists_path
+        expect(sorted(:id)).to eq("descending")
+        expect(sort_link_order(:id)).to eq("id_asc")
+        expect(sorted(:name)).to be_nil
+        expect(sort_link_order(:name)).to eq("name")
+      end
+
+      it "reverses the order of the sorted column" do
+        get artists_path, params: { search: { order: "post_count" } }
+        expect(sorted(:posts)).to eq("descending")
+        expect(sort_link_order(:posts)).to eq("post_count_asc")
+        expect(sorted(:id)).to be_nil
+      end
+
+      it "treats the created_at order as the id column sorted descending" do
+        get artists_path, params: { search: { order: "created_at" } }
+        expect(sorted(:id)).to eq("descending")
+      end
+    end
   end
 
   describe "create action" do

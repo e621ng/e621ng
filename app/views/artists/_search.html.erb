@@ -1,4 +1,4 @@
-<%= form_search(path: artists_path) do |f| %>
+<%= form_search(path: artists_path, ignore_for_display: %i[order]) do |f| %>
   <%= f.input :any_name_matches, label: "Name", hint: "Use * for wildcard", autocomplete: "artist" %>
   <%= f.input :group_name, label: "Group", hint: "Use * for wildcard" %>
   <%= f.input :url_matches, label: "URL", as: :string %>
@@ -6,5 +6,5 @@
   <%= f.user :linked_user, label: "Linked User" %>
   <%= f.input :has_tag, label: "Has tag?", collection: [["Yes", true], ["No", false]], include_blank: "Any" %>
   <%= f.input :is_linked, label: "Linked?", collection: [["Yes", true], ["No", false]], include_blank: "Any" %>
-  <%= f.input :order, collection: [["Recently created", "created_at"], ["Last updated", "updated_at"], ["Name", "name"], ["Post count", "post_count"]] %>
+  <%= f.input :order, collection: [["Created", "id_desc"], ["Created (asc)", "id_asc"], ["Updated", "updated_at"], ["Updated (asc)", "updated_at_asc"], ["Posts", "post_count"], ["Posts (asc)", "post_count_asc"], ["Name", "name"], ["Name (desc)", "name_desc"]] %>
 <% end %>

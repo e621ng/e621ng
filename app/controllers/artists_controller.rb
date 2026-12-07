@@ -20,6 +20,10 @@ class ArtistsController < ApplicationController
 
     @artists = Artist.search(search_params).paginate(params[:page], limit: params[:limit], search_count: search_params_for_count)
     respond_with(@artists) do |format|
+      format.html do
+        # The list shows each artist's post count, which comes from its tag
+        ActiveRecord::Associations::Preloader.new(records: @artists, associations: :tag).call
+      end
       format.json do
         # Eager load only for JSON response to avoid N+1 queries
         ActiveRecord::Associations::Preloader.new(records: @artists, associations: %i[urls wiki_page]).call
