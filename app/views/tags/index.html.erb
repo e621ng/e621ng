@@ -5,17 +5,16 @@
     <div class="index-list index-list-fit tag-list">
       <nav class="index-list-header" aria-label="Sort tags">
         <span class="index-list-sort-by">Sort by</span>
-        <%= tag_sort_link(:id, "ID", "tl-id") %>
+        <%= tag_sort_link(:post_count, "Posts", "tl-posts") %>
         <%= tag_sort_link(:name, "Name", "tl-name") %>
         <span class="tl-category index-list-column-label">Category</span>
-        <%= tag_sort_link(:post_count, "Posts", "tl-posts") %>
         <span class="tl-actions index-list-actions index-list-column-label">Actions</span>
       </nav>
 
       <ul class="index-list-items">
         <% @tags.each do |tag| %>
           <li id="tag-<%= tag.id %>" class="index-list-item tag-list-item">
-            <div class="tl-id index-list-muted index-list-number"><span class="index-list-label">#</span><%= tag.id %></div>
+            <div class="tl-posts index-list-number"><%= number_with_delimiter(tag.post_count) %><span class="index-list-label"> <%= "post".pluralize(tag.post_count) %></span></div>
             <div class="tl-name category-<%= tag.category %>">
               <% if tag.category == Tag.categories.artist %>
                 <%= link_to("?", short_artist_path(tag.name)) %>
@@ -25,7 +24,6 @@
               <%= link_to(tag.name, posts_path(tags: tag.name)) %>
             </div>
             <div class="tl-category index-list-muted"><%= Tag.category_for_value(tag.category) %></div>
-            <div class="tl-posts index-list-number"><%= number_with_delimiter(tag.post_count) %><span class="index-list-label"> <%= "post".pluralize(tag.post_count) %></span></div>
             <div class="tl-actions index-list-actions">
               <% links = [] %>
               <% links << link_to("edit", edit_tag_path(tag)) if tag.category_editable_by?(CurrentUser.user) %>

@@ -3,15 +3,14 @@
 module TagsHelper
   # Sortable columns of the tag index, see IndexSortHelper.
   TAG_INDEX_SORTS = {
-    id: { "id_desc" => "descending", "id_asc" => "ascending" },
-    name: { "name" => "ascending", "name_desc" => "descending" },
     post_count: { "count" => "descending", "count_asc" => "ascending" },
+    name: { "name" => "ascending", "name_desc" => "descending" },
   }.freeze
 
-  # "date" and "post_count" are older names for the ID and post count orders, and no column sorts by
-  # fuzzy search similarity. The tag index defaults to the most used tags.
+  # "post_count" is an older name for the post count order. Tag IDs aren't shown, so no column sorts by
+  # creation ("date" is its older name) or by fuzzy search similarity. The tag index defaults to the most used tags.
   def tag_sort_link(column, label, classes)
-    aliases = { "date" => "id_desc", "post_count" => "count", "similarity" => nil }
+    aliases = { "post_count" => "count", "id_desc" => nil, "id_asc" => nil, "date" => nil, "similarity" => nil }
     current = current_index_order(TAG_INDEX_SORTS, default: "count", aliases: aliases)
     index_sort_link(TAG_INDEX_SORTS, column, label, classes, current: current)
   end

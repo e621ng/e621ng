@@ -5,16 +5,15 @@ div#c-tags {
   // The tag columns of the index list (common/index_list.scss).
   div#a-index {
     .tag-list-item {
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
-        "name name     posts"
-        "id   category actions";
+        "name     posts"
+        "category actions";
 
       .tl-name { overflow-wrap: anywhere; }
       .tl-posts, .tl-actions { justify-self: end; }
     }
 
-    .tl-id { grid-area: id; }
     .tl-name { grid-area: name; min-width: 0; }
     .tl-category { grid-area: category; }
     .tl-posts { grid-area: posts; }
@@ -22,14 +21,14 @@ div#c-tags {
 
     // The actions column is as wide as its widest links (.index-list-fit).
     @include breakpoints.desktop {
-      .tag-list { grid-template-columns: 4.5rem minmax(0, 1fr) 8rem 6rem max-content; }
+      .tag-list { grid-template-columns: 6rem minmax(0, 1fr) 8rem max-content; }
 
       .index-list-header, .tag-list-item {
         grid-template-columns: subgrid;
-        grid-template-areas: "id name category posts actions";
+        grid-template-areas: "posts name category actions";
       }
 
-      .tl-id, .tl-posts { justify-self: end; }
+      .tl-posts { justify-self: end; }
     }
   }
 }

@@ -32,10 +32,10 @@ RSpec.describe TagsController do
                       sort: { column: :posts, order: "count", reversed: "count_asc" },
                       plain_option: { label: "Name", column: :name }
 
-      it "renders the tag's id, category and post count" do
+      it "renders the tag's post count, name and category, without its id" do
         get tags_path
         item = response.parsed_body.at_css("li#tag-#{listed_tag.id}.tag-list-item")
-        expect(item.at_css(".tl-id").text.strip).to eq("##{listed_tag.id}")
+        expect(item.at_css(".tl-id")).to be_nil
         expect(item.at_css(".tl-name.category-#{listed_tag.category} a:last-child")["href"]).to eq(posts_path(tags: listed_tag.name))
         expect(item.at_css(".tl-category").text.strip).to eq(Tag.category_for_value(listed_tag.category))
         expect(item.at_css(".tl-posts").text.strip).to eq("1,234 posts")
@@ -57,16 +57,28 @@ RSpec.describe TagsController do
         expect(sorted(:posts)).to be_nil
       end
 
-      it "treats the older order names as their columns" do
-        get tags_path, params: { search: { order: "date" } }
-        expect(sorted(:id)).to eq("descending")
+      it "puts the posts column first, and has no id column" do
+        get tags_path
+        header = response.parsed_body.at_css(".index-list-header")
+        expect(header.css(".index-sort-link").map { |link| link.at_css(".sort-label").text }).to eq(%w[Posts Name])
+        expect(header.at_css(".tl-id")).to be_nil
+      end
+
+      it "treats the older post_count order name as the posts column" do
         get tags_path, params: { search: { order: "post_count" } }
         expect(sorted(:posts)).to eq("descending")
       end
 
+      it "marks no column as sorted for the creation orders, as tag ids aren't shown" do
+        %w[id_desc id_asc date].each do |order|
+          get tags_path, params: { search: { order: order } }
+          expect(%i[name posts].map { |column| sorted(column) }).to all(be_nil), "order #{order}"
+        end
+      end
+
       it "marks no column as sorted for the similarity order" do
         get tags_path, params: { search: { order: "similarity", fuzzy_name_matches: "listed" } }
-        expect(%i[id name posts].map { |column| sorted(column) }).to all(be_nil)
+        expect(%i[name posts].map { |column| sorted(column) }).to all(be_nil)
       end
 
       it "does not count every tag when the list is only sorted" do
