@@ -1,0 +1,30 @@
+<tr class="read-<%= dmail.is_read? %>">
+  <td>
+    <% unless dmail.is_deleted? %>
+      <%= check_box_tag "ids[]", dmail.id, false, id: "dmail-select-#{dmail.id}", class: "dmail-select", aria: { label: "Select message" } %>
+    <% end %>
+  </td>
+  <td><%= compact_time(dmail.created_at) %></td>
+  <td>
+    <% if dmail.filtered? %>
+      <%= link_to "[filtered]", user_path(dmail.from) %>
+    <% else %>
+      <%= link_to_user dmail.from %>
+    <% end %>
+  </td>
+  <td><%= link_to_user dmail.to %></td>
+  <td>
+    <% if dmail.filtered? %>
+      <%= link_to "[filtered]", dmail_path(dmail) %>
+    <% else %>
+      <%= link_to dmail.title, dmail_path(dmail), class: "dmail-entry" %>
+    <% end %>
+  </td>
+  <td>
+    <% if dmail.is_deleted? %>
+      <%= link_to "restore", undelete_dmail_path(dmail), method: :put %>
+    <% else %>
+      <%= link_to "delete", dmail_path(dmail), method: :delete, data: { confirm: "Are you sure you want to delete this Dmail?" } %>
+    <% end %>
+  </td>
+</tr>

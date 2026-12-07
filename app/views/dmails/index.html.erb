@@ -4,6 +4,8 @@
       <h1>Sent Messages</h1>
     <% elsif params[:folder] == "received" %>
       <h1>Received Messages</h1>
+    <% elsif @show_deleted %>
+      <h1>Deleted Messages</h1>
     <% else %>
       <h1>Messages</h1>
     <% end %>
@@ -14,7 +16,7 @@
       <table class="striped">
         <thead>
           <tr>
-            <th><input type="checkbox" id="dmail-select-all" aria-label="Select all messages"></th>
+            <th><% unless @show_deleted %><input type="checkbox" id="dmail-select-all" aria-label="Select all messages"><% end %></th>
             <th>Date</th>
             <th>From</th>
             <th>To</th>
@@ -23,34 +25,11 @@
           </tr>
         </thead>
         <tbody>
-          <% @dmails.each do |dmail| %>
-            <tr class="read-<%= dmail.is_read? %>">
-              <td><%= check_box_tag "ids[]", dmail.id, false, id: "dmail-select-#{dmail.id}", class: "dmail-select", aria: { label: "Select message" } %></td>
-              <td><%= compact_time(dmail.created_at) %></td>
-              <td>
-                <% if dmail.filtered? %>
-                  <%= link_to "[filtered]", user_path(dmail.from) %>
-                <% else %>
-                  <%= link_to_user dmail.from %>
-                <% end %>
-              </td>
-              <td><%= link_to_user dmail.to %></td>
-              <td>
-                <% if dmail.filtered? %>
-                  <%= link_to "[filtered]", dmail_path(dmail) %>
-                <% else %>
-                  <%= link_to dmail.title, dmail_path(dmail), class: "dmail-entry" %>
-                <% end %>
-              </td>
-              <td>
-                <%= link_to "delete", dmail_path(dmail), method: :delete, data: { confirm: "Are you sure you want to delete this Dmail?" } %>
-              </td>
-            </tr>
-          <% end %>
+          <%= render partial: "dmail_row", collection: @dmails, as: :dmail %>
         </tbody>
       </table>
 
-      <% if @dmails.any? %>
+      <% if @dmails.any? && !@show_deleted %>
         <%= submit_tag "Delete selected", id: "dmail-bulk-delete", class: "st-button danger", name: nil %>
       <% end %>
     <% end %>

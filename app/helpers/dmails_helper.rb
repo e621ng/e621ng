@@ -23,4 +23,8 @@ module DmailsHelper
   def received_dmails_path(params = {})
     dmails_path(search: {to_id: CurrentUser.id}, folder: "received", **params)
   end
+
+  def deleted_dmails_path(params = {})
+    dmails_path(search: { is_deleted: true }, folder: "deleted", **params)
+  end
 end
