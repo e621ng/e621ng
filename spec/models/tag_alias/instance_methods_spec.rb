@@ -87,8 +87,21 @@ RSpec.describe TagAlias do
 
       ta.create_undo_information
 
-      change = ta.tag_rel_undos.find(&:side_effects?).undo_data["antecedent_category_change"]
-      expect(change).to eq("tag_name" => ta.antecedent_name, "old_category" => Tag.categories.species, "new_category" => Tag.categories.invalid)
+      changes = ta.tag_rel_undos.find(&:side_effects?).undo_data["antecedent_category_changes"]
+      expect(changes).to eq([{ "tag_name" => ta.antecedent_name, "old_category" => Tag.categories.species, "new_category" => Tag.categories.invalid }])
+    end
+
+    it "records the antecedents of active aliases that will be moved onto invalid_tag" do
+      ta = invalid_tag_alias
+      moved = create(:active_tag_alias, antecedent_name: "inv_mov_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      create(:tag_alias, antecedent_name: "inv_pen_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      ta.antecedent_tag.update_columns(category: Tag.categories.invalid)
+      moved.antecedent_tag.update_columns(category: Tag.categories.species)
+
+      ta.create_undo_information
+
+      changes = ta.tag_rel_undos.find(&:side_effects?).undo_data["antecedent_category_changes"]
+      expect(changes).to eq([{ "tag_name" => moved.antecedent_name, "old_category" => Tag.categories.species, "new_category" => Tag.categories.invalid }])
     end
   end
 
