@@ -45,6 +45,11 @@ class TakedownsController < ApplicationController
 
     @takedown.notes = params[:takedown][:notes]
     @takedown.reason_hidden = params[:takedown][:reason_hidden]
+    # Only open takedowns can move between pending and inactive; processing sets the final status.
+    new_status = params[:takedown][:status]
+    if @takedown.status.in?(Takedown::OPEN_STATUSES) && new_status.in?(Takedown::OPEN_STATUSES)
+      @takedown.status = new_status
+    end
     @takedown.apply_posts(params[:takedown_posts])
     @takedown.save
     if @takedown.valid?

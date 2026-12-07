@@ -82,6 +82,17 @@ RSpec.describe TakedownsController do
       )
     end
 
+    it "renders an inactive takedown with its disputed posts when the vericode matches" do
+      td = create(:takedown_with_post, source: "http://example.com")
+      td.update_columns(status: "inactive")
+
+      get takedown_path(td, code: td.vericode)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("marked as inactive")
+      expect(response.body).to include("post ##{td.post_array.first}")
+    end
+
     it "renders the post editor rows and row template for an admin" do
       td = create(:takedown_with_post, source: "http://example.com")
       post_id = td.post_array.first
@@ -218,6 +229,28 @@ RSpec.describe TakedownsController do
         patch takedown_path(takedown), params: update_params
         expect(takedown.reload.notes).to eq("Updated notes.")
         expect(flash[:notice]).to eq("Takedown request updated")
+      end
+
+      it "moves a pending takedown to inactive" do
+        patch takedown_path(takedown), params: { takedown: update_params[:takedown].merge(status: "inactive") }
+        expect(takedown.reload.status).to eq("inactive")
+      end
+
+      it "moves an inactive takedown back to pending" do
+        takedown.update_columns(status: "inactive")
+        patch takedown_path(takedown), params: { takedown: update_params[:takedown].merge(status: "pending") }
+        expect(takedown.reload.status).to eq("pending")
+      end
+
+      it "ignores a status that is not pending or inactive" do
+        patch takedown_path(takedown), params: { takedown: update_params[:takedown].merge(status: "approved") }
+        expect(takedown.reload.status).to eq("pending")
+      end
+
+      it "does not reopen a completed takedown" do
+        takedown.update_columns(status: "denied")
+        patch takedown_path(takedown), params: { takedown: update_params[:takedown].merge(status: "pending") }
+        expect(takedown.reload.status).to eq("denied")
       end
 
       it "enqueues a TakedownJob when process_takedown is truthy" do

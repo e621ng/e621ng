@@ -12,6 +12,7 @@ RSpec.describe DailyPruneJob do
       allow(UserPasswordResetNonce).to receive(:prune!)
       allow(ExceptionLog).to receive(:prune!)
       allow(Post).to receive(:cleanup_stuck_favorite_transfer_flags!)
+      allow(Takedown).to receive(:deactivate_stale!)
 
       described_class.new.perform
 
@@ -21,6 +22,7 @@ RSpec.describe DailyPruneJob do
       expect(UserPasswordResetNonce).to have_received(:prune!)
       expect(ExceptionLog).to have_received(:prune!)
       expect(Post).to have_received(:cleanup_stuck_favorite_transfer_flags!)
+      expect(Takedown).to have_received(:deactivate_stale!)
     end
 
     it "deletes uploads older than the deletion window" do
