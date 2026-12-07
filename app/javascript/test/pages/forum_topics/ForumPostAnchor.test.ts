@@ -31,6 +31,7 @@ describe("ForumPostAnchor", () => {
     vi.resetModules();
     originalLocation = window.location;
     locationReplace = vi.fn();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -42,7 +43,7 @@ describe("ForumPostAnchor", () => {
     mount([1, 2]);
     setLocation("http://localhost/forum_topics/12?page=7#forum_post_99");
     await boot();
-    expect(locationReplace).toHaveBeenCalledWith("/forum_topics/12/posts/99#forum_post_99");
+    expect(locationReplace).toHaveBeenCalledWith("/forum_topics/12/posts/99");
   });
 
   it("does nothing when the anchored post is on the page", async () => {
@@ -59,18 +60,48 @@ describe("ForumPostAnchor", () => {
     expect(locationReplace).not.toHaveBeenCalled();
   });
 
-  it("does not loop when the server already resolved that post", async () => {
+  it("does not redirect again after the server placed us on the post's page", async () => {
     mount([1]);
-    setLocation("http://localhost/forum_topics/12/posts/99#forum_post_99");
+    setLocation("http://localhost/forum_topics/12?page=7#forum_post_99");
     await boot();
-    expect(locationReplace).not.toHaveBeenCalled();
+    expect(locationReplace).toHaveBeenCalledTimes(1);
+
+    // The redirect lands on a page without the post: it is hidden from this viewer
+    vi.resetModules();
+    setLocation("http://localhost/forum_topics/12?page=6#forum_post_99");
+    await boot();
+    expect(locationReplace).toHaveBeenCalledTimes(1);
   });
 
-  it("resolves a different post anchored on a post route", async () => {
+  it("forgets the attempt once the post is found", async () => {
     mount([1]);
-    setLocation("http://localhost/forum_topics/12/posts/1#forum_post_99");
+    setLocation("http://localhost/forum_topics/12?page=7#forum_post_99");
     await boot();
-    expect(locationReplace).toHaveBeenCalledWith("/forum_topics/12/posts/99#forum_post_99");
+
+    vi.resetModules();
+    mount([1, 99]);
+    setLocation("http://localhost/forum_topics/12?page=6#forum_post_99");
+    await boot();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("does not redirect without session storage", async () => {
+    // Browsers that block storage throw on access
+    const original = Object.getOwnPropertyDescriptor(window, "sessionStorage")!;
+    Object.defineProperty(window, "sessionStorage", {
+      configurable: true,
+      get: () => {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+    try {
+      mount([1]);
+      setLocation("http://localhost/forum_topics/12?page=7#forum_post_99");
+      await boot();
+      expect(locationReplace).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "sessionStorage", original);
+    }
   });
 
   it("does nothing outside a topic page", async () => {
@@ -88,6 +119,6 @@ describe("ForumPostAnchor", () => {
 
     window.location.hash = "#forum_post_42";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
-    expect(locationReplace).toHaveBeenCalledWith("/forum_topics/12/posts/42#forum_post_42");
+    expect(locationReplace).toHaveBeenCalledWith("/forum_topics/12/posts/42");
   });
 });

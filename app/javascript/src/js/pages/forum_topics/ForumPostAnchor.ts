@@ -1,7 +1,7 @@
 /**
  * Topic pages only list the posts the viewer can see, so a post's page differs between users.
- * Old `?page=N#forum_post_X` links can therefore land on a page without the post: send those
- * to `/forum_topics/:id/posts/:post_id`, which renders the viewer's page containing it.
+ * A shared `?page=N#forum_post_X` link can therefore land on a page without the post: send those
+ * through `/forum_topics/:id/posts/:post_id`, which redirects to the viewer's page containing it.
  */
 export default class ForumPostAnchor {
 
@@ -40,17 +40,43 @@ export default class ForumPostAnchor {
   /* ========== Behavior ========== */
   /* ============================== */
 
+  private static readonly ATTEMPT_KEY = "e6.forum_post_anchor";
+
   private resolve (): void {
     const match = /^#forum_post_(\d+)$/.exec(window.location.hash);
     if (!match || !this.topicId) return;
 
     const postId = match[1];
-    if (document.getElementById(`forum_post_${postId}`)) return;
+    if (document.getElementById(`forum_post_${postId}`)) {
+      ForumPostAnchor.takeAttempt();
+      return;
+    }
 
-    // Already resolved by the server; the post is hidden from this viewer.
-    const resolved = /^\/forum_topics\/\d+\/posts\/(\d+)\/?$/.exec(window.location.pathname);
-    if (resolved && resolved[1] === postId) return;
+    // The server already placed us on the post's page, so it is hidden from this viewer.
+    if (ForumPostAnchor.takeAttempt() === postId) return;
+    if (!ForumPostAnchor.recordAttempt(postId)) return;
 
-    window.location.replace(`/forum_topics/${this.topicId}/posts/${postId}#forum_post_${postId}`);
+    window.location.replace(`/forum_topics/${this.topicId}/posts/${postId}`);
+  }
+
+  /** Returns and clears the post id of the last redirect. */
+  private static takeAttempt (): string | null {
+    try {
+      const value = sessionStorage.getItem(ForumPostAnchor.ATTEMPT_KEY);
+      sessionStorage.removeItem(ForumPostAnchor.ATTEMPT_KEY);
+      return value;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Without storage there is no loop guard, so don't redirect at all. */
+  private static recordAttempt (postId: string): boolean {
+    try {
+      sessionStorage.setItem(ForumPostAnchor.ATTEMPT_KEY, postId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

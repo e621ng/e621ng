@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 module ForumTopicsHelper
+  # On a topic page the post's page is known; elsewhere it depends on the user, so go through show_post.
+  def forum_post_permalink_path(forum_post, current_page = nil)
+    return forum_topic_post_path(forum_post.topic_id, forum_post.id) unless current_page
+    forum_topic_path(forum_post.topic_id, page: current_page, anchor: "forum_post_#{forum_post.id}")
+  end
+
   def forum_topic_category_select(object, field, options = {})
     select(object, field, ForumCategory.visible.reverse_mapping, options)
   end

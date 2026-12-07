@@ -2,16 +2,16 @@
 
 class ForumTopicsController < ApplicationController
   respond_to :html, :json
-  before_action :member_only, except: %i[index show]
+  before_action :member_only, except: %i[index show show_post]
   before_action :normalize_search_params, only: [:index]
-  before_action :load_topic, only: %i[edit show update destroy hide unhide subscribe unsubscribe]
+  before_action :load_topic, only: %i[edit show show_post update destroy hide unhide subscribe unsubscribe]
 
-  before_action :ensure_can_access, only: %i[show edit update destroy hide unhide subscribe unsubscribe]
+  before_action :ensure_can_access, only: %i[show show_post edit update destroy hide unhide subscribe unsubscribe]
   before_action :ensure_can_edit, only: %i[edit update]
   before_action :ensure_can_hide, only: %i[hide]
   before_action :ensure_can_unhide, only: %i[unhide]
   before_action :ensure_can_destroy, only: %i[destroy]
-  before_action :ensure_lockdown_disabled, except: %i[index show]
+  before_action :ensure_lockdown_disabled, except: %i[index show show_post]
 
   skip_before_action :api_check
 
@@ -33,22 +33,13 @@ class ForumTopicsController < ApplicationController
       @forum_topic.mark_as_read!(CurrentUser.user)
     end
 
-    page = params[:page]
-    if params[:post_id].present?
-      target = ForumPost.find(params[:post_id])
-      if target.topic_id != @forum_topic.id
-        return redirect_to(forum_topic_post_path(target.topic_id, target.id, anchor: "forum_post_#{target.id}"))
-      end
-      page = target.topic_page_for(CurrentUser.user)
-    end
-
-    # Pages are relative to the posts the user can see; links to a specific post go through forum_topic_post_path.
+    # Pages are relative to the posts the user can see; links to a specific post from elsewhere go through show_post.
     @forum_posts = ForumPost.visible(CurrentUser.user)
                             .includes(topic: [:category])
                             .includes(:creator, :updater)
                             .search(topic_id: @forum_topic.id)
                             .reorder("forum_posts.id")
-                            .paginate(page)
+                            .paginate(params[:page])
 
     # Determine which posts are associated with AIBURs
     if request.format.html?
@@ -60,9 +51,19 @@ class ForumTopicsController < ApplicationController
       ].flatten
 
       @original_forum_post_id = @forum_topic.original_post.id
+      @current_page = @forum_posts.current_page if @forum_posts.pagination_mode == :numbered
     end
 
     respond_with(@forum_topic)
+  end
+
+  # Redirects to the page of the topic that contains the post for this user.
+  # Must stay a temporary redirect: the page differs between users.
+  def show_post
+    post = ForumPost.find(params[:post_id])
+    return redirect_to(forum_topic_post_path(post.topic_id, post.id)) if post.topic_id != @forum_topic.id
+
+    redirect_to(forum_topic_path(@forum_topic, page: post.topic_page_for(CurrentUser.user), anchor: "forum_post_#{post.id}"))
   end
 
   def new

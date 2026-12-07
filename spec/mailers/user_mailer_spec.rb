@@ -39,7 +39,7 @@ RSpec.describe UserMailer do
       older = create(:forum_post, topic_id: forum_topic.id)
       newer = create(:forum_post, topic_id: forum_topic.id)
       body = UserMailer.forum_notice(user, forum_topic, [newer, older]).body.encoded
-      expect(body).to include("/forum_topics/#{forum_topic.id}/posts/#{older.id}#forum_post_#{older.id}")
+      expect(body).to include("/forum_topics/#{forum_topic.id}/posts/#{older.id}\"")
     end
 
     it "links to the topic when there are no new posts" do

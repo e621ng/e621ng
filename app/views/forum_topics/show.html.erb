@@ -30,8 +30,7 @@
       <h5 id="respond-link"><%= link_to "Login to respond »", new_session_path %></h5>
     <% end %>
 
-    <%# Page links go to the plain topic route; the post route ignores ?page= %>
-    <%= render PaginatorComponent.new(records: @forum_posts, url_options: { post_id: nil }) %>
+    <%= render PaginatorComponent.new(records: @forum_posts) %>
   </div>
 </div>
 
