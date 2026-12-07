@@ -121,9 +121,9 @@
 
   @include breakpoints.above(70rem) {
     .user-list-admin {
-      grid-template-columns: max-content minmax(0, 1fr) max-content max-content fit-content(18rem) max-content max-content max-content max-content max-content;
+      grid-template-columns: max-content minmax(0, 1fr) fit-content(18rem) max-content max-content max-content max-content max-content max-content max-content;
 
-      .index-list-header, .user-list-item { grid-template-areas: "edit name posts deleted email ip notes edits level joined"; }
+      .index-list-header, .user-list-item { grid-template-areas: "edit name email ip posts deleted notes edits level joined"; }
       .user-list-item .ul-edit { justify-self: start; }
       @include user-list-columns;
     }

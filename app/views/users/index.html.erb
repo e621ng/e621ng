@@ -11,12 +11,12 @@
           <span class="ul-edit index-list-column-label"></span>
         <% end %>
         <span class="ul-name index-list-column-label">Name</span>
-        <span class="ul-posts index-list-column-label">Posts</span>
-        <span class="ul-deleted index-list-column-label">Deleted</span>
         <% if admin %>
           <span class="ul-email index-list-column-label">Email</span>
           <span class="ul-ip index-list-column-label">Last IP</span>
         <% end %>
+        <span class="ul-posts index-list-column-label">Posts</span>
+        <span class="ul-deleted index-list-column-label">Deleted</span>
         <span class="ul-notes index-list-column-label">Notes</span>
         <span class="ul-edits index-list-column-label">Edits</span>
         <span class="ul-level index-list-column-label">Level</span>
@@ -27,8 +27,6 @@
         <% @users.each do |user| %>
           <li id="user-<%= user.id %>" class="index-list-item user-list-item">
             <div class="ul-name"><%= link_to_user user %></div>
-            <div class="ul-posts index-list-number"><%= link_to user.post_upload_count, posts_path(:tags => "user:#{user.name}") %><span class="index-list-label"> <%= "post".pluralize(user.post_upload_count) %></span></div>
-            <div class="ul-deleted index-list-number index-list-muted"><%= user.post_deleted_count %><span class="index-list-label"> deleted</span></div>
             <% if admin %>
               <%# On a card, the email and the IP share a line, as do the join date and the edit link below %>
               <div class="ul-contact">
@@ -39,6 +37,8 @@
                 <div class="ul-ip index-list-muted"><%= link_to_ip(user.last_ip_addr) %></div>
               </div>
             <% end %>
+            <div class="ul-posts index-list-number"><%= link_to user.post_upload_count, posts_path(:tags => "user:#{user.name}") %><span class="index-list-label"> <%= "post".pluralize(user.post_upload_count) %></span></div>
+            <div class="ul-deleted index-list-number index-list-muted"><%= user.post_deleted_count %><span class="index-list-label"> deleted</span></div>
             <div class="ul-notes index-list-number"><%= link_to user.note_version_count, note_versions_path(:search => {:updater_id => user.id}) %><span class="index-list-label"> <%= "note".pluralize(user.note_version_count) %></span></div>
             <div class="ul-edits index-list-number"><%= link_to user.post_update_count, post_versions_path(:search => {:updater_id => user.id}) %><span class="index-list-label"> <%= "edit".pluralize(user.post_update_count) %></span></div>
             <div class="ul-level"><%= "(Unactivated)" unless user.is_verified? %> <%= user.level_string %></div>
