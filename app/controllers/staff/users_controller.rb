@@ -16,7 +16,12 @@ module Staff
       @user = User.find(params[:id])
       @user.validate_email_format = true
       @user.is_admin_edit = true
-      @user.update!(user_params(CurrentUser.user))
+      @user.assign_attributes(user_params(CurrentUser.user))
+      # Overrides any base_upload_limit sent alongside it.
+      if params[:user][:target_upload_slots].present?
+        @user.base_upload_limit = @user.base_upload_limit_for_slots(params[:user][:target_upload_slots])
+      end
+      @user.save!
       if @user.saved_change_to_profile_about || @user.saved_change_to_profile_artinfo
         ModAction.log(:user_text_change, { user_id: @user.id })
       end

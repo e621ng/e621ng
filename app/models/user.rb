@@ -842,9 +842,19 @@ class User < ApplicationRecord
     def upload_slots_max
       return 0 if no_uploading?
 
+      upload_slots_max_unclamped.clamp(0, upload_slot_ceiling)
+    end
+
+    # Can go below 0; staff need the real value to see how far a user has fallen.
+    def upload_slots_max_unclamped
       pieces = upload_slots_pieces
-      slots = pieces[:base] + (pieces[:approved] / 10) - (pieces[:deleted] / 4)
-      slots.clamp(0, upload_slot_ceiling)
+      pieces[:base] + (pieces[:approved] / 10) - (pieces[:deleted] / 4)
+    end
+
+    # The base_upload_limit that yields `target` maximum slots with the current counts.
+    def base_upload_limit_for_slots(target)
+      pieces = upload_slots_pieces
+      target.to_i.clamp(0, upload_slot_ceiling) - (pieces[:approved] / 10) + (pieces[:deleted] / 4)
     end
 
     def upload_slot_ceiling

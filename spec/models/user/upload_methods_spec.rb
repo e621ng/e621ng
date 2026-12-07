@@ -53,6 +53,44 @@ RSpec.describe User do
     end
   end
 
+  describe "#upload_slots_max_unclamped" do
+    before do
+      allow(Danbooru.config.custom_configuration).to receive(:upload_slots_base).and_return(10)
+    end
+
+    it "reports values below 0 that #upload_slots_max clamps" do
+      user.user_status.update_columns(post_replacement_rejected_count: 60)
+      user.reload
+      # 10 - (60 / 4) = -5
+      expect(user.upload_slots_max_unclamped).to eq(-5)
+      expect(user.upload_slots_max).to eq(0)
+    end
+  end
+
+  describe "#base_upload_limit_for_slots" do
+    before do
+      allow(Danbooru.config.custom_configuration).to receive(:upload_slots_base).and_return(10)
+      user.user_status.update_columns(post_replacement_rejected_count: 61)
+      create_list(:post, 10, uploader: user)
+      user.reload
+    end
+
+    it "returns the base that produces the target slot count" do
+      # 10 - (10 / 10) + (61 / 4) = 24
+      expect(user.base_upload_limit_for_slots(10)).to eq(24)
+      user.update!(base_upload_limit: 24)
+      expect(User.find(user.id).upload_slots_max).to eq(10)
+    end
+
+    it "clamps the target to the slot ceiling" do
+      expect(user.base_upload_limit_for_slots(1_000)).to eq(user.base_upload_limit_for_slots(user.upload_slot_ceiling))
+    end
+
+    it "clamps negative targets to 0" do
+      expect(user.base_upload_limit_for_slots(-5)).to eq(user.base_upload_limit_for_slots(0))
+    end
+  end
+
   describe "#hourly_upload_limit" do
     before { allow(Danbooru.config.custom_configuration).to receive(:hourly_upload_limit).and_return(5) }
 
