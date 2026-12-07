@@ -39,7 +39,7 @@ class ForumTopicsController < ApplicationController
                             .includes(:creator, :updater)
                             .search(topic_id: @forum_topic.id)
                             .reorder("forum_posts.id")
-                            .paginate(params[:page])
+                            .paginate(params[:page], limit: ForumPost.topic_page_size)
 
     # Determine which posts are associated with AIBURs
     if request.format.html?

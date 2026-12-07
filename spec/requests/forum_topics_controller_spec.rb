@@ -191,6 +191,13 @@ RSpec.describe ForumTopicsController do
         expect(response.body).to include("href=\"#{forum_topic_path(forum_topic, page: 2, anchor: "forum_post_#{target.id}")}\"")
       end
 
+      it "ignores the user's per_page setting" do
+        user.update_columns(per_page: 3)
+        sign_in_as user
+        get forum_topic_path(forum_topic, page: 2)
+        expect(response.body.scan(/id="forum_post_(\d+)"/).flatten.map(&:to_i)).to eq([second.id, target.id])
+      end
+
       it "only lists posts the user can see" do
         first.update_columns(is_hidden: true)
         second.update_columns(is_hidden: true)

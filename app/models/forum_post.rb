@@ -128,6 +128,12 @@ class ForumPost < ApplicationRecord
       where("forum_posts.is_hidden = FALSE OR forum_posts.creator_id = ?", user.id)
     end
 
+    # Posts per topic page. Fixed rather than the user's per_page setting:
+    # topic pages, #topic_page_for and ForumTopic#last_page must all agree.
+    def topic_page_size
+      Danbooru.config.records_per_page
+    end
+
     # The complement of .active: hidden posts the user cannot see.
     def hidden_from(user)
       return none if user.is_staff?
@@ -266,7 +272,7 @@ class ForumPost < ApplicationRecord
   # hidden from the user, this is the page it would have been on.
   def topic_page_for(user = CurrentUser.user)
     count = ForumPost.where(topic_id: topic_id).active(user).where("forum_posts.id <= ?", id).count
-    [(count / Danbooru.config.records_per_page.to_f).ceil, 1].max
+    [(count / ForumPost.topic_page_size.to_f).ceil, 1].max
   end
 
   def is_original_post?(original_post_id = nil)

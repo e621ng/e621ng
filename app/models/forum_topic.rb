@@ -294,7 +294,7 @@ class ForumTopic < ApplicationRecord
   end
 
   def last_page(user = CurrentUser.user)
-    [(visible_post_count(user) / Danbooru.config.records_per_page.to_f).ceil, 1].max
+    [(visible_post_count(user) / ForumPost.topic_page_size.to_f).ceil, 1].max
   end
 
   def hide!
