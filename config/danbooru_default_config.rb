@@ -83,6 +83,11 @@ module Danbooru
       "takedowns@#{Danbooru.config.domain}"
     end
 
+    # Pending takedowns untouched for this long are marked inactive by DailyPruneJob.
+    def takedown_inactive_after
+      45.days
+    end
+
     # System actions, such as sending automated dmails, will be performed with
     # this account. This account must have Moderator privileges.
     #

@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class Takedown < ApplicationRecord
+  OPEN_STATUSES = %w[pending inactive].freeze
+  STATUSES = (OPEN_STATUSES + %w[approved denied partial]).freeze
+
   belongs_to_creator optional: true
   belongs_to :approver, class_name: "User", optional: true
   before_validation :initialize_fields, on: :create
@@ -8,6 +11,7 @@ class Takedown < ApplicationRecord
   before_validation :strip_fields
   validates :email, presence: true
   validates :reason, presence: true
+  validates :status, inclusion: { in: STATUSES }
   validates :email, format: { with: /\A([\s*A-Z0-9._%+-]+@[\s*A-Z0-9.-]+\.\s*[A-Z\s*]{2,15}\s*)\z/i, on: :create }
   validates :email, length: { maximum: 250 }
   validates :reason, length: { maximum: 5_000 }
@@ -268,6 +272,16 @@ class Takedown < ApplicationRecord
     end
   end
 
+  module StatusClassMethods
+    # Bypasses callbacks on purpose: a regular save re-runs validate_post_ids,
+    # which would strip destroyed posts from old takedowns.
+    def deactivate_stale!
+      where(status: "pending")
+        .where(updated_at: ..Danbooru.config.takedown_inactive_after.ago)
+        .update_all(status: "inactive", updated_at: Time.current)
+    end
+  end
+
   module StatusMethods
     def completed?
       ["approved", "denied", "partial"].include?(status)
@@ -300,5 +314,6 @@ class Takedown < ApplicationRecord
   include ModifyPostMethods
   include ProcessMethods
   extend SearchMethods
+  extend StatusClassMethods
   include AccessMethods
 end
