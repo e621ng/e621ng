@@ -10,42 +10,50 @@
 
     <%= render "search" %>
 
-    <table class="striped">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>From</th>
-          <th>To</th>
-          <th>Subject</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @dmails.each do |dmail| %>
-          <tr class="read-<%= dmail.is_read? %>">
-            <td><%= compact_time(dmail.created_at) %></td>
-            <td>
-              <% if dmail.filtered? %>
-                <%= link_to "[filtered]", user_path(dmail.from) %>
-              <% else %>
-                <%= link_to_user dmail.from %>
-              <% end %>
-            </td>
-            <td><%= link_to_user dmail.to %></td>
-            <td>
-              <% if dmail.filtered? %>
-                <%= link_to "[filtered]", dmail_path(dmail) %>
-              <% else %>
-                <%= link_to dmail.title, dmail_path(dmail), class: "dmail-entry" %>
-              <% end %>
-            </td>
-            <td>
-              <%= link_to "delete", dmail_path(dmail), method: :delete, data: { confirm: "Are you sure you want to delete this Dmail?" } %>
-            </td>
+    <%= form_tag(bulk_delete_dmails_path, method: :put, id: "dmail-bulk-form") do %>
+      <table class="striped">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="dmail-select-all" aria-label="Select all messages"></th>
+            <th>Date</th>
+            <th>From</th>
+            <th>To</th>
+            <th>Subject</th>
+            <th></th>
           </tr>
-        <% end %>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <% @dmails.each do |dmail| %>
+            <tr class="read-<%= dmail.is_read? %>">
+              <td><%= check_box_tag "ids[]", dmail.id, false, id: "dmail-select-#{dmail.id}", class: "dmail-select", aria: { label: "Select message" } %></td>
+              <td><%= compact_time(dmail.created_at) %></td>
+              <td>
+                <% if dmail.filtered? %>
+                  <%= link_to "[filtered]", user_path(dmail.from) %>
+                <% else %>
+                  <%= link_to_user dmail.from %>
+                <% end %>
+              </td>
+              <td><%= link_to_user dmail.to %></td>
+              <td>
+                <% if dmail.filtered? %>
+                  <%= link_to "[filtered]", dmail_path(dmail) %>
+                <% else %>
+                  <%= link_to dmail.title, dmail_path(dmail), class: "dmail-entry" %>
+                <% end %>
+              </td>
+              <td>
+                <%= link_to "delete", dmail_path(dmail), method: :delete, data: { confirm: "Are you sure you want to delete this Dmail?" } %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <% if @dmails.any? %>
+        <%= submit_tag "Delete selected", id: "dmail-bulk-delete", class: "st-button danger", name: nil %>
+      <% end %>
+    <% end %>
 
     <%= render PaginatorComponent.new(records: @dmails) %>
   </div>

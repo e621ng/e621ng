@@ -89,10 +89,28 @@ class DmailsController < ApplicationController
     end
   end
 
+  def bulk_delete
+    count = Dmail.visible.active.where(id: bulk_ids).update_all(is_read: true, is_deleted: true)
+    CurrentUser.user.recalculate_unread_dmail_count! if count > 0
+
+    respond_to do |format|
+      format.html { redirect_back_or_to(dmails_path, notice: "#{count} #{'message'.pluralize(count)} deleted") }
+      format.json { render json: { deleted: count } }
+    end
+  end
+
   private
 
   def check_privilege(dmail, key = nil)
     raise User::PrivilegeError unless dmail.visible_to?(CurrentUser.user, key)
+  end
+
+  # Accepts ids[]=1&ids[]=2 (form) or ids=1,2 (API)
+  def bulk_ids
+    ids = params[:ids]
+    ids = ids.split(",") if ids.is_a?(String)
+    return [] unless ids.is_a?(Array)
+    ids.map(&:to_i).select(&:positive?).uniq.first(Danbooru.config.max_per_page)
   end
 
   def check_is_owner(dmail)
