@@ -248,6 +248,7 @@ Rails.application.routes.draw do
     member do
       put :mark_as_read
       put :mark_as_unread
+      put :undelete
     end
     collection do
       put :mark_all_as_read

@@ -618,4 +618,159 @@ RSpec.describe DmailsController do
       end
     end
   end
+
+  # ---------------------------------------------------------------------------
+  # Deleted dmails — staff-only access, undelete
+  # ---------------------------------------------------------------------------
+
+  describe "deleted dmails" do
+    let(:deleted)       { create(:dmail, from: sender, to: recipient, is_deleted: true, is_read: true) }
+    let(:staff_deleted) { create(:dmail, from: sender, to: janitor, is_deleted: true, is_read: true) }
+    let(:staff_active)  { create(:dmail, from: sender, to: janitor) }
+
+    describe "GET /dmails" do
+      it "lists only the staff member's own deleted dmails when requested" do
+        ids = [staff_deleted.id, staff_active.id, deleted.id]
+        sign_in_as janitor
+        get dmails_path(format: :json), params: { search: { is_deleted: true } }
+        expect(response.parsed_body.pluck("id")).to eq([ids[0]])
+      end
+
+      it "excludes deleted dmails for staff by default" do
+        ids = [staff_deleted.id, staff_active.id]
+        sign_in_as janitor
+        get dmails_path(format: :json)
+        expect(response.parsed_body.pluck("id")).to eq([ids[1]])
+      end
+
+      it "renders the deleted folder for staff" do
+        staff_deleted
+        sign_in_as janitor
+        get dmails_path(search: { is_deleted: true }, folder: "deleted")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Deleted Messages", undelete_dmail_path(staff_deleted))
+      end
+
+      it "never returns deleted dmails to a member" do
+        deleted
+        sign_in_as recipient
+        get dmails_path(format: :json), params: { search: { is_deleted: true } }
+        expect(response.parsed_body).to be_empty
+      end
+    end
+
+    describe "GET /dmails/:id" do
+      it "returns 404 for a member owner (HTML)" do
+        sign_in_as recipient
+        get dmail_path(deleted)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns 404 for a member owner (JSON)" do
+        sign_in_as recipient
+        get dmail_path(deleted, format: :json)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns 200 for a staff owner" do
+        sign_in_as janitor
+        get dmail_path(staff_deleted)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("This message has been deleted.", undelete_dmail_path(staff_deleted))
+      end
+
+      it "returns 200 for a moderator via a ticket" do
+        ticket = create(:ticket, :dmail_type)
+        reported = Dmail.find(ticket.disp_id)
+        reported.update_columns(is_deleted: true)
+        sign_in_as moderator
+        get dmail_path(reported)
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "GET /dmails/new with respond_to_id" do
+      it "returns 404 for a member owner" do
+        sign_in_as recipient
+        get new_dmail_path, params: { respond_to_id: deleted.id }
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns 200 for a staff owner" do
+        sign_in_as janitor
+        get new_dmail_path, params: { respond_to_id: staff_deleted.id }
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    describe "owner actions on a deleted dmail" do
+      it "returns 404 for DELETE by a member owner" do
+        sign_in_as recipient
+        delete dmail_path(deleted, format: :json)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns 404 for mark_as_read by a member owner" do
+        sign_in_as recipient
+        put mark_as_read_dmail_path(deleted, format: :json)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "rejects mark_as_unread by a staff owner" do
+        janitor.update_columns(unread_dmail_count: 0)
+        sign_in_as janitor
+        put mark_as_unread_dmail_path(staff_deleted, format: :json)
+        expect(response).to have_http_status(:forbidden)
+        expect(staff_deleted.reload.is_read).to be true
+        expect(janitor.reload.unread_dmail_count).to eq(0)
+      end
+    end
+
+    describe "PUT /dmails/:id/undelete" do
+      it "redirects anonymous to the login page" do
+        put undelete_dmail_path(staff_deleted)
+        expect(response).to redirect_to(new_session_path)
+        expect(staff_deleted.reload.is_deleted).to be true
+      end
+
+      it "restores the dmail for a staff owner (HTML)" do
+        sign_in_as janitor
+        put undelete_dmail_path(staff_deleted)
+        expect(response).to redirect_to(dmail_path(staff_deleted))
+        expect(flash[:notice]).to eq("Message restored")
+        staff_deleted.reload
+        expect(staff_deleted.is_deleted).to be false
+        expect(staff_deleted.is_read).to be true
+      end
+
+      it "restores the dmail for a staff owner (JSON)" do
+        sign_in_as janitor
+        put undelete_dmail_path(staff_deleted, format: :json)
+        expect(response).to have_http_status(:no_content)
+        expect(staff_deleted.reload.is_deleted).to be false
+      end
+
+      it "recounts unread dmails when restoring an unread dmail" do
+        staff_deleted.update_columns(is_read: false)
+        janitor.update_columns(unread_dmail_count: 0)
+        sign_in_as janitor
+        put undelete_dmail_path(staff_deleted, format: :json)
+        expect(janitor.reload.unread_dmail_count).to eq(1)
+      end
+
+      it "returns 404 for a member owner" do
+        sign_in_as recipient
+        put undelete_dmail_path(deleted, format: :json)
+        expect(response).to have_http_status(:not_found)
+        expect(deleted.reload.is_deleted).to be true
+      end
+
+      it "returns 403 for a staff member who does not own the dmail" do
+        sign_in_as moderator
+        put undelete_dmail_path(staff_deleted, format: :json)
+        expect(response).to have_http_status(:forbidden)
+        expect(staff_deleted.reload.is_deleted).to be true
+      end
+    end
+  end
 end

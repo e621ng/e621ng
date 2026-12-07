@@ -9,7 +9,8 @@ class DmailsController < ApplicationController
     if params[:folder] && params[:set_default_folder]
       cookies.permanent[:dmail_folder] = params[:folder]
     end
-    @query = Dmail.active.visible.search(search_params).includes(:to, :from)
+    @show_deleted = CurrentUser.is_staff? && params.dig(:search, :is_deleted).to_s.truthy?
+    @query = (@show_deleted ? Dmail.deleted : Dmail.active).visible.search(search_params).includes(:to, :from)
     @dmails = @query.paginate(params[:page], limit: params[:limit])
 
     respond_with @dmails.to_json
@@ -55,6 +56,20 @@ class DmailsController < ApplicationController
     end
   end
 
+  def undelete
+    @dmail = Dmail.find(params[:id])
+    check_privilege(@dmail)
+    check_is_owner(@dmail)
+    raise User::PrivilegeError unless CurrentUser.is_staff?
+    @dmail.update_column(:is_deleted, false)
+    # Deleting marks messages read; only legacy rows can come back unread
+    CurrentUser.user.recalculate_unread_dmail_count! unless @dmail.is_read?
+    respond_to do |format|
+      format.html { redirect_to(dmail_path(@dmail), notice: "Message restored") }
+      format.json
+    end
+  end
+
   def mark_as_read
     @dmail = Dmail.find(params[:id])
     check_privilege(@dmail)
@@ -70,6 +85,7 @@ class DmailsController < ApplicationController
     @dmail = Dmail.find(params[:id])
     check_privilege(@dmail)
     check_is_owner(@dmail)
+    raise User::PrivilegeError, "Deleted messages cannot be marked as unread" if @dmail.is_deleted?
     @dmail.mark_as_unread!
     respond_to do |format|
       format.html { redirect_to(dmails_path, notice: "Message marked as unread") }
@@ -102,6 +118,8 @@ class DmailsController < ApplicationController
   private
 
   def check_privilege(dmail, key = nil)
+    # Deleted messages are only retrievable by staff
+    raise ActiveRecord::RecordNotFound if dmail.is_deleted? && !CurrentUser.is_staff?
     raise User::PrivilegeError unless dmail.visible_to?(CurrentUser.user, key)
   end
 

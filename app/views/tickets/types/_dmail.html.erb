@@ -1,6 +1,10 @@
 <% if (dmail = @ticket.content) %>
   <div class="ticket-display-section ticket-display-content-header">
-    <%= link_to dmail.title, dmail_path(dmail) %>
+    <% if dmail.is_deleted? && !CurrentUser.is_staff? %>
+      <%= dmail.title %>
+    <% else %>
+      <%= link_to dmail.title, dmail_path(dmail) %>
+    <% end %>
     from <%= link_to_user dmail.from %>
     to <%= link_to_user dmail.to %>,
     <%= render "tickets/partials/content_age", content: dmail %>
