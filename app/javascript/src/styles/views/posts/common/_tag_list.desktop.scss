@@ -27,6 +27,10 @@ ul.tag-list {
     padding: 0 0.25rem;
   }
 
+  .tag-list-wiki {
+    align-items: flex-start;
+  }
+
   // Section 2: Tag Data
   .tag-list-search {
     display: block;
