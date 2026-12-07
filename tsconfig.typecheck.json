@@ -18,6 +18,7 @@
     "app/javascript/src/js/components/uploads/**/*",
     "app/javascript/src/js/pages/uploads/new/**/*",
     "app/javascript/src/js/pages/post_replacements/new/**/*",
+    "app/javascript/src/js/pages/dmails/BulkDelete.ts",
     "app/javascript/src/js/pages/pool-orders/**/*",
     "app/javascript/src/js/pages/forum_topics/ForumPostAnchor.ts",
     "app/javascript/src/js/pages/users/edit/**/*",

@@ -2,4 +2,14 @@ div#c-dmails {
   tr.read-false {
     font-weight: bold;
   }
+
+  #dmail-bulk-form {
+    th:first-child, td:first-child {
+      width: 1%;
+    }
+  }
+
+  #dmail-bulk-delete {
+    margin-top: 0.5rem;
+  }
 }

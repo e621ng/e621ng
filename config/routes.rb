@@ -251,6 +251,7 @@ Rails.application.routes.draw do
     end
     collection do
       put :mark_all_as_read
+      put :bulk_delete
     end
   end
   resource :dtext_preview, only: %i[create]

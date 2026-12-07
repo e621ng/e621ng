@@ -526,4 +526,96 @@ RSpec.describe DmailsController do
       end
     end
   end
+
+  # ---------------------------------------------------------------------------
+  # PUT /dmails/bulk_delete — bulk_delete (collection)
+  # ---------------------------------------------------------------------------
+
+  describe "PUT /dmails/bulk_delete" do
+    let(:dmail2) { create(:dmail, from: other, to: recipient) }
+    let(:foreign) { create(:dmail, from: recipient, to: other) } # other's copy
+
+    it "redirects anonymous to the login page" do
+      put bulk_delete_dmails_path, params: { ids: [dmail.id] }
+      expect(response).to redirect_to(new_session_path)
+      expect(dmail.reload.is_deleted).to be false
+    end
+
+    context "as the owner" do
+      before { sign_in_as recipient }
+
+      it "soft-deletes and marks as read every selected dmail" do
+        put bulk_delete_dmails_path, params: { ids: [dmail.id, dmail2.id] }
+        [dmail, dmail2].each do |d|
+          d.reload
+          expect(d.is_deleted).to be true
+          expect(d.is_read).to be true
+        end
+      end
+
+      it "leaves unselected dmails alone" do
+        dmail2
+        put bulk_delete_dmails_path, params: { ids: [dmail.id] }
+        expect(dmail2.reload.is_deleted).to be false
+      end
+
+      it "leaves the sender's copy alone" do
+        sender_copy = create(:dmail, from: sender, to: recipient, owner: sender, is_read: true)
+        put bulk_delete_dmails_path, params: { ids: [dmail.id] }
+        expect(sender_copy.reload.is_deleted).to be false
+      end
+
+      it "ignores dmails owned by someone else" do
+        put bulk_delete_dmails_path, params: { ids: [dmail.id, foreign.id] }
+        expect(dmail.reload.is_deleted).to be true
+        expect(foreign.reload.is_deleted).to be false
+      end
+
+      it "deletes filtered dmails too" do
+        DmailFilter.create!(user: recipient, words: "spam")
+        filtered = create(:dmail, from: other, to: recipient, title: "spam offer")
+        put bulk_delete_dmails_path, params: { ids: [filtered.id] }
+        expect(filtered.reload.is_deleted).to be true
+      end
+
+      it "recalculates the unread count" do
+        dmail.update_columns(is_read: false)
+        dmail2.update_columns(is_read: false)
+        recipient.update_columns(unread_dmail_count: 2)
+        put bulk_delete_dmails_path, params: { ids: [dmail.id] }
+        expect(recipient.reload.unread_dmail_count).to eq(1)
+      end
+
+      it "redirects back with a count notice" do
+        put bulk_delete_dmails_path, params: { ids: [dmail.id, dmail2.id] }, headers: { "Referer" => dmails_path(page: 2) }
+        expect(response).to redirect_to(dmails_path(page: 2))
+        expect(flash[:notice]).to eq("2 messages deleted")
+      end
+
+      it "falls back to dmails_path without a referrer" do
+        put bulk_delete_dmails_path, params: { ids: [dmail.id] }
+        expect(response).to redirect_to(dmails_path)
+        expect(flash[:notice]).to eq("1 message deleted")
+      end
+
+      it "handles an empty selection" do
+        put bulk_delete_dmails_path
+        expect(response).to redirect_to(dmails_path)
+        expect(flash[:notice]).to eq("0 messages deleted")
+      end
+
+      it "ignores malformed ids" do
+        dmail
+        put bulk_delete_dmails_path, params: { ids: { "a" => "b" } }
+        expect(response).to redirect_to(dmails_path)
+        expect(dmail.reload.is_deleted).to be false
+      end
+
+      it "accepts a comma-separated list and returns the count (JSON)" do
+        put bulk_delete_dmails_path(format: :json), params: { ids: "#{dmail.id},#{dmail2.id},#{foreign.id}" }
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq("deleted" => 2)
+      end
+    end
+  end
 end
