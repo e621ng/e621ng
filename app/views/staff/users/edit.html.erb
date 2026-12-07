@@ -23,6 +23,16 @@
       <%= f.input :custom_title, input_html: { size: 50 }, hint: "Replaces the level badge text. Leave blank to show level." %>
       <%= f.input :base_upload_limit %>
 
+      <% pieces = @user.upload_slots_pieces %>
+      <div class="input">
+        <label for="user_target_upload_slots">Set Maximum Upload Slots</label>
+        <%= number_field_tag "user[target_upload_slots]", nil, min: 0, max: @user.upload_slot_ceiling %>
+        <span class="hint">Calculates the base upload limit needed to reach this many slots (0–<%= @user.upload_slot_ceiling %>). Overrides the base above. Leave blank to keep it.<br />
+          Currently <strong><%= @user.upload_slots_max_unclamped %></strong> maximum slots before clamping
+          (<%= pieces[:approved] %> approved, <%= pieces[:deleted] %> deleted, <%= pieces[:pending] %> pending).
+          <%= link_to "Details", upload_limit_user_path(@user) %></span>
+      </div>
+
       <div class="input">
         <label for="user_upload_karma">Upload Karma</label>
         <%= number_field_tag "user[upload_karma]", @user.upload_karma %>

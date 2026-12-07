@@ -61,6 +61,47 @@ RSpec.describe Staff::UsersController do
         expect(user.reload.base_upload_limit).to eq(42)
       end
 
+      context "with target_upload_slots" do
+        before do
+          allow(Danbooru.config.custom_configuration).to receive(:upload_slots_base).and_return(10)
+          user.user_status.update_columns(post_replacement_rejected_count: 60)
+        end
+
+        it "sets the base upload limit so the user reaches the target" do
+          patch staff_user_path(user), params: { user: { target_upload_slots: 10 } }
+          # 10 + (60 / 4) = 25
+          expect(user.reload.base_upload_limit).to eq(25)
+          expect(User.find(user.id).upload_slots_max).to eq(10)
+        end
+
+        it "takes precedence over base_upload_limit" do
+          patch staff_user_path(user), params: { user: { target_upload_slots: 10, base_upload_limit: 3 } }
+          expect(user.reload.base_upload_limit).to eq(25)
+        end
+
+        it "logs a user_upload_limit_change ModAction" do
+          patch staff_user_path(user), params: { user: { target_upload_slots: 10 } }
+          mod = ModAction.where(action: "user_upload_limit_change").last
+          expect(mod[:values]).to include("user_id" => user.id, "old_upload_limit" => 10, "new_upload_limit" => 25)
+        end
+
+        %w[abc 1.5 0x1A 10abc].each do |value|
+          it "rejects #{value.inspect} without saving anything" do
+            patch staff_user_path(user), params: { user: { target_upload_slots: value, profile_about: "changed" } }
+            expect(response).to redirect_to(edit_staff_user_path(user))
+            expect(flash[:alert]).to eq("Maximum upload slots must be a whole number")
+            user.reload
+            expect(user.base_upload_limit).to eq(10)
+            expect(user.profile_about).not_to eq("changed")
+          end
+        end
+
+        it "leaves the base unchanged when blank" do
+          patch staff_user_path(user), params: { user: { target_upload_slots: "", profile_about: "x" } }
+          expect(user.reload.base_upload_limit).to eq(10)
+        end
+      end
+
       it "updates enable_privacy_mode" do
         patch staff_user_path(user), params: { user: { enable_privacy_mode: true } }
         expect(user.reload.enable_privacy_mode).to be true

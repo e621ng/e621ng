@@ -14,9 +14,17 @@ module Staff
 
     def update
       @user = User.find(params[:id])
+      target_slots = params[:user][:target_upload_slots].to_s.strip
+      if target_slots.present? && !target_slots.match?(/\A-?\d+\z/)
+        return redirect_to edit_staff_user_path(@user), alert: "Maximum upload slots must be a whole number"
+      end
+
       @user.validate_email_format = true
       @user.is_admin_edit = true
-      @user.update!(user_params(CurrentUser.user))
+      @user.assign_attributes(user_params(CurrentUser.user))
+      # Overrides any base_upload_limit sent alongside it.
+      @user.base_upload_limit = @user.base_upload_limit_for_slots(target_slots) if target_slots.present?
+      @user.save!
       if @user.saved_change_to_profile_about || @user.saved_change_to_profile_artinfo
         ModAction.log(:user_text_change, { user_id: @user.id })
       end
