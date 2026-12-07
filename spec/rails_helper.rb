@@ -2,7 +2,7 @@
 
 require "simplecov"
 SimpleCov.start "rails" do
-  project_name "e621ng"
+  project_name "glutamate"
 
   # Note that this is only applicable to tests running locally.
   # If any changes are made, synchronize with the SimpleCov configuration in `.github/workflows/run-checks.yml`.

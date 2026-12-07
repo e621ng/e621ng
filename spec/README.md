@@ -1,4 +1,4 @@
-# e621ng RSpec Patterns & Conventions
+# glutamate RSpec Patterns & Conventions
 
 This document covers only codebase-specific conventions. Standard RSpec/FactoryBot knowledge is assumed.
 
