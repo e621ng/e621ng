@@ -236,6 +236,13 @@ class ForumTopic < ApplicationRecord
       user.has_viewed_thread?(id, updated_at)
     end
 
+    # Posts created after this were not seen by the user. Nil if the user has never read the topic.
+    # Visits older than last_forum_read_at get pruned, so that acts as the fallback.
+    def last_read_at_for(user = CurrentUser.user)
+      visit = ForumTopicVisit.where(user_id: user.id, forum_topic_id: id).pick(:last_read_at)
+      [visit, user.last_forum_read_at].compact.max
+    end
+
     def mark_as_read!(user = CurrentUser.user)
       return if user.is_logged_out?
 

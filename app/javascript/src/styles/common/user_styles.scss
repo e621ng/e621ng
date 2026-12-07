@@ -19,9 +19,17 @@ $levels: (
       color: theme.color("user-#{$level}-alt");
     }
   }
+
+  // Names that are not profile links themselves, e.g. inside a larger link
+  .user-level-name.user-#{$level} {
+    color: theme.color("user-#{$level}");
+  }
+  a:hover .user-level-name.user-#{$level} {
+    color: theme.color("user-#{$level}-alt");
+  }
 }
 
-a.user-blocked {
+a.user-blocked, .user-level-name.user-blocked {
   text-decoration: line-through;
 }
 

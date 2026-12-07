@@ -75,6 +75,18 @@
         gap: 0.125rem;
       }
 
+      // Jumps to the first unread post, or the latest one
+      .forum-topic-item-latest {
+        display: flex;
+        gap: 0.35rem;
+        align-items: center;
+        color: inherit;
+
+        &:hover { color: theme.color("link-hover"); }
+      }
+
+      .forum-topic-item-updater { font-weight: bold; }
+
       .forum-topic-item-unread {
         color: theme.color("link-active");
       }
