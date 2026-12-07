@@ -1,0 +1,110 @@
+@use "colors/palette";
+@use "colors/theme";
+@use "base/breakpoints";
+
+// The bulk update request columns of the index list (common/index_list.scss).
+// Scoped to the list, not a page, as the list also shows on the admin dashboard.
+.bur-list {
+  .bur-item {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "script  script  script   status"
+      "id      creator approver forum"
+      "updated updated updated  updated"
+      "footer  footer  footer   footer";
+
+    .bl-script { overflow-wrap: anywhere; }
+    .bl-status, .bl-forum { justify-self: end; }
+
+    // The votes and the links share the last line; when both do not fit, the links wrap below as a whole.
+    .bl-footer {
+      grid-area: footer;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.75rem;
+    }
+
+    .bl-actions { margin-left: auto; white-space: nowrap; }
+  }
+
+  .bl-id { grid-area: id; }
+  .bl-votes { grid-area: votes; }
+
+  // A request without a forum post has nothing to vote on: its counters are zeros, muted and uncoloured.
+  .forum-post-votes-none { color: theme.color("text-muted"); }
+  .bl-script { grid-area: script; min-width: 0; }
+  .bl-forum { grid-area: forum; }
+  .bl-creator { grid-area: creator; }
+  .bl-approver { grid-area: approver; min-width: 0; }
+  .bl-status { grid-area: status; }
+  .bl-updated { grid-area: updated; }
+  .bl-actions { grid-area: actions; }
+
+  // A faint line between the commands of a script.
+  .bl-command + .bl-command {
+    margin-top: 0.125rem;
+    padding-top: 0.125rem;
+    border-top: 1px solid color-mix(in srgb, #{theme.color("table-border")} 50%, transparent);
+  }
+
+  // On a card, each command's target hangs under the tag it acts on ("➥ to_tag").
+  .bl-cmd-to {
+    display: block;
+    padding-left: 1ch;
+    &::before { content: "➥ "; }
+  }
+
+  // Admins see the commands already carried out, and the failed ones, as pills with a green or red edge, like the
+  // tags on a post (bur_listing_script). Every command has room for the edge, so the columns still line up, and
+  // the script reaches back by that room so its text lines up with the rest of the item.
+  .bur-item .bl-script { margin-left: -0.375rem; }
+
+  .bl-command {
+    padding-left: 0.125rem;
+    padding-right: 0.375rem;
+    border-left: 0.25rem solid transparent;
+    border-radius: 0.25rem;
+  }
+
+  .bl-command-done, .bl-command-failed { background: theme.color("section-lighten-5"); }
+  .bl-command-done { border-left-color: palette.color("text-green"); }
+  .bl-command-failed { border-left-color: palette.color("text-red"); }
+
+  // The columns size to their content (.index-list-fit), as the actions differ per user.
+  @include breakpoints.above(70rem) {
+    & {
+      grid-template-columns: max-content max-content fit-content(10rem) fit-content(10rem) max-content minmax(0, 1fr) max-content max-content max-content;
+    }
+
+    .index-list-header, .bur-item {
+      grid-template-areas: "id votes creator approver forum script status updated actions";
+    }
+
+    .bl-id { justify-self: end; }
+
+    // The votes and the links are columns of their own.
+    .bur-item .bl-footer { display: contents; }
+    .bl-actions { margin-left: 0; }
+
+    // The commands line up in columns: what each does, the tag it acts on, and its target.
+    .bl-script {
+      display: grid;
+      grid-template-columns: max-content minmax(0, max-content) minmax(0, 1fr);
+      column-gap: 0.5rem;
+    }
+
+    .bl-command {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+
+    .bl-cmd-to {
+      padding-left: 0;
+      &::before { content: "→ "; }
+    }
+    .bur-item .bl-status, .bur-item .bl-forum { justify-self: start; }
+    .bl-creator, .bl-approver { overflow-wrap: anywhere; }
+  }
+}
