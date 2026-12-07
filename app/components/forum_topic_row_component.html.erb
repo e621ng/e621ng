@@ -17,17 +17,13 @@
         <%= svg_icon(:message_square, width: 14, height: 14) %>
         <%= number_with_delimiter(reply_count) %>
       </span>
-      <%= helpers.link_to_user(topic.updater) %>
-      <span class="forum-topic-item-details-separator">
-        <% if reply_count > 0 %>
-          responded
-        <% else %>
-          posted
+      <%= link_to latest_forum_topic_path(topic), class: "forum-topic-item-latest", rel: "nofollow", title: (unread? ? "Jump to the first unread post" : "Jump to the latest post") do %>
+        <span class="<%= updater_classes %>"><%= updater_name %></span>
+        <span class="forum-topic-item-details-separator"><%= reply_count > 0 ? "responded" : "posted" %></span>
+        <%= helpers.time_ago_in_words_tagged(topic.updated_at, compact: true) %>
+        <% if unread? %>
+          <span class="forum-topic-item-unread">new</span>
         <% end %>
-      </span>
-      <%= helpers.time_ago_in_words_tagged(topic.updated_at, compact: true) %>
-      <% if unread? %>
-        <span class="forum-topic-item-unread" title="Unread">new</span>
       <% end %>
     </div>
   </div>

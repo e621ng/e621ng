@@ -2,16 +2,16 @@
 
 class ForumTopicsController < ApplicationController
   respond_to :html, :json
-  before_action :member_only, except: %i[index show show_post]
+  before_action :member_only, except: %i[index show show_post latest]
   before_action :normalize_search_params, only: [:index]
-  before_action :load_topic, only: %i[edit show show_post update destroy hide unhide subscribe unsubscribe]
+  before_action :load_topic, only: %i[edit show show_post latest update destroy hide unhide subscribe unsubscribe]
 
-  before_action :ensure_can_access, only: %i[show show_post edit update destroy hide unhide subscribe unsubscribe]
+  before_action :ensure_can_access, only: %i[show show_post latest edit update destroy hide unhide subscribe unsubscribe]
   before_action :ensure_can_edit, only: %i[edit update]
   before_action :ensure_can_hide, only: %i[hide]
   before_action :ensure_can_unhide, only: %i[unhide]
   before_action :ensure_can_destroy, only: %i[destroy]
-  before_action :ensure_lockdown_disabled, except: %i[index show show_post]
+  before_action :ensure_lockdown_disabled, except: %i[index show show_post latest]
 
   skip_before_action :api_check
 
@@ -63,7 +63,17 @@ class ForumTopicsController < ApplicationController
     post = ForumPost.find(params[:post_id])
     return redirect_to(forum_topic_post_path(post.topic_id, post.id)) if post.topic_id != @forum_topic.id
 
-    redirect_to(forum_topic_path(@forum_topic, page: post.topic_page_for(CurrentUser.user), anchor: "forum_post_#{post.id}"))
+    redirect_to_forum_post(post)
+  end
+
+  # Redirects to the first post the user has not read yet, or the last post if there is none.
+  def latest
+    posts = ForumPost.active(CurrentUser.user).where(topic_id: @forum_topic.id).order(:id)
+    post = first_unread_post(posts) if CurrentUser.is_logged_in?
+    post ||= posts.last
+    return redirect_to(forum_topic_path(@forum_topic)) unless post
+
+    redirect_to_forum_post(post)
   end
 
   def new
@@ -135,6 +145,17 @@ class ForumTopicsController < ApplicationController
   end
 
   private
+
+  # Topic pages only list the posts the user can see, so the page is per-user.
+  def redirect_to_forum_post(post)
+    redirect_to(forum_topic_path(@forum_topic, page: post.topic_page_for(CurrentUser.user), anchor: "forum_post_#{post.id}"))
+  end
+
+  def first_unread_post(posts)
+    last_read_at = @forum_topic.last_read_at_for(CurrentUser.user)
+    return posts.first if last_read_at.nil?
+    posts.where("forum_posts.created_at > ?", last_read_at).first
+  end
 
   def per_page
     params[:limit] || 40

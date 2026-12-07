@@ -8,6 +8,7 @@ require "rails_helper"
 #          edit_forum_topic GET    /forum_topics/:id/edit(.:format)                 forum_topics#edit
 #               forum_topic GET    /forum_topics/:id(.:format)                      forum_topics#show
 #          forum_topic_post GET    /forum_topics/:id/posts/:post_id(.:format)       forum_topics#show_post
+#        latest_forum_topic GET    /forum_topics/:id/latest(.:format)               forum_topics#latest
 #                           PATCH  /forum_topics/:id(.:format)                      forum_topics#update
 #                           DELETE /forum_topics/:id(.:format)                      forum_topics#destroy
 #          hide_forum_topic POST   /forum_topics/:id/hide(.:format)                 forum_topics#hide
@@ -271,6 +272,85 @@ RSpec.describe ForumTopicsController do
       forum_topic.update_columns(is_hidden: true)
       sign_in_as create(:user)
       get forum_topic_post_path(forum_topic.id, target.id)
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  # latest_forum_topic GET /forum_topics/:id/latest(.:format) forum_topics#latest
+  describe "latest action" do
+    # Page 1: original post + first; page 2: second + third
+    let!(:first)  { create(:forum_post, topic_id: forum_topic.id) }
+    let!(:second) { create(:forum_post, topic_id: forum_topic.id) }
+    let!(:third)  { create(:forum_post, topic_id: forum_topic.id) }
+
+    before do
+      allow(Danbooru.config.custom_configuration).to receive(:records_per_page).and_return(2)
+      [forum_topic.original_post, first, second, third].each_with_index do |post, i|
+        post.update_columns(created_at: (10 - i).hours.ago)
+      end
+    end
+
+    def expect_redirect_to(post, page)
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to(forum_topic_path(forum_topic, page: page, anchor: "forum_post_#{post.id}"))
+    end
+
+    it "redirects to the first post created since the user's last visit" do
+      ForumTopicVisit.create!(user: user, forum_topic: forum_topic, last_read_at: 8.5.hours.ago)
+      sign_in_as user
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(second, 2)
+    end
+
+    it "falls back to last_forum_read_at when the visit was pruned" do
+      user.update_columns(last_forum_read_at: 9.5.hours.ago)
+      sign_in_as user
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(first, 1)
+    end
+
+    it "uses the later of the visit and last_forum_read_at" do
+      ForumTopicVisit.create!(user: user, forum_topic: forum_topic, last_read_at: 9.5.hours.ago)
+      user.update_columns(last_forum_read_at: 8.5.hours.ago)
+      sign_in_as user
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(second, 2)
+    end
+
+    it "redirects to the original post if the user has never read the forum" do
+      user.update_columns(last_forum_read_at: nil)
+      sign_in_as user
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(forum_topic.original_post, 1)
+    end
+
+    it "redirects to the last post when everything has been read" do
+      user.update_columns(last_forum_read_at: 1.minute.ago)
+      sign_in_as user
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(third, 2)
+    end
+
+    it "skips posts hidden from the user" do
+      viewer = create(:user) # not the author, who could still see their hidden post
+      ForumTopicVisit.create!(user: viewer, forum_topic: forum_topic, last_read_at: 9.5.hours.ago)
+      first.update_columns(is_hidden: true)
+      sign_in_as viewer
+      get latest_forum_topic_path(forum_topic)
+      # first is hidden, so second moves up to page 1
+      expect_redirect_to(second, 1)
+    end
+
+    it "redirects anonymous users to the last post" do
+      forum_topic.category.update_columns(can_view: UserLevel::ANONYMOUS)
+      get latest_forum_topic_path(forum_topic)
+      expect_redirect_to(third, 2)
+    end
+
+    it "returns 403 when the user cannot access the topic" do
+      forum_topic.update_columns(is_hidden: true)
+      sign_in_as create(:user)
+      get latest_forum_topic_path(forum_topic)
       expect(response).to have_http_status(:forbidden)
     end
   end

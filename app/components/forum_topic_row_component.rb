@@ -26,6 +26,17 @@ class ForumTopicRowComponent < ViewComponent::Base
     [topic.visible_post_count - 1, 0].max
   end
 
+  def updater_name
+    topic.updater&.pretty_name.presence || "anonymous"
+  end
+
+  # Same level colouring as link_to_user, without the profile link
+  def updater_classes
+    classes = ["forum-topic-item-updater"]
+    classes.push("user-level-name", topic.updater.level_css_class) if topic.updater
+    classes.join(" ")
+  end
+
   def row_classes
     classes = ["forum-topic-item"]
     classes << "pinned" if pinned

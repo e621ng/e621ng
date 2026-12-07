@@ -31,6 +31,27 @@ RSpec.describe ForumTopicRowComponent, type: :component do
     expect(render_row.at_css(".forum-topic-item.unread")).to be_nil
   end
 
+  it "links the activity details to the latest post" do
+    link = render_row.at_css(".forum-topic-item-details a.forum-topic-item-latest")
+    expect(link["href"]).to eq("/forum_topics/#{topic.id}/latest")
+    expect(link.at_css(".forum-topic-item-updater").text).to eq(topic.updater.pretty_name)
+    expect(link.at_css(".forum-topic-item-unread")).to be_present
+  end
+
+  it "colours the updater's name by user level" do
+    name = render_row.at_css(".forum-topic-item-updater")
+    expect(name["class"].split).to include("user-level-name", topic.updater.level_css_class)
+  end
+
+  it "does not link to the updater's profile" do
+    expect(render_row.at_css(".forum-topic-item-details a[href^='/users/']")).to be_nil
+  end
+
+  it "omits the new marker for read topics" do
+    CurrentUser.user.update_columns(last_forum_read_at: 1.minute.from_now)
+    expect(render_row.at_css(".forum-topic-item-latest .forum-topic-item-unread")).to be_nil
+  end
+
   it "renders the pinned variant" do
     expect(render_row(pinned: true).at_css(".forum-topic-item.pinned")).to be_present
   end
