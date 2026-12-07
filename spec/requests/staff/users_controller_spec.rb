@@ -85,6 +85,17 @@ RSpec.describe Staff::UsersController do
           expect(mod[:values]).to include("user_id" => user.id, "old_upload_limit" => 10, "new_upload_limit" => 25)
         end
 
+        %w[abc 1.5 0x1A 10abc].each do |value|
+          it "rejects #{value.inspect} without saving anything" do
+            patch staff_user_path(user), params: { user: { target_upload_slots: value, profile_about: "changed" } }
+            expect(response).to redirect_to(edit_staff_user_path(user))
+            expect(flash[:alert]).to eq("Maximum upload slots must be a whole number")
+            user.reload
+            expect(user.base_upload_limit).to eq(10)
+            expect(user.profile_about).not_to eq("changed")
+          end
+        end
+
         it "leaves the base unchanged when blank" do
           patch staff_user_path(user), params: { user: { target_upload_slots: "", profile_about: "x" } }
           expect(user.reload.base_upload_limit).to eq(10)
