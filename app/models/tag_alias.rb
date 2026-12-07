@@ -235,6 +235,7 @@ class TagAlias < TagRelationship
       update_posts_undo
       restore_relationships_undo(side_effects["relationships"])
       restore_category_undo(side_effects["category_change"])
+      Array(side_effects["antecedent_category_changes"]).each { |change| restore_category_undo(change) }
       restore_artist_undo(side_effects["artist_change"])
       forum_updater.update(retirement_message, "UNDONE") if update_topic
       ModAction.log(:tag_alias_undo, { alias_id: id, alias_desc: mod_action_description })
@@ -403,6 +404,7 @@ class TagAlias < TagRelationship
         create_undo_information
         move_aliases_and_implications
         ensure_category_consistency
+        force_antecedent_invalid_category
         update_posts_locked_tags
         update_blacklists
         move_tag_subscriptions
@@ -451,6 +453,8 @@ class TagAlias < TagRelationship
       if !success && ta.errors.full_messages.join("; ") =~ /Cannot alias or implicate a tag to itself/
         ta.destroy
       end
+      # Now aliased to invalid_tag too, so it gets the same treatment as our antecedent.
+      force_invalid_category(ta.antecedent_tag) if success && ta.is_active? && consequent_is_invalid_tag?
     end
 
     implications = TagImplication.where(["antecedent_name = ?", antecedent_name])
@@ -484,6 +488,32 @@ class TagAlias < TagRelationship
     return unless should_change_consequent_category?
 
     consequent_tag.update_attribute(:category, antecedent_tag.category)
+  end
+
+  def consequent_is_invalid_tag?
+    consequent_name == Danbooru.config.invalid_tag_name
+  end
+
+  def force_invalid_category(tag)
+    return if tag.category == Tag.categories.invalid
+
+    tag.update!(category: Tag.categories.invalid)
+  end
+
+  def force_antecedent_invalid_category
+    return unless consequent_is_invalid_tag?
+
+    force_invalid_category(antecedent_tag)
+  end
+
+  # The antecedent plus the antecedents of active aliases that move_aliases_and_implications re-points at invalid_tag.
+  def invalid_category_changes_snapshot
+    return [] unless consequent_is_invalid_tag?
+
+    names = [antecedent_name] + TagAlias.active.where(consequent_name: antecedent_name).pluck(:antecedent_name)
+    Tag.where(name: names).where.not(category: Tag.categories.invalid).map do |tag|
+      { "tag_name" => tag.name, "old_category" => tag.category, "new_category" => Tag.categories.invalid }
+    end
   end
 
   def update_blacklists
@@ -597,6 +627,7 @@ class TagAlias < TagRelationship
       "alias" => { "antecedent_name" => antecedent_name, "consequent_name" => consequent_name },
       "relationships" => relationships,
       "category_change" => category_change,
+      "antecedent_category_changes" => invalid_category_changes_snapshot,
       "artist_change" => artist_change_snapshot,
     }
   end

@@ -429,6 +429,10 @@ module Danbooru
       100
     end
 
+    def invalid_tag_name
+      "invalid_tag"
+    end
+
     # Users cannot search for more than X regular tags at a time.
     def tag_query_limit
       40

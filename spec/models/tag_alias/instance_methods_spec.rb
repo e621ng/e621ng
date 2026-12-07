@@ -60,6 +60,52 @@ RSpec.describe TagAlias do
   end
 
   # ---------------------------------------------------------------------------
+  # #force_antecedent_invalid_category
+  # ---------------------------------------------------------------------------
+
+  describe "#force_antecedent_invalid_category" do
+    def invalid_tag_alias
+      create(:tag_alias, antecedent_name: "inv_ant_#{SecureRandom.hex(4)}", consequent_name: Danbooru.config.invalid_tag_name)
+    end
+
+    it "moves the antecedent into the invalid category when aliased to invalid_tag" do
+      ta = invalid_tag_alias
+      ta.antecedent_tag.update_columns(category: Tag.categories.species)
+      ta.force_antecedent_invalid_category
+      expect(ta.antecedent_tag.reload.category).to eq(Tag.categories.invalid)
+    end
+
+    it "does not touch the antecedent for other consequents" do
+      ta = create(:tag_alias, antecedent_name: "inv_ant_#{SecureRandom.hex(4)}", consequent_name: "inv_con_#{SecureRandom.hex(4)}")
+      ta.antecedent_tag.update_columns(category: Tag.categories.species)
+      expect { ta.force_antecedent_invalid_category }.not_to(change { ta.antecedent_tag.reload.category })
+    end
+
+    it "records the antecedent category change in the undo information" do
+      ta = invalid_tag_alias
+      ta.antecedent_tag.update_columns(category: Tag.categories.species)
+
+      ta.create_undo_information
+
+      changes = ta.tag_rel_undos.find(&:side_effects?).undo_data["antecedent_category_changes"]
+      expect(changes).to eq([{ "tag_name" => ta.antecedent_name, "old_category" => Tag.categories.species, "new_category" => Tag.categories.invalid }])
+    end
+
+    it "records the antecedents of active aliases that will be moved onto invalid_tag" do
+      ta = invalid_tag_alias
+      moved = create(:active_tag_alias, antecedent_name: "inv_mov_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      create(:tag_alias, antecedent_name: "inv_pen_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      ta.antecedent_tag.update_columns(category: Tag.categories.invalid)
+      moved.antecedent_tag.update_columns(category: Tag.categories.species)
+
+      ta.create_undo_information
+
+      changes = ta.tag_rel_undos.find(&:side_effects?).undo_data["antecedent_category_changes"]
+      expect(changes).to eq([{ "tag_name" => moved.antecedent_name, "old_category" => Tag.categories.species, "new_category" => Tag.categories.invalid }])
+    end
+  end
+
+  # ---------------------------------------------------------------------------
   # #create_undo_information
   # ---------------------------------------------------------------------------
 

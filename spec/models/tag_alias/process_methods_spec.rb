@@ -60,6 +60,40 @@ RSpec.describe TagAlias do
     end
   end
 
+  describe "#process! with invalid_tag as the consequent" do
+    it "forces the antecedent into the invalid category and restores it on undo" do
+      ta = create(:tag_alias, antecedent_name: "inv_ant_#{SecureRandom.hex(4)}", consequent_name: Danbooru.config.invalid_tag_name)
+      ta.antecedent_tag.update_columns(category: Tag.categories.species)
+      ta.update_columns(status: "queued", approver_id: create(:admin_user).id)
+
+      ta.process!(update_topic: false)
+      expect(ta.reload.status).to eq("active")
+      expect(ta.antecedent_tag.reload.category).to eq(Tag.categories.invalid)
+
+      ta.process_undo!(update_topic: false)
+      expect(ta.antecedent_tag.reload.category).to eq(Tag.categories.species)
+    end
+
+    it "forces antecedents of active aliases moved onto invalid_tag and restores them on undo" do
+      ta = create(:tag_alias, antecedent_name: "inv_ant_#{SecureRandom.hex(4)}", consequent_name: Danbooru.config.invalid_tag_name)
+      moved = create(:active_tag_alias, antecedent_name: "inv_mov_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      pending_alias = create(:tag_alias, antecedent_name: "inv_pen_#{SecureRandom.hex(4)}", consequent_name: ta.antecedent_name)
+      moved.antecedent_tag.update_columns(category: Tag.categories.species)
+      pending_alias.antecedent_tag.update_columns(category: Tag.categories.species)
+      ta.update_columns(status: "queued", approver_id: create(:admin_user).id)
+
+      ta.process!(update_topic: false)
+      expect(ta.reload.status).to eq("active")
+      expect(moved.reload.consequent_name).to eq(Danbooru.config.invalid_tag_name)
+      expect(moved.antecedent_tag.reload.category).to eq(Tag.categories.invalid)
+      expect(pending_alias.antecedent_tag.reload.category).to eq(Tag.categories.species)
+
+      ta.process_undo!(update_topic: false)
+      expect(moved.reload.consequent_name).to eq(ta.antecedent_name)
+      expect(moved.antecedent_tag.reload.category).to eq(Tag.categories.species)
+    end
+  end
+
   # ---------------------------------------------------------------------------
   # #process_undo!
   # ---------------------------------------------------------------------------

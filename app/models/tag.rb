@@ -15,6 +15,7 @@ class Tag < ApplicationRecord
   validates :category, inclusion: { in: TagCategory::CATEGORY_IDS }
   validate :user_can_create_tag?, on: :create
   validate :user_can_change_category?, if: :category_changed?
+  validate :category_is_invalid_while_aliased_to_invalid_tag, if: :category_changed?
 
   before_save :update_category, if: :category_changed?
   after_destroy :log_destroy
@@ -160,7 +161,7 @@ class Tag < ApplicationRecord
 
     def user_can_change_category?
       cat = TagCategory::REVERSE_MAPPING[category]
-      if !CurrentUser.is_admin? && TagCategory::ADMIN_ONLY_MAPPING[cat]
+      if !(CurrentUser.is_system? || CurrentUser.is_admin?) && TagCategory::ADMIN_ONLY_MAPPING[cat]
         errors.add(:category,  "can only used by admins")
         return false
       end
@@ -170,6 +171,16 @@ class Tag < ApplicationRecord
           return false
         end
       end
+    end
+
+    def aliased_to_invalid_tag?
+      TagAlias.active.where(antecedent_name: name, consequent_name: Danbooru.config.invalid_tag_name).exists?
+    end
+
+    def category_is_invalid_while_aliased_to_invalid_tag
+      return if new_record? || category == Tag.categories.invalid
+      return unless aliased_to_invalid_tag?
+      errors.add(:category, "must be invalid while aliased to #{Danbooru.config.invalid_tag_name}")
     end
 
     def update_category
