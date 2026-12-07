@@ -15,7 +15,7 @@ gem "rails-settings-cached", "2.10.0"
 gem "request_store", "1.7.0"
 gem "responders", "3.2.1"
 # Nothing depends on these since rdoc 8; unpinned, Ruby's older bundled psych/stringio would load instead
-gem "psych", "5.5.0"
+gem "psych", "5.5.1"
 gem "stringio", "3.2.0"
 # Bundled (not default) gem since Ruby 3.4, so it must be declared; used by script/audit_*.rb
 gem "csv", "3.3.7"
@@ -27,7 +27,7 @@ gem "pg", "1.7.0"
 gem "redis", "6.1.1"
 
 ### Background jobs
-gem "sidekiq", "8.1.7"
+gem "sidekiq", "8.1.8"
 gem "sidekiq-cron", "2.4.0"
 gem "sidekiq-unique-jobs", "8.1.0"
 
@@ -62,7 +62,7 @@ gem "rqrcode", "3.2.0"
 gem "zxcvbn-ruby", "2.0.1", require: "zxcvbn"
 
 ### Email
-gem "mailgun-ruby", "1.4.6"
+gem "mailgun-ruby", "1.4.7"
 gem "mjml-rails", "5.0.0"
 gem "mrml", "1.10.0"
 
@@ -81,7 +81,7 @@ end
 
 group :development, :test do
   gem "listen", "3.10.1"
-  gem "puma", "8.1.3"
+  gem "puma", "8.1.4"
 
   ### Testing
   gem "factory_bot_rails", "6.5.1", require: false
@@ -89,7 +89,7 @@ group :development, :test do
   gem "rspec-rails", "8.1.0", require: false
   gem "rspec-sidekiq", "5.3.0", require: false
   gem "simplecov", "1.3.2", require: false
-  gem "webmock", "3.42.0", require: false
+  gem "webmock", "4.2.0", require: false
 
   # Used by both tests and db/populate.rb
   gem "faker", "3.8.0", require: false
