@@ -1,4 +1,5 @@
 @use "colors/theme";
+@use "colors/palette";
 @use "base/breakpoints";
 
 // Topic rows on /forums, rendered by ForumTopicRowComponent.
@@ -30,7 +31,7 @@
     transform: translateY(-50%);
     border-radius: 50%;
   }
-  &.unread &-status { border-color: theme.color("link-active"); }
+  &.unread &-status { border-color: palette.color("background-gold"); }
 
   // Row main content container
   & &-main {
@@ -52,6 +53,8 @@
 
     .forum-topic-pinned {
       vertical-align: middle;
+      margin-right: 0.25rem;
+
       svg {
         transform: rotate(45deg);
         color: theme.color("link-active");
@@ -84,8 +87,6 @@
 
         &:hover { color: theme.color("link-hover"); }
       }
-
-      .forum-topic-item-updater { font-weight: bold; }
 
       .forum-topic-item-unread {
         color: theme.color("link-active");
