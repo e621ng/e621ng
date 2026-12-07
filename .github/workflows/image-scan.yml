@@ -1,8 +1,8 @@
 name: Image Scan
 
 # Rescans the latest published image so vulnerabilities disclosed after a
-# release still surface between deploys. Results land in the Security tab;
-# the run fails on high/critical findings that have a fix available.
+# release still surface between deploys. Report-only: findings land in the
+# Security tab as alerts; blocking happens at release time in 3-publish.yml.
 
 on:
   schedule:
@@ -53,22 +53,34 @@ jobs:
       - name: Pull image
         run: docker pull "$IMAGE"
 
-      # Two passes over one DB download: SARIF for the Security tab (all
-      # findings), then a table that fails the run on fixable high/critical.
+      # SARIF for the Security tab, JSON for the job summary below.
       - name: Scan image
         run: |
-          mkdir -p grype-cache
-          grype() {
-            docker run --rm \
-              -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD/.grype.yaml:/.grype.yaml:ro" \
-              -v "$PWD/grype-cache:/cache" \
-              -v "$PWD:/out" \
-              -e GRYPE_DB_CACHE_DIR=/cache \
-              "$GRYPE_IMAGE" --config /.grype.yaml "docker:$IMAGE" "$@"
-          }
-          grype -o sarif --file /out/grype.sarif
-          grype --only-fixed --fail-on high
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/.grype.yaml:/.grype.yaml:ro" \
+            -v "$PWD:/out" \
+            "$GRYPE_IMAGE" --config /.grype.yaml "docker:$IMAGE" \
+            -o sarif=/out/grype.sarif \
+            -o json=/out/grype.json
+
+      - name: Summarize fixable high/critical findings
+        run: |
+          {
+            echo "## Fixable high/critical findings in \`$IMAGE\`"
+            echo
+            jq -r '
+              [.matches[]
+                | select(.vulnerability.fix.state == "fixed")
+                | select(.vulnerability.severity == "Critical" or .vulnerability.severity == "High")]
+              | if length == 0 then "None."
+                else
+                  "| Package | Installed | Fixed in | Type | Vulnerability | Severity |",
+                  "| --- | --- | --- | --- | --- | --- |",
+                  (.[] | "| \(.artifact.name) | \(.artifact.version) | \(.vulnerability.fix.versions | join(", ")) | \(.artifact.type) | \(.vulnerability.id) | \(.vulnerability.severity) |")
+                end
+            ' grype.json
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload results to the Security tab
         if: ${{ !cancelled() && hashFiles('grype.sarif') != '' }}
