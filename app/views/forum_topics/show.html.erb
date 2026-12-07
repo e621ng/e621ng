@@ -1,5 +1,5 @@
 <div id="c-forum-topics">
-  <div id="a-show">
+  <div id="a-show" data-topic-id="<%= @forum_topic.id %>">
     <h1>
       Topic: <%= @forum_topic.title %>
 
@@ -30,7 +30,8 @@
       <h5 id="respond-link"><%= link_to "Login to respond »", new_session_path %></h5>
     <% end %>
 
-    <%= render PaginatorComponent.new(records: @forum_posts) %>
+    <%# Page links go to the plain topic route; the post route ignores ?page= %>
+    <%= render PaginatorComponent.new(records: @forum_posts, url_options: { post_id: nil }) %>
   </div>
 </div>
 

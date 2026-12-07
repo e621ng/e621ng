@@ -279,6 +279,7 @@ Rails.application.routes.draw do
     end
     resource :visit, controller: "forum_topic_visits"
   end
+  get "forum_topics/:id/posts/:post_id", to: "forum_topics#show", as: :forum_topic_post, constraints: { id: /\d+/, post_id: /\d+/ }
   resources :forum_categories
   resources :forums, only: %i[index show]
   resources :help_pages, controller: "help", path: "help" do

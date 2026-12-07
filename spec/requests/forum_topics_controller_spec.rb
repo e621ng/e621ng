@@ -7,6 +7,7 @@ require "rails_helper"
 #           new_forum_topic GET    /forum_topics/new(.:format)                      forum_topics#new
 #          edit_forum_topic GET    /forum_topics/:id/edit(.:format)                 forum_topics#edit
 #               forum_topic GET    /forum_topics/:id(.:format)                      forum_topics#show
+#          forum_topic_post GET    /forum_topics/:id/posts/:post_id(.:format)       forum_topics#show
 #                           PATCH  /forum_topics/:id(.:format)                      forum_topics#update
 #                           DELETE /forum_topics/:id(.:format)                      forum_topics#destroy
 #          hide_forum_topic POST   /forum_topics/:id/hide(.:format)                 forum_topics#hide
@@ -156,6 +157,100 @@ RSpec.describe ForumTopicsController do
       sign_in_as janitor
       get forum_topic_path(forum_topic)
       expect(response).to have_http_status(:success)
+    end
+
+    describe "hidden posts" do
+      let!(:hidden) { create(:forum_post, topic_id: forum_topic.id, body: "hidden reply") }
+
+      before { hidden.update_columns(is_hidden: true) }
+
+      it "leaves them out of the page for members" do
+        sign_in_as create(:user)
+        get forum_topic_path(forum_topic)
+        expect(response.body).not_to include("forum_post_#{hidden.id}")
+      end
+
+      it "shows them to staff" do
+        sign_in_as janitor
+        get forum_topic_path(forum_topic)
+        expect(response.body).to include("id=\"forum_post_#{hidden.id}\"")
+      end
+    end
+
+    describe "linking to a post" do
+      # Page 1: original post + first; page 2: second + target
+      let!(:first)  { create(:forum_post, topic_id: forum_topic.id) }
+      let!(:second) { create(:forum_post, topic_id: forum_topic.id) }
+      let!(:target) { create(:forum_post, topic_id: forum_topic.id) }
+
+      before { allow(Danbooru.config.custom_configuration).to receive(:records_per_page).and_return(2) }
+
+      def post_ids_on_page
+        response.body.scan(/id="forum_post_(\d+)"/).flatten.map(&:to_i)
+      end
+
+      it "renders the page containing the post" do
+        sign_in_as user
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(response).to have_http_status(:success)
+        expect(post_ids_on_page).to eq([second.id, target.id])
+      end
+
+      it "ignores the page parameter" do
+        sign_in_as user
+        get forum_topic_post_path(forum_topic.id, target.id, page: 1)
+        expect(post_ids_on_page).to eq([second.id, target.id])
+      end
+
+      it "renders the page relative to the posts the user can see" do
+        first.update_columns(is_hidden: true)
+        second.update_columns(is_hidden: true)
+        sign_in_as create(:user)
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(post_ids_on_page).to eq([forum_topic.original_post.id, target.id])
+      end
+
+      it "renders the page a hidden post would be on" do
+        first.update_columns(is_hidden: true)
+        target.update_columns(is_hidden: true)
+        sign_in_as create(:user)
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(response).to have_http_status(:success)
+        expect(post_ids_on_page).to eq([forum_topic.original_post.id, second.id])
+      end
+
+      it "points the paginator at plain topic pages" do
+        sign_in_as user
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(response.body).to include("href=\"#{forum_topic_path(forum_topic, page: 1)}\"")
+        expect(response.body).not_to include("/posts/#{target.id}?page=")
+      end
+
+      it "links each post through the post route" do
+        sign_in_as user
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(response.body).to include("href=\"#{forum_topic_post_path(forum_topic.id, second.id, anchor: "forum_post_#{second.id}")}\"")
+      end
+
+      it "redirects to the right topic when the post belongs to another one" do
+        other_topic = create(:forum_topic)
+        sign_in_as user
+        get forum_topic_post_path(other_topic.id, target.id)
+        expect(response).to redirect_to(forum_topic_post_path(forum_topic.id, target.id, anchor: "forum_post_#{target.id}"))
+      end
+
+      it "returns 404 for an unknown post" do
+        sign_in_as user
+        get forum_topic_post_path(forum_topic.id, 0)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "returns 403 when the user cannot access the topic" do
+        forum_topic.update_columns(is_hidden: true)
+        sign_in_as create(:user)
+        get forum_topic_post_path(forum_topic.id, target.id)
+        expect(response).to have_http_status(:forbidden)
+      end
     end
   end
 

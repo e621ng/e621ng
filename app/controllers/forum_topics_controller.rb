@@ -23,6 +23,7 @@ class ForumTopicsController < ApplicationController
     @forum_topics = @query
                     .includes(:creator, :updater)
                     .paginate(params[:page], limit: per_page, search_count: params[:search])
+    ForumTopic.preload_hidden_post_counts(@forum_topics, CurrentUser.user) if request.format.html?
 
     respond_with(@forum_topics)
   end
@@ -32,12 +33,22 @@ class ForumTopicsController < ApplicationController
       @forum_topic.mark_as_read!(CurrentUser.user)
     end
 
-    @forum_posts = ForumPost.permitted(CurrentUser.user)
+    page = params[:page]
+    if params[:post_id].present?
+      target = ForumPost.find(params[:post_id])
+      if target.topic_id != @forum_topic.id
+        return redirect_to(forum_topic_post_path(target.topic_id, target.id, anchor: "forum_post_#{target.id}"))
+      end
+      page = target.topic_page_for(CurrentUser.user)
+    end
+
+    # Pages are relative to the posts the user can see; links to a specific post go through forum_topic_post_path.
+    @forum_posts = ForumPost.visible(CurrentUser.user)
                             .includes(topic: [:category])
                             .includes(:creator, :updater)
                             .search(topic_id: @forum_topic.id)
                             .reorder("forum_posts.id")
-                            .paginate(params[:page])
+                            .paginate(page)
 
     # Determine which posts are associated with AIBURs
     if request.format.html?
@@ -49,8 +60,6 @@ class ForumTopicsController < ApplicationController
       ].flatten
 
       @original_forum_post_id = @forum_topic.original_post.id
-      @current_page = @forum_posts.current_page if @forum_posts.pagination_mode == :numbered
-
     end
 
     respond_with(@forum_topic)

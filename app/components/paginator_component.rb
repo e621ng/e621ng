@@ -3,9 +3,11 @@
 class PaginatorComponent < ViewComponent::Base
   include IconHelper
 
-  def initialize(records:)
+  # url_options: merged into every page link, e.g. to drop a path parameter of the current route.
+  def initialize(records:, url_options: {})
     super()
     @records = records
+    @url_options = url_options
     @mode = records.pagination_mode
     @mode = :sequential if @mode == :numbered && records.current_page >= records.max_numbered_pages
   end
@@ -100,6 +102,6 @@ class PaginatorComponent < ViewComponent::Base
   end
 
   def nav_params_for(page)
-    url_for(params: request.query_parameters.merge("page" => page))
+    url_for(**@url_options, params: request.query_parameters.merge("page" => page))
   end
 end

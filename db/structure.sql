@@ -5263,10 +5263,10 @@ CREATE INDEX index_forum_posts_on_to_tsvector_english_body ON public.forum_posts
 
 
 --
--- Name: index_forum_posts_on_topic_id; Type: INDEX; Schema: public; Owner: -
+-- Name: index_forum_posts_on_topic_id_and_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_forum_posts_on_topic_id ON public.forum_posts USING btree (topic_id);
+CREATE INDEX index_forum_posts_on_topic_id_and_id ON public.forum_posts USING btree (topic_id, id);
 
 
 --
@@ -6954,6 +6954,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207190548'),
 ('20261130153010'),
 ('20261120180646'),
 ('20261120180642'),

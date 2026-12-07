@@ -23,7 +23,7 @@ class ForumTopicRowComponent < ViewComponent::Base
   end
 
   def reply_count
-    [topic.response_count - 1, 0].max
+    [topic.visible_post_count - 1, 0].max
   end
 
   def row_classes
