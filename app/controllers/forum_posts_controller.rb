@@ -47,7 +47,7 @@ class ForumPostsController < ApplicationController
     @forum_post = ForumPost.new(forum_post_params(:create))
     if @forum_post.valid?
       @forum_post.save
-      respond_with(@forum_post, location: forum_topic_path(@forum_post.topic, page: @forum_post.forum_topic_page, anchor: "forum_post_#{@forum_post.id}"))
+      respond_with(@forum_post, location: forum_topic_post_path(@forum_post.topic_id, @forum_post.id))
     else
       respond_with(@forum_post)
     end
@@ -55,7 +55,7 @@ class ForumPostsController < ApplicationController
 
   def update
     @forum_post.update(forum_post_params(:update))
-    respond_with(@forum_post, location: forum_topic_path(@forum_post.topic, page: @forum_post.forum_topic_page, anchor: "forum_post_#{@forum_post.id}"))
+    respond_with(@forum_post, location: forum_topic_post_path(@forum_post.topic_id, @forum_post.id))
   end
 
   def destroy

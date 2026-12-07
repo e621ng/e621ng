@@ -19,7 +19,7 @@
         <%= render AvatarComponent.new(user: forum_post.creator) %>
       </div>
       <div class="post-time">
-        <%= link_to time_ago_in_words_tagged(forum_post.created_at), forum_topic_path(forum_post.topic, :page => @current_page || forum_post.forum_topic_page, :anchor => "forum_post_#{forum_post.id}") %>
+        <%= link_to time_ago_in_words_tagged(forum_post.created_at), forum_post_permalink_path(forum_post, @current_page) %>
       </div>
     </div>
     <div class="content">
@@ -66,7 +66,7 @@
 
           <%# Miscellaneous %>
           <% if params[:controller] == "forum_posts" %>
-            <li><%= link_to "Parent", forum_topic_path(forum_post.topic, :page => forum_post.forum_topic_page, :anchor => "forum_post_#{forum_post.id}") %></li>
+            <li><%= link_to "Parent", forum_topic_post_path(forum_post.topic_id, forum_post.id) %></li>
           <% end %>
           <% if CurrentUser.user.is_member? %>
             <li><%= link_to "Report", new_ticket_path(disp_id: forum_post.id, qtype: 'forum') %></li>

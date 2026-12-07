@@ -141,6 +141,15 @@ class ForumTopic < ApplicationRecord
               .order(Arel.sql("c.cat_order, forum_topics.last_bumped_at DESC"))
     end
 
+    # Batches the hidden-post counts behind #visible_post_count for a page of topics.
+    def preload_hidden_post_counts(topics, user = CurrentUser.user)
+      topics = topics.to_a
+      return topics if topics.empty?
+
+      counts = user.is_staff? ? {} : ForumPost.hidden_from(user).where(topic_id: topics.map(&:id)).group(:topic_id).count
+      topics.each { |topic| topic.set_hidden_post_count(user, counts.fetch(topic.id, 0)) }
+    end
+
     def sticky_first
       order(is_sticky: :desc, last_bumped_at: :desc)
     end
@@ -271,8 +280,21 @@ class ForumTopic < ApplicationRecord
     self.is_hidden = false if is_hidden.nil?
   end
 
-  def last_page
-    (response_count / Danbooru.config.records_per_page.to_f).ceil
+  # Posts in this topic that the user can see; pagination is relative to these.
+  def visible_post_count(user = CurrentUser.user)
+    return response_count if user.is_staff?
+    unless @hidden_post_count && @hidden_post_count[0] == user.id
+      set_hidden_post_count(user, ForumPost.hidden_from(user).where(topic_id: id).count)
+    end
+    [response_count - @hidden_post_count[1], 0].max
+  end
+
+  def set_hidden_post_count(user, count)
+    @hidden_post_count = [user.id, count]
+  end
+
+  def last_page(user = CurrentUser.user)
+    [(visible_post_count(user) / ForumPost.topic_page_size.to_f).ceil, 1].max
   end
 
   def hide!

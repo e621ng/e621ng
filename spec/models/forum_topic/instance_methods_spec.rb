@@ -324,20 +324,66 @@ RSpec.describe ForumTopic do
   end
 
   # -------------------------------------------------------------------------
-  # #last_page
+  # #visible_post_count / #last_page / .preload_hidden_post_counts
   # -------------------------------------------------------------------------
-  describe "#last_page" do
-    it "returns 0 when there are no responses" do
-      topic = make_topic
-      topic.update_columns(response_count: 0)
-      expect(topic.last_page).to eq(0)
+  describe "visible post counts" do
+    let(:janitor) { create(:janitor_user) }
+    let(:topic) { make_topic }
+    let!(:hidden) { create(:forum_post, topic_id: topic.id, creator: other) }
+
+    before do
+      create(:forum_post, topic_id: topic.id)
+      hidden.update_columns(is_hidden: true)
+      topic.reload
     end
 
-    it "calculates the correct last page based on response_count" do
-      per_page = Danbooru.config.records_per_page
-      topic = make_topic
-      topic.update_columns(response_count: per_page + 1)
-      expect(topic.last_page).to eq(2)
+    describe "#visible_post_count" do
+      it "excludes hidden posts for members" do
+        expect(topic.visible_post_count(member)).to eq(2)
+      end
+
+      it "includes the user's own hidden posts" do
+        expect(topic.visible_post_count(other)).to eq(3)
+      end
+
+      it "includes hidden posts for staff" do
+        expect(topic.visible_post_count(janitor)).to eq(3)
+      end
+
+      it "does not reuse a count cached for another user" do
+        topic.visible_post_count(member)
+        expect(topic.visible_post_count(other)).to eq(3)
+      end
+    end
+
+    describe "#last_page" do
+      before { allow(Danbooru.config.custom_configuration).to receive(:records_per_page).and_return(2) }
+
+      it "is relative to the posts the user can see" do
+        expect(topic.last_page(member)).to eq(1)
+        expect(topic.last_page(janitor)).to eq(2)
+      end
+
+      it "is at least 1" do
+        topic.update_columns(response_count: 0)
+        expect(topic.reload.last_page(member)).to eq(1)
+      end
+    end
+
+    describe ".preload_hidden_post_counts" do
+      it "matches the per-topic counts without further queries" do
+        empty = make_topic
+        topics = ForumTopic.where(id: [topic.id, empty.id]).order(:id).to_a
+        ForumTopic.preload_hidden_post_counts(topics, member)
+
+        queries = 0
+        counter = ->(*) { queries += 1 }
+        counts = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          topics.map { |t| t.visible_post_count(member) }
+        end
+        expect(counts).to eq([2, 1])
+        expect(queries).to eq(0)
+      end
     end
   end
 

@@ -323,22 +323,52 @@ RSpec.describe ForumPost do
   end
 
   # -------------------------------------------------------------------------
-  # #forum_topic_page
+  # #topic_page_for
   # -------------------------------------------------------------------------
-  describe "#forum_topic_page" do
-    it "returns 1 for a post on the first page" do
-      expect(topic.original_post.forum_topic_page).to eq(1)
+  describe "#topic_page_for" do
+    before { allow(Danbooru.config.custom_configuration).to receive(:records_per_page).and_return(2) }
+
+    # Page 1: original post + first; page 2: second + target
+    let!(:first)  { make_post }
+    let!(:second) { make_post }
+    let!(:target) { make_post }
+
+    it "returns 1 for the original post" do
+      expect(topic.original_post.topic_page_for(member)).to eq(1)
     end
 
-    it "returns 2 for a post that falls on the second page" do
-      per_page = Danbooru.config.records_per_page
-      # Create enough posts to fill the first page, then one more.
-      # travel_to guarantees last_post has a strictly later created_at so the
-      # created_at <= ? count in forum_topic_page is deterministic even if earlier
-      # posts share identical microsecond timestamps (common on fast machines / WSL2).
-      per_page.times { make_post }
-      last_post = travel_to(1.minute.from_now) { make_post }
-      expect(last_post.forum_topic_page).to eq(2)
+    it "returns the page by id order" do
+      expect(first.topic_page_for(member)).to eq(1)
+      expect(second.topic_page_for(member)).to eq(2)
+      expect(target.topic_page_for(member)).to eq(2)
+    end
+
+    it "only counts posts the user can see" do
+      first.update_columns(is_hidden: true)
+      second.update_columns(is_hidden: true)
+      expect(target.topic_page_for(other)).to eq(1)
+    end
+
+    it "counts hidden posts for staff" do
+      first.update_columns(is_hidden: true)
+      expect(target.topic_page_for(janitor)).to eq(2)
+    end
+
+    it "counts the user's own hidden posts" do
+      first.update_columns(is_hidden: true)
+      expect(target.topic_page_for(first.creator)).to eq(2)
+    end
+
+    it "returns the page a hidden post would be on" do
+      target.update_columns(is_hidden: true)
+      first.update_columns(is_hidden: true)
+      expect(target.topic_page_for(other)).to eq(1)
+    end
+
+    it "treats anonymous users like members" do
+      first.update_columns(is_hidden: true)
+      second.update_columns(is_hidden: true)
+      expect(target.topic_page_for(User.anonymous)).to eq(1)
     end
   end
 

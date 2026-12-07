@@ -34,5 +34,17 @@ RSpec.describe UserMailer do
       allow(user).to receive(:email).and_return("")
       expect(UserMailer.forum_notice(user, forum_topic, []).to).to be_nil
     end
+
+    it "links to the oldest new post through the topic post route" do
+      older = create(:forum_post, topic_id: forum_topic.id)
+      newer = create(:forum_post, topic_id: forum_topic.id)
+      body = UserMailer.forum_notice(user, forum_topic, [newer, older]).body.encoded
+      expect(body).to include("/forum_topics/#{forum_topic.id}/posts/#{older.id}\"")
+    end
+
+    it "links to the topic when there are no new posts" do
+      body = UserMailer.forum_notice(user, forum_topic, []).body.encoded
+      expect(body).to include("/forum_topics/#{forum_topic.id}\"")
+    end
   end
 end

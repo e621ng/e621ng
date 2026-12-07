@@ -34,7 +34,7 @@
         </td>
         <td class="updated-at updater"><%= link_to_user topic.updater %> <%= time_ago_in_words_tagged topic.updated_at, compact: true %></td>
         <td class="created-at creator"><%= link_to_user topic.creator %> <%= time_ago_in_words_tagged topic.created_at, compact: true %></td>
-        <td><%= topic.response_count-1 %></td>
+        <td><%= [topic.visible_post_count - 1, 0].max %></td>
       </tr>
     <% end %>
   </tbody>

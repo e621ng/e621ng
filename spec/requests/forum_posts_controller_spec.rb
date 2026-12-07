@@ -222,6 +222,14 @@ RSpec.describe ForumPostsController do
       expect { post forum_posts_path, params: { forum_post: { body: "xaxaxa", topic_id: forum_topic.id } } }.to change(ForumPost, :count).from(1).to(2)
     end
 
+    it "redirects to the new post within its topic" do
+      forum_topic
+      sign_in_as user
+      post forum_posts_path, params: { forum_post: { body: "xaxaxa", topic_id: forum_topic.id } }
+      created = ForumPost.last
+      expect(response).to redirect_to(forum_topic_post_path(forum_topic.id, created.id))
+    end
+
     it "returns an error response for invalid params (empty body)" do
       forum_topic
       sign_in_as user
@@ -258,14 +266,14 @@ RSpec.describe ForumPostsController do
     it "updates the post body when editor is the creator" do
       sign_in_as user
       put forum_post_path(forum_post), params: { forum_post: { body: "updated body" } }
-      expect(response).to redirect_to(forum_topic_path(forum_topic, page: forum_post.forum_topic_page, anchor: "forum_post_#{forum_post.id}"))
+      expect(response).to redirect_to(forum_topic_post_path(forum_topic.id, forum_post.id))
       expect(forum_post.reload.body).to eq("updated body")
     end
 
     it "updates the post when editor is an admin" do
       sign_in_as create(:admin_user)
       put forum_post_path(forum_post), params: { forum_post: { body: "admin edit" } }
-      expect(response).to redirect_to(forum_topic_path(forum_topic, page: forum_post.forum_topic_page, anchor: "forum_post_#{forum_post.id}"))
+      expect(response).to redirect_to(forum_topic_post_path(forum_topic.id, forum_post.id))
       expect(forum_post.reload.body).to eq("admin edit")
     end
 
@@ -273,7 +281,7 @@ RSpec.describe ForumPostsController do
       forum_topic.update(is_locked: true)
       sign_in_as create(:admin_user)
       put forum_post_path(forum_post), params: { forum_post: { body: "admin edit" } }
-      expect(response).to redirect_to(forum_topic_path(forum_topic, page: forum_post.forum_topic_page, anchor: "forum_post_#{forum_post.id}"))
+      expect(response).to redirect_to(forum_topic_post_path(forum_topic.id, forum_post.id))
       expect(forum_post.reload.body).to eq("admin edit")
     end
 
