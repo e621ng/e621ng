@@ -80,7 +80,7 @@ Sidekiq.configure_server do |config| # rubocop:disable Metrics/BlockLength
       "cron" => "30 0 * * *", # Every day at 30 minutes past midnight
       "class" => "SitemapGeneratorJob",
       "queue" => "low_prio",
-      "description" => "Generate the sitemap.xml file for search engines",
+      "description" => "Generate the curated static sitemap for search engines",
     },
     "DbExportJob" => {
       "cron" => "0 4 * * *", # Every day at 4:00 AM
