@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
 class SessionsController < ApplicationController
+  # Logging in can be the first hop of an OAuth flow: the form POSTs here, we redirect to
+  # /oauth/authorize, and when consent is skipped that redirects straight to the client.
+  # Browsers enforce form-action across the whole redirect chain, so these pages must allow
+  # the client's origin (only for a redirect_uri registered to that client).
+  # See also config/initializers/doorkeeper_authorization_csp.rb.
+  content_security_policy only: %i[new totp] do |policy|
+    origin = oauth_client_origin(action_name == "totp" ? session[:totp_url] : params[:url])
+    policy.form_action(*policy.directives["form-action"], origin) if origin
+  end
+
   def new
     @user = User.new
   end
@@ -177,6 +187,25 @@ class SessionsController < ApplicationController
 
   def session_creator
     SessionCreator.new(request, session, cookies, nil, nil)
+  end
+
+  def oauth_client_origin(url)
+    return unless Danbooru.config.enable_oauth_provider?
+
+    path = local_redirect_path(url)
+    return unless path
+
+    uri = URI.parse(path)
+    return unless uri.path == "/oauth/authorize"
+
+    query = Rack::Utils.parse_query(uri.query)
+    redirect_uri = query["redirect_uri"].to_s
+    app = Doorkeeper::Application.find_by(uid: query["client_id"].to_s)
+    return unless app && Doorkeeper::OAuth::Helpers::URIChecker.valid_for_authorization?(redirect_uri, app.redirect_uri)
+
+    DoorkeeperAuthorizationCsp.redirect_origin(redirect_uri)
+  rescue URI::InvalidURIError
+    nil
   end
 
   # url_from checks only the host, so it lets `javascript://<host>/...` through.

@@ -909,10 +909,11 @@ Rails/IndexBy:
   Exclude:
     - 'app/logical/moderator/ip_addr_search.rb'
 
-# Offense count: 1
+# Offense count: 2
 Rails/LexicallyScopedActionFilter:
   Exclude:
     - 'app/controllers/oauth_applications_controller.rb'
+    - 'app/controllers/oauth_authorizations_controller.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).

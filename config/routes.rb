@@ -410,6 +410,7 @@ Rails.application.routes.draw do
     end
   end
   resources :stats, only: %i[index]
+  get "wrapped/:year", to: "wrapped_reports#show", as: :wrapped_report, defaults: { format: :json }, constraints: { year: /\d+/ }
   resources :tags, constraints: id_name_constraint do
     resource :correction, only: %i[new create show], controller: "tag_corrections"
     collection do

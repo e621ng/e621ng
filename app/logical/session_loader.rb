@@ -2,7 +2,16 @@
 
 class SessionLoader
   class AuthenticationFailure < StandardError; end
-  class InsufficientScope < AuthenticationFailure; end
+
+  class InsufficientScope < AuthenticationFailure
+    attr_reader :required_scope
+
+    def initialize(required_scope = "full")
+      @required_scope = required_scope
+      super("Insufficient scope")
+    end
+  end
+
   class LevelBelowMinimum < AuthenticationFailure; end
   # The cookie login itself is invalid; only this clears session/remember state (E6SEC-506).
   class SessionInvalid < AuthenticationFailure; end
@@ -47,8 +56,11 @@ class SessionLoader
     false
   end
 
-  def initialize(request)
+  # `allowed_oauth_scopes` are the narrow scopes the current controller action accepts in
+  # addition to `full` (see ApplicationController.allow_oauth_scopes).
+  def initialize(request, allowed_oauth_scopes: [])
     @request = request
+    @allowed_oauth_scopes = Array(allowed_oauth_scopes).map(&:to_s)
     @session = request.session
     @cookies = request.cookie_jar
     @params = begin
@@ -178,8 +190,9 @@ class SessionLoader
     token = Doorkeeper::AccessToken.by_token(bearer_token)
     raise AuthenticationFailure unless token&.accessible?
 
-    unless token.scopes.exists?("full")
-      raise InsufficientScope
+    # `full` works everywhere; narrower scopes only on actions that opt into them.
+    unless token.scopes.exists?("full") || @allowed_oauth_scopes.any? { |scope| token.scopes.exists?(scope) }
+      raise InsufficientScope, @allowed_oauth_scopes.first || "full"
     end
 
     user = User.find_by(id: token.resource_owner_id)

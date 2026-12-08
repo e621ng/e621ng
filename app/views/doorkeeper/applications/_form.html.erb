@@ -1,11 +1,13 @@
-<%available_scopes = %w[openid profile email full]
+<%available_scopes = %w[openid profile email full wrapped]
   selected_scopes = application.scopes.to_a.presence || %w[openid profile]
   scope_descriptions = {
     "openid" => "Sign the user in (required for OIDC).",
     "profile" => "See the user's username and profile.",
     "email" => "See the user's email address.",
     "full" => "Act on the user's behalf via the API.",
+    "wrapped" => "Read the user's yearly activity summary.",
   }
+  available_scopes -= DoorkeeperApplicationDecorator::STAFF_ONLY_SCOPES unless CurrentUser.user.is_staff?
   redirect_uris = application.redirect_uri.to_s.split.presence || [""]
 
   level_choices = [["Any logged-in user", 0]] +

@@ -17,6 +17,39 @@ RSpec.describe SessionsController do
       expect(response).to have_http_status(:ok)
     end
 
+    context "when the login continues an OAuth authorization" do
+      let(:oauth_app) do
+        Doorkeeper::Application.create!(
+          name: "csp-client", redirect_uri: "https://wrapped.example.com/auth/callback", scopes: "openid",
+          confidential: true, owner: create(:user, oauth_applications_beta: true)
+        )
+      end
+
+      def form_action
+        response.headers["Content-Security-Policy"].split(";").map(&:strip).find { |d| d.start_with?("form-action") }
+      end
+
+      def authorize_path(redirect_uri)
+        query = { response_type: "code", client_id: oauth_app.uid, redirect_uri: redirect_uri }.to_query
+        "/oauth/authorize?#{query}"
+      end
+
+      it "allows the registered redirect origin as a form-action" do
+        get new_session_path(url: authorize_path("https://wrapped.example.com/auth/callback"))
+        expect(form_action).to include("https://wrapped.example.com", "'self'", "discord.com")
+      end
+
+      it "does not allow an unregistered redirect origin" do
+        get new_session_path(url: authorize_path("https://evil.example.com/cb"))
+        expect(form_action).not_to include("evil.example.com")
+      end
+
+      it "ignores non-OAuth return urls" do
+        get new_session_path(url: "/posts?redirect_uri=https://wrapped.example.com/auth/callback")
+        expect(form_action).not_to include("wrapped.example.com")
+      end
+    end
+
     context "when turnstile is enabled" do
       before do
         allow(Danbooru.config.custom_configuration).to receive_messages(

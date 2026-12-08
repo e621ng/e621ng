@@ -413,6 +413,51 @@ RSpec.describe "OIDC endpoints" do
     end
   end
 
+  describe "staff-only scope gate" do
+    let(:password)  { "hexerade" }
+    let(:user)      { create(:user) }
+    let(:redirect)  { "http://localhost/cb" }
+    let(:verifier)  { SecureRandom.urlsafe_base64(64).delete("=")[0, 64] }
+    let(:challenge) { Base64.urlsafe_encode64(Digest::SHA256.digest(verifier), padding: false) }
+
+    def create_app(owner:, scopes:)
+      Doorkeeper::Application.create!(name: "wrapped-app", redirect_uri: redirect, scopes: scopes, confidential: true, owner: owner)
+    end
+
+    def authorize_url(app)
+      "/oauth/authorize?" + {
+        response_type: "code", client_id: app.uid, redirect_uri: redirect,
+        scope: "openid wrapped", state: "s", code_challenge: challenge, code_challenge_method: "S256",
+      }.to_query
+    end
+
+    before { make_session(user, password) }
+
+    it "allows wrapped when the app has it configured" do
+      app = create_app(owner: create(:staff_user), scopes: "openid wrapped")
+      get authorize_url(app)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Authorize wrapped-app")
+    end
+
+    it "rejects wrapped for an app without configured scopes" do
+      app = create_app(owner: create(:user, oauth_applications_beta: true), scopes: "")
+      get authorize_url(app)
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).to include("not allowed to request the wrapped scope")
+    end
+
+    it "rejects wrapped on approval for an app without configured scopes" do
+      app = create_app(owner: create(:user, oauth_applications_beta: true), scopes: "")
+      post "/oauth/authorize", params: {
+        response_type: "code", client_id: app.uid, redirect_uri: redirect,
+        scope: "openid wrapped", state: "s", code_challenge: challenge, code_challenge_method: "S256",
+      }
+      expect(response).to have_http_status(:forbidden)
+      expect(Doorkeeper::AccessGrant.where(application: app)).to be_empty
+    end
+  end
+
   describe "/oauth/authorize rejects non-browser auth" do
     let(:user) { create(:user) }
     let(:redirect) { "http://localhost/cb" }

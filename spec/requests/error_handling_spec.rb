@@ -59,6 +59,12 @@ RSpec.describe ApplicationController do
       expect(body["message"]).to eq("Insufficient scope")
     end
 
+    it "names the narrow scope the action requires in the challenge" do
+      raise_in_action(SessionLoader::InsufficientScope.new("wrapped"))
+      json_error
+      expect(response.headers["WWW-Authenticate"]).to eq(%(Bearer error="insufficient_scope", scope="wrapped"))
+    end
+
     it "renders 401 with an invalid_token challenge when the user is below the application minimum" do
       raise_in_action(SessionLoader::LevelBelowMinimum.new)
       body = json_error

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 module DoorkeeperApplicationDecorator
+  STAFF_ONLY_SCOPES = %w[wrapped].freeze
+
   module Search
     def paginate(page, options = {})
       extending(Danbooru::Paginator::ActiveRecordExtension).paginate(page, options)
@@ -49,12 +51,19 @@ Rails.application.config.to_prepare do
               inclusion: { in: ->(_) { [0] + User.level_hash.values } }
 
     validate :enforce_per_owner_application_limit, on: :create
+    validate :enforce_staff_only_scopes, if: :scopes_changed?
 
     def enforce_per_owner_application_limit
       return unless owner.is_a?(User)
       limit = owner.oauth_application_limit
       return if owner.oauth_applications.count < limit
       errors.add(:base, "OAuth application limit reached (max #{limit})")
+    end
+
+    def enforce_staff_only_scopes
+      return if owner.is_a?(User) && owner.is_staff?
+      restricted = scopes.to_a & DoorkeeperApplicationDecorator::STAFF_ONLY_SCOPES
+      errors.add(:scopes, "#{restricted.join(', ')} can only be used by staff") if restricted.any?
     end
   end
 end
