@@ -5021,6 +5021,13 @@ CREATE INDEX index_bans_on_user_id ON public.bans USING btree (user_id);
 
 
 --
+-- Name: index_blips_on_creator_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_blips_on_creator_id_and_created_at ON public.blips USING btree (creator_id, created_at);
+
+
+--
 -- Name: index_blips_on_lower_body_trgm; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5798,6 +5805,13 @@ CREATE UNIQUE INDEX index_post_replacements2_on_post_id_and_sequence_number ON p
 
 
 --
+-- Name: index_post_sets_on_creator_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_post_sets_on_creator_id ON public.post_sets USING btree (creator_id);
+
+
+--
 -- Name: index_post_sets_on_post_ids; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6562,6 +6576,13 @@ CREATE INDEX index_wiki_page_versions_on_created_at ON public.wiki_page_versions
 
 
 --
+-- Name: index_wiki_page_versions_on_updater_id_and_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_wiki_page_versions_on_updater_id_and_updated_at ON public.wiki_page_versions USING btree (updater_id, updated_at);
+
+
+--
 -- Name: index_wiki_page_versions_on_updater_ip_addr; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7021,6 +7042,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208214450'),
 ('20261208211005'),
 ('20261207190548'),
 ('20261130153010'),
