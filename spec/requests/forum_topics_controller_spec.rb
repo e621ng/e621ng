@@ -178,6 +178,46 @@ RSpec.describe ForumTopicsController do
       end
     end
 
+    describe "meta description" do
+      def description
+        response.parsed_body.at_css('meta[name="description"]')["content"]
+      end
+
+      it "uses the original post" do
+        sign_in_as create(:user)
+        get forum_topic_path(forum_topic)
+        expect(description).to eq(forum_topic.original_post.body)
+      end
+
+      # Hiding the original post hides the topic; unhiding the topic leaves the post hidden
+      context "when the original post is hidden but the topic is not" do
+        before do
+          create(:forum_post, topic_id: forum_topic.id, body: "a visible reply")
+          forum_topic.original_post.update_columns(is_hidden: true)
+        end
+
+        it "uses the first post the viewer can see" do
+          sign_in_as create(:user)
+          get forum_topic_path(forum_topic)
+          expect(description).to eq("a visible reply")
+          expect(response.body).not_to include(forum_topic.original_post.body)
+        end
+
+        it "keeps the original post for staff" do
+          sign_in_as janitor
+          get forum_topic_path(forum_topic)
+          expect(description).to eq(forum_topic.original_post.body)
+        end
+      end
+
+      it "is empty when the viewer can see no posts" do
+        forum_topic.original_post.update_columns(is_hidden: true)
+        sign_in_as create(:user)
+        get forum_topic_path(forum_topic)
+        expect(description).to eq("")
+      end
+    end
+
     describe "post links" do
       # Page 1: original post + first; page 2: second + target
       let!(:first)  { create(:forum_post, topic_id: forum_topic.id) }
