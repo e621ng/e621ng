@@ -7,6 +7,16 @@ module ForumTopicsHelper
     forum_topic_path(forum_post.topic_id, page: current_page, anchor: "forum_post_#{forum_post.id}")
   end
 
+  # Search snippet for a topic page: the first of its posts with text of its own.
+  # The posts are the page's, already limited to what the viewer can see.
+  def forum_page_description(forum_posts)
+    forum_posts.first(5).each do |post|
+      text = format_plaintext(post.body, excerpt: true)
+      return text if text.present?
+    end
+    ""
+  end
+
   def forum_topic_category_select(object, field, options = {})
     select(object, field, ForumCategory.visible.reverse_mapping, options)
   end

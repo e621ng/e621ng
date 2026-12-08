@@ -1,4 +1,5 @@
-<%# locals: (record:, name:, description: "", post: nil, avatar: false, url: nil) -%>
+<%# locals: (record:, name:, description: "", post: nil, avatar: false, url: nil, canonical: nil) -%>
+<%# canonical: nil uses url; false omits the tag %>
 
 <% content_for(:html_header) do %>
   <% short_description = description.to_s.truncate(200) %>
@@ -9,7 +10,8 @@
   <%= tag.meta(property: "og:description", content: short_description) %>
   <% url ||= polymorphic_url(record, host: Danbooru.config.hostname, protocol: "https") %>
   <%= tag.meta(property: "og:url", content: url) %>
-  <%= tag.link(rel: "canonical", href: url) %>
+  <% canonical = url if canonical.nil? %>
+  <%= tag.link(rel: "canonical", href: canonical) if canonical %>
 
   <% if post.present? %>
     <% if post.visible? %>

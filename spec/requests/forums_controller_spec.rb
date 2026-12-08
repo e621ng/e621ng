@@ -183,4 +183,47 @@ RSpec.describe ForumsController do
       expect(response).to redirect_to(new_session_path(url: forum_path(member_category)))
     end
   end
+
+  describe "search engine tags" do
+    let(:primary) { "https://#{Danbooru.config.primary_value(:hostname)}" }
+
+    def head_tag(selector, attribute)
+      response.parsed_body.at_css(selector)&.[](attribute)
+    end
+
+    it "points the index canonical at the primary site" do
+      get forums_path
+      expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forums")
+    end
+
+    it "titles, describes and canonicalizes a category page" do
+      category.update_columns(description: "Talk about [b]anything[/b].")
+      get forum_path(category)
+
+      expect(response.parsed_body.at_css("title").text).to eq("Landing Category - Forum - #{Danbooru.config.app_name}")
+      expect(head_tag('meta[name="description"]', "content")).to eq("Talk about anything.")
+      expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forums/#{category.id}")
+    end
+
+    it "falls back to a generic description" do
+      category.update_columns(description: nil)
+      get forum_path(category)
+      expect(head_tag('meta[name="description"]', "content")).to eq("Forum topics in Landing Category.")
+    end
+
+    it "links the forum and category as breadcrumbs" do
+      get forum_path(category)
+      node = response.parsed_body.css('script[type="application/ld+json"]').find { |n| n.text.include?("BreadcrumbList") }
+      items = JSON.parse(node.text)["itemListElement"].map { |item| [item["name"], item["item"]] }
+      expect(items).to eq([["Forum", "#{primary}/forums"], ["Landing Category", "#{primary}/forums/#{category.id}"]])
+    end
+
+    it "numbers later pages" do
+      3.times { |i| make_topic(category, title: "Topic #{i}") }
+      get forum_path(category), params: { page: 2, limit: 2 }
+
+      expect(response.parsed_body.at_css("title").text).to start_with("Landing Category - Page 2 - Forum")
+      expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forums/#{category.id}?page=2")
+    end
+  end
 end

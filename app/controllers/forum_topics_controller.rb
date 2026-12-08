@@ -51,8 +51,6 @@ class ForumTopicsController < ApplicationController
       ].flatten
 
       @original_forum_post_id = @forum_topic.original_post.id
-      # The original post can be hidden while the topic is not
-      @description_post = ForumPost.visible(CurrentUser.user).where(topic_id: @forum_topic.id).reorder(:id).first
       @current_page = @forum_posts.current_page if @forum_posts.pagination_mode == :numbered
     end
 

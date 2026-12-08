@@ -26,10 +26,21 @@ module DtextHelper
     end
   end
 
-  def format_plaintext(text)
+  BLOCK_TAG_PATTERN = %r{</?(?:p|div|br|hr|li|ul|ol|h[1-6]|blockquote|pre|table|thead|tbody|tr|td|th|details|summary)\b[^>]*>}i
+
+  # excerpt: drop quotes (someone else's words) and spoilers, for search snippets
+  def format_plaintext(text, excerpt: false)
     return "" if text.nil?
+    html = format_text(text)
+    if excerpt
+      fragment = Nokogiri::HTML5.fragment(html)
+      fragment.css("blockquote, .spoiler").each(&:remove)
+      html = fragment.to_html
+    end
+    # Block tags separate words; inline ones sit inside them ("[b]word[/b].")
+    html = html.gsub(BLOCK_TAG_PATTERN, " ")
     # Decoded so tag helpers escape it exactly once
-    CGI.unescapeHTML(strip_tags(format_text(text).gsub(/<[^>]+>/, " "))).squish
+    CGI.unescapeHTML(strip_tags(html)).squish
   end
 end
 
