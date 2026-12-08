@@ -18,7 +18,7 @@ class SitemapGeneratorJob < ApplicationJob
   private_constant :SitemapMethods
 
   # Stores sitemaps in Redis instead of public/: the image's public/ is read-only,
-  # and Redis is shared by every app host. Served by StaticController#sitemap.
+  # and Redis is shared by every app host. Served by SitemapsController#static.
   class RedisAdapter
     def initialize(hostname)
       @hostname = hostname
@@ -64,6 +64,8 @@ class SitemapGeneratorJob < ApplicationJob
     link_set = SitemapGenerator::LinkSet.new(
       default_host: "https://#{hostname}",
       adapter: RedisAdapter.new(hostname),
+      # Listed in the dynamic index (SitemapBuilder); forum topics are listed there too
+      filename: :static,
       # Verbose output stats the (nonexistent) files on disk
       verbose: false,
     )
@@ -94,17 +96,6 @@ class SitemapGeneratorJob < ApplicationJob
         end
         WikiPage.active.search(title: "#{Danbooru.config.app_name}:*").find_each do |wiki_page|
           add "/wiki_pages/#{wiki_page.id}", lastmod: wiki_page.updated_at
-        end
-
-        # Forum Topics
-        # Include all sticky topics, since they are likely to be important and very limited in number.
-        ForumTopic.where(is_sticky: true).visible(User.anonymous).limit(10).each do |forum_topic|
-          add "/forum_topics/#{forum_topic.id}", lastmod: forum_topic.updated_at
-        end
-
-        # Topics with a lot of responses that were bumped recently.
-        ForumTopic.where("response_count > 100").visible(User.anonymous).limit(100).order(updated_at: :desc).each do |forum_topic|
-          add "/forum_topics/#{forum_topic.id}", lastmod: forum_topic.updated_at
         end
 
         ##### CONTENT #####

@@ -89,14 +89,14 @@ RSpec.describe "Site profiles" do
   end
 
   describe "sitemap" do
-    before { allow(SitemapGeneratorJob).to receive(:read).with("sitemap.xml.gz").and_return(nil) }
+    before { allow(SitemapGeneratorJob).to receive(:read).with("static.xml.gz").and_return(nil) }
 
     it "queues the e926 sitemap on a miss" do
-      expect { get sitemap_path, headers: e926 }.to enqueue_sidekiq_job(SitemapGeneratorJob).with("e926")
+      expect { get static_sitemap_path, headers: e926 }.to enqueue_sidekiq_job(SitemapGeneratorJob).with("e926")
     end
 
     it "queues the primary sitemap without arguments" do
-      get sitemap_path
+      get static_sitemap_path
       expect(SitemapGeneratorJob.jobs.last["args"]).to eq([])
     end
 

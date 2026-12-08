@@ -24,22 +24,32 @@ RSpec.describe SitemapGeneratorJob do
     it "stores the gzipped sitemap in Redis" do
       described_class.new.perform
 
-      key = "sitemap:#{Danbooru.config.hostname}:sitemap.xml.gz"
+      key = "sitemap:#{Danbooru.config.hostname}:static.xml.gz"
       expect(written.keys).to eq([key])
       xml = ActiveSupport::Gzip.decompress(written[key])
       expect(xml).to include("<urlset").and include("/static/site_map")
+    end
+
+    it "leaves forum topics to the dynamic sitemaps" do
+      category = create(:forum_category, can_view: UserLevel::ANONYMOUS)
+      topic = CurrentUser.scoped(create(:user)) { create(:forum_topic, category_id: category.id, is_sticky: true) }
+
+      described_class.new.perform
+
+      xml = ActiveSupport::Gzip.decompress(written.fetch("sitemap:#{Danbooru.config.hostname}:static.xml.gz"))
+      expect(xml).not_to include("/forum_topics/#{topic.id}")
     end
 
     context "with an e926 profile" do
       include_context "with e926 site profile"
 
       def xml_for(hostname)
-        ActiveSupport::Gzip.decompress(written.fetch("sitemap:#{hostname}:sitemap.xml.gz"))
+        ActiveSupport::Gzip.decompress(written.fetch("sitemap:#{hostname}:static.xml.gz"))
       end
 
       it "generates the primary sitemap and queues one job per profile" do
         expect { described_class.new.perform }.to enqueue_sidekiq_job(described_class).with("e926")
-        expect(written.keys).to eq(["sitemap:#{Danbooru.config.hostname}:sitemap.xml.gz"])
+        expect(written.keys).to eq(["sitemap:#{Danbooru.config.hostname}:static.xml.gz"])
       end
 
       it "generates the e926 sitemap as e926" do
