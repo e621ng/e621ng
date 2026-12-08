@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe WrappedReportsController do
   let(:user) { create(:user) }
-  # After the 2025 Wrapped year ended (2025-12-15), before the 2026 one did.
+  # After the 2025 Wrapped year ended, before the 2026 one did.
   let(:now) { Time.utc(2026, 3, 1, 12) }
 
   before do
@@ -71,9 +71,10 @@ RSpec.describe WrappedReportsController do
     end
 
     it "returns 404 for a year that has not ended" do
+      boundary = Danbooru.config.wrapped_period_boundary
       get_report(2026)
       expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body).to eq("status" => "not_available", "available_at" => "2026-12-15T00:00:00Z")
+      expect(response.parsed_body).to eq("status" => "not_available", "available_at" => Time.utc(2026, boundary[:month], boundary[:day]).iso8601)
     end
 
     it "allows a running year with early access" do

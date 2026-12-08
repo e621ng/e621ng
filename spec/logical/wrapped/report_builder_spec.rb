@@ -6,8 +6,11 @@ RSpec.describe Wrapped::ReportBuilder do
   include_context "as admin"
 
   let(:user) { create(:user, time_zone: "UTC") }
-  # After the 2026 Wrapped year (2025-12-15 .. 2026-12-15) ended.
-  let(:now) { Time.utc(2026, 12, 20) }
+  let(:boundary) { Danbooru.config.wrapped_period_boundary }
+  let(:period_start) { Time.utc(2025, boundary[:month], boundary[:day]) }
+  let(:period_end) { Time.utc(2026, boundary[:month], boundary[:day]) }
+  # After the 2026 Wrapped year ended.
+  let(:now) { period_end + 5.days }
 
   def fav(post, at)
     Favorite.create!(user: user, post: post).tap { |f| f.update_columns(created_at: at) }
@@ -18,23 +21,23 @@ RSpec.describe Wrapped::ReportBuilder do
   end
 
   describe ".period_for" do
-    it "runs from Dec 15 of the previous year to Dec 15, UTC" do
-      expect(described_class.period_for(2026)).to eq([Time.utc(2025, 12, 15), Time.utc(2026, 12, 15)])
+    it "runs from the configured boundary in the previous year to the one in the given year, UTC" do
+      expect(described_class.period_for(2026)).to eq([period_start, period_end])
     end
   end
 
   describe "period boundaries" do
     it "includes the start instant and excludes the end instant" do
-      fav(create(:post), Time.utc(2025, 12, 14, 23, 59, 59))
-      fav(create(:post), Time.utc(2025, 12, 15))
-      fav(create(:post), Time.utc(2026, 12, 14, 23, 59, 59))
-      fav(create(:post), Time.utc(2026, 12, 15))
+      fav(create(:post), period_start - 1.second)
+      fav(create(:post), period_start)
+      fav(create(:post), period_end - 1.second)
+      fav(create(:post), period_end)
 
       report = build
       expect(report[:final]).to be true
       expect(report[:favorites][:count]).to eq(2)
       expect(report[:favorites][:previous_count]).to eq(1)
-      expect(report[:favorites][:first][:favorited_at]).to eq("2025-12-15T00:00:00Z")
+      expect(report[:favorites][:first][:favorited_at]).to eq(period_start.iso8601)
     end
 
     it "marks a report built before the period ends as a preview and only counts activity so far" do
