@@ -126,34 +126,37 @@ class PostPresenter < Presenter
     @post.tag_string.split(/ /).slice(0, 25).join(", ").tr("_", " ")
   end
 
+  # Uses the cached name -> category map, not Tag records, so list views can batch it via fill_tag_types
   def humanized_essential_tag_string
-    strings = TagCategory::HUMANIZED_LIST.map do |category|
-      mapping = TagCategory::HUMANIZED_MAPPING[category]
-      max_tags = mapping["slice"]
-      regexmap = mapping["regexmap"]
-      formatstr = mapping["formatstr"]
-      excluded_tags = mapping["exclusion"]
+    @humanized_essential_tag_string ||= begin
+      strings = TagCategory::HUMANIZED_LIST.map do |category|
+        mapping = TagCategory::HUMANIZED_MAPPING[category]
+        max_tags = mapping["slice"]
+        regexmap = mapping["regexmap"]
+        formatstr = mapping["formatstr"]
+        excluded_tags = mapping["exclusion"]
 
-      type_tags = @post.tags_for_category(category).map(&:name) - excluded_tags
-      next if type_tags.empty?
+        type_tags = @post.typed_tags(TagCategory::MAPPING[category]) - excluded_tags
+        next if type_tags.empty?
 
-      if max_tags > 0 && type_tags.length > max_tags
-        type_tags = type_tags.sort_by { |x| -x.size }.take(max_tags) + ["etc"]
+        if max_tags > 0 && type_tags.length > max_tags
+          type_tags = type_tags.sort_by { |x| -x.size }.take(max_tags) + ["etc"]
+        end
+
+        if regexmap != //
+          type_tags = type_tags.map { |tag| tag.match(regexmap)[1] }
+        end
+
+        if category == "copyright" && @post.typed_tags(TagCategory::MAPPING["character"]).blank?
+          type_tags.to_sentence
+        else
+          formatstr % type_tags.to_sentence
+        end
       end
 
-      if regexmap != //
-        type_tags = type_tags.map { |tag| tag.match(regexmap)[1] }
-      end
-
-      if category == "copyright" && @post.tags_for_category("character").blank?
-        type_tags.to_sentence
-      else
-        formatstr % type_tags.to_sentence
-      end
+      strings = strings.compact.join(" ").tr("_", " ")
+      strings.presence || "##{@post.id}"
     end
-
-    strings = strings.compact.join(" ").tr("_", " ")
-    @humanized_essential_tag_string ||= strings.presence || "##{@post.id}"
   end
 
   def filename_for_download

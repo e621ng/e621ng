@@ -84,6 +84,29 @@ RSpec.describe PostsController do
       expect(response.parsed_body).to be_an(Array)
     end
 
+    describe "atom feed" do
+      it "titles entries with the humanized essential tags" do
+        create(:post, tag_string: "fox")
+        create(:artist_tag, name: "some_artist")
+        create(:character_tag, name: "some_character_(species)")
+        create(:copyright_tag, name: "some_copyright")
+        create(:post, tag_string: "some_artist some_character_(species) some_copyright")
+
+        get posts_path(format: :atom)
+        expect(response).to have_http_status(:ok)
+        titles = Nokogiri::XML(response.body).remove_namespaces!.xpath("//entry/title").map(&:text)
+        expect(titles).to contain_exactly("some character (some copyright) created by some artist", "##{Post.minimum(:id)}")
+      end
+
+      it "loads tag categories in one batch instead of once per post" do
+        create_list(:post, 3, tag_string: "fox wolf")
+        queries = []
+        callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?(%(FROM "tags")) }
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get posts_path(format: :atom) }
+        expect(queries.size).to be <= 1
+      end
+    end
+
     describe "search trend recording" do
       before { allow(SearchTrendHourly).to receive(:record_query!) }
 
