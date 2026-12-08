@@ -1,15 +1,34 @@
 @use "colors/palette";
+@use "base/breakpoints";
 
 div#c-tags {
-  div#a-index table.striped {
-    td:nth-child(1), th:nth-child(1) {
-      width: 5em;
-      text-align: right;
+  // The tag columns of the index list (common/index_list.scss).
+  div#a-index {
+    .tag-list-item {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name     posts"
+        "category actions";
+
+      .tl-name { overflow-wrap: anywhere; }
+      .tl-posts, .tl-actions { justify-self: end; }
     }
 
-    td:nth-child(2), th:nth-child(2) {
-      padding-left: 1em;
-      width: 40em;
+    .tl-name { grid-area: name; min-width: 0; }
+    .tl-category { grid-area: category; }
+    .tl-posts { grid-area: posts; }
+    .tl-actions { grid-area: actions; white-space: nowrap; }
+
+    // The actions column is as wide as its widest links (.index-list-fit).
+    @include breakpoints.desktop {
+      .tag-list { grid-template-columns: 6rem minmax(0, 1fr) 8rem max-content; }
+
+      .index-list-header, .tag-list-item {
+        grid-template-columns: subgrid;
+        grid-template-areas: "posts name category actions";
+      }
+
+      .tl-posts { justify-self: end; }
     }
   }
 }

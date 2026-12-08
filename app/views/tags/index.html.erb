@@ -1,39 +1,40 @@
 <div id="c-tags">
   <div id="a-index">
     <%= render "search" %>
-    <table class="striped">
-      <thead>
-        <tr>
-          <th>Count</th>
-          <th>Name</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
+    <h2>Tags</h2>
+    <div class="index-list index-list-fit tag-list">
+      <nav class="index-list-header" aria-label="Sort tags">
+        <span class="index-list-sort-by">Sort by</span>
+        <%= tag_sort_link(:post_count, "Posts", "tl-posts") %>
+        <%= tag_sort_link(:name, "Name", "tl-name") %>
+        <span class="tl-category index-list-column-label">Category</span>
+        <span class="tl-actions index-list-actions index-list-column-label">Actions</span>
+      </nav>
+
+      <ul class="index-list-items">
         <% @tags.each do |tag| %>
-          <tr>
-            <td><%= tag.post_count %></td>
-            <td class="category-<%= tag.category %>">
+          <li id="tag-<%= tag.id %>" class="index-list-item tag-list-item">
+            <div class="tl-posts index-list-number"><%= number_with_delimiter(tag.post_count) %><span class="index-list-label"> <%= "post".pluralize(tag.post_count) %></span></div>
+            <div class="tl-name category-<%= tag.category %>">
               <% if tag.category == Tag.categories.artist %>
-                <%= link_to("?",  short_artist_path(tag.name)) %>
+                <%= link_to("?", short_artist_path(tag.name)) %>
               <% else %>
                 <%= link_to_wiki_or_new("?", tag.name) %>
               <% end %>
-              <%= link_to(tag.name, posts_path(:tags => tag.name)) %>
-            </td>
-            <td>
-              <% if tag.category_editable_by?(CurrentUser.user) %>
-                <%= link_to "edit", edit_tag_path(tag) %>
-              <% end %>
-              | <%= link_to "history", tag_type_versions_path(search: {tag: tag.name}) %>
-              <% if CurrentUser.is_staff? %>
-                | <%= link_to "fix", new_tag_correction_path(:tag_id => tag.id) %>
-              <% end %>
-            </td>
-          </tr>
+              <%= link_to(tag.name, posts_path(tags: tag.name)) %>
+            </div>
+            <div class="tl-category index-list-muted"><%= Tag.category_for_value(tag.category) %></div>
+            <div class="tl-actions index-list-actions">
+              <% links = [] %>
+              <% links << link_to("edit", edit_tag_path(tag)) if tag.category_editable_by?(CurrentUser.user) %>
+              <% links << link_to("history", tag_type_versions_path(search: { tag: tag.name })) %>
+              <% links << link_to("fix", new_tag_correction_path(tag_id: tag.id)) if CurrentUser.is_staff? %>
+              <%= safe_join(links, " | ") %>
+            </div>
+          </li>
         <% end %>
-      </tbody>
-    </table>
+      </ul>
+    </div>
 
     <%= render PaginatorComponent.new(records: @tags) %>
   </div>

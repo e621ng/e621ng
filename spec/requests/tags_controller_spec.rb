@@ -20,6 +20,79 @@ RSpec.describe TagsController do
       expect(response).to have_http_status(:ok)
     end
 
+    describe "sortable list" do
+      include_context "with index sort links", "tl"
+
+      let!(:listed_tag) { create(:tag, name: "listed_tag", post_count: 1234) }
+
+      it_behaves_like "a sortable index list",
+                      path: :tags_path,
+                      sorts: TagsHelper::TAG_INDEX_SORTS,
+                      filter: { category: "0" },
+                      sort: { column: :posts, order: "count", reversed: "count_asc" },
+                      plain_option: { label: "Name", column: :name }
+
+      it "renders the tag's post count, name and category, without its id" do
+        get tags_path
+        item = response.parsed_body.at_css("li#tag-#{listed_tag.id}.tag-list-item")
+        expect(item.at_css(".tl-id")).to be_nil
+        expect(item.at_css(".tl-name.category-#{listed_tag.category} a:last-child")["href"]).to eq(posts_path(tags: listed_tag.name))
+        expect(item.at_css(".tl-category").text.strip).to eq(Tag.category_for_value(listed_tag.category))
+        expect(item.at_css(".tl-posts").text.strip).to eq("1,234 posts")
+        expect(item.at_css(".tl-actions").text).to include("history")
+      end
+
+      it "marks the posts column as sorted by default, and its link reverses the order" do
+        get tags_path
+        expect(sorted(:posts)).to eq("descending")
+        expect(sort_link_order(:posts)).to eq("count_asc")
+        expect(sorted(:name)).to be_nil
+        expect(sort_link_order(:name)).to eq("name")
+      end
+
+      it "reverses the order of the sorted column" do
+        get tags_path, params: { search: { order: "name" } }
+        expect(sorted(:name)).to eq("ascending")
+        expect(sort_link_order(:name)).to eq("name_desc")
+        expect(sorted(:posts)).to be_nil
+      end
+
+      it "puts the posts column first, and has no id column" do
+        get tags_path
+        header = response.parsed_body.at_css(".index-list-header")
+        expect(header.css(".index-sort-link").map { |link| link.at_css(".sort-label").text }).to eq(%w[Posts Name])
+        expect(header.at_css(".tl-id")).to be_nil
+      end
+
+      it "treats the older post_count order name as the posts column" do
+        get tags_path, params: { search: { order: "post_count" } }
+        expect(sorted(:posts)).to eq("descending")
+      end
+
+      it "marks no column as sorted for the creation orders, as tag ids aren't shown" do
+        %w[id_desc id_asc date].each do |order|
+          get tags_path, params: { search: { order: order } }
+          expect(%i[name posts].map { |column| sorted(column) }).to all(be_nil), "order #{order}"
+        end
+      end
+
+      it "marks no column as sorted for the similarity order" do
+        get tags_path, params: { search: { order: "similarity", fuzzy_name_matches: "listed" } }
+        expect(%i[name posts].map { |column| sorted(column) }).to all(be_nil)
+      end
+
+      it "does not count every tag when the list is only sorted" do
+        get tags_path, params: { search: { order: "name" } }
+        expect(response).to have_http_status(:ok)
+        expect(controller.instance_variable_get(:@tags).total_count).to eq(Danbooru::Paginator::BaseExtension::UNCOUNTED_TOTAL)
+      end
+
+      it "counts the tags when a filter narrows the list" do
+        get tags_path, params: { search: { name_matches: "listed*", order: "name" } }
+        expect(controller.instance_variable_get(:@tags).total_count).to eq(1)
+      end
+    end
+
     context "with search params" do
       let!(:matching_tag) { create(:tag, name: "fluffy_tail", post_count: 5) }
       let!(:artist_tag)   { create(:artist_tag, post_count: 5) }

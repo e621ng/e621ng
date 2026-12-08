@@ -1,12 +1,19 @@
 # frozen_string_literal: true
 
 class TagsController < ApplicationController
+  include ConditionalSearchCount
+
   before_action :member_only, only: %i[edit update preview]
   before_action :is_bd_staff_only, only: %i[destroy]
   respond_to :html, :json
 
   def index
-    @tags = Tag.search(search_params).paginate(params[:page], limit: params[:limit], search_count: params[:search])
+    # Only enable COUNT for searches that actually narrow results, so sorting alone doesn't count every tag
+    search_params_for_count = search_count_params(
+      narrowing: %i[id created_at updated_at name name_matches fuzzy_name_matches category has_wiki has_artist is_locked],
+    )
+
+    @tags = Tag.search(search_params).paginate(params[:page], limit: params[:limit], search_count: search_params_for_count)
 
     respond_with(@tags)
   end
