@@ -29,6 +29,23 @@ module IndexSortHelper
     end
   end
 
+  # The header row of an index list. With a sort link helper (such as :artist_sort_link), it is a <nav> that starts
+  # with "Sort by"; without one, as for a list shown outside its index, it is a plain row of column labels.
+  # The block gets a proc that renders a sortable column's header: its sort link, or else its plain label.
+  #
+  #   <%= index_list_header(sort_link: (:tag_relationship_sort_link if sortable), label: "Sort tag aliases") do |column| %>
+  #     <%= column.call(:id, "ID", "trl-id") %>
+  #     <span class="trl-to index-list-column-label">To</span>
+  #   <% end %>
+  def index_list_header(sort_link:, label:, &)
+    column = ->(name, text, classes) do
+      sort_link ? public_send(sort_link, name, text, classes) : tag.span(text, class: [classes, "index-list-column-label"])
+    end
+    content_tag(sort_link ? :nav : :div, class: "index-list-header", aria: { label: (label if sort_link) }) do
+      safe_join([(tag.span("Sort by", class: "index-list-sort-by") if sort_link), capture(column, &)])
+    end
+  end
+
   # The `search[order]` the index is sorted by, as one of the values in `sorts`.
   # `aliases` maps other orders to the value they sort like, or to nil for an order no column sorts by;
   # anything unrecognized is the default order.

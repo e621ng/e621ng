@@ -1,19 +1,15 @@
 <%# tag_relations, sortable: the alias and implication indexes sort from the header row; other pages get plain labels %>
 <% sortable = local_assigns.fetch(:sortable, false) %>
-<% header = ->(column, label, classes) { sortable ? tag_relationship_sort_link(column, label, classes) : tag.span(label, class: [classes, "index-list-column-label"]) } %>
 <div class="index-list index-list-wide index-list-fit tag-relationship-list">
-  <%= tag.public_send(sortable ? :nav : :div, class: "index-list-header", aria: { label: ("Sort #{tag_relations.model_name.human.pluralize.downcase}" if sortable) }) do %>
-    <% if sortable %>
-      <span class="index-list-sort-by">Sort by</span>
-    <% end %>
-    <%= header.call(:id, "ID", "trl-id") %>
+  <%= index_list_header(sort_link: (:tag_relationship_sort_link if sortable), label: "Sort #{tag_relations.model_name.human.pluralize.downcase}") do |column| %>
+    <%= column.call(:id, "ID", "trl-id") %>
     <span class="trl-votes index-list-column-label">Votes</span>
-    <%= header.call(:name, "From", "trl-from") %>
+    <%= column.call(:name, "From", "trl-from") %>
     <span class="trl-to index-list-column-label">To</span>
     <span class="trl-forum index-list-column-label">Forum</span>
     <span class="trl-creator index-list-column-label">Creator</span>
     <span class="trl-approver index-list-column-label">Approver</span>
-    <%= header.call(:status, "Status", "trl-status") %>
+    <%= column.call(:status, "Status", "trl-status") %>
     <span class="trl-actions index-list-actions index-list-column-label">Actions</span>
   <% end %>
 

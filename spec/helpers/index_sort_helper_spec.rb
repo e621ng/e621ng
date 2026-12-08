@@ -80,4 +80,31 @@ RSpec.describe IndexSortHelper do
       expect(link_order(:status, "status")).to eq("status")
     end
   end
+
+  describe "#index_list_header" do
+    def header(sort_link)
+      html = helper.index_list_header(sort_link: sort_link, label: "Sort things") do |column|
+        helper.safe_join([column.call(:name, "Name", "tl-name"), helper.tag.span("Other", class: "tl-other")])
+      end
+      Nokogiri::HTML5.fragment(html).at_css(".index-list-header")
+    end
+
+    it "is a nav of sort links with a sort link helper" do
+      helper.define_singleton_method(:thing_sort_link) { |column, label, classes| link_to(label, "/things?#{column}", class: classes) }
+      nav = header(:thing_sort_link)
+      expect(nav.name).to eq("nav")
+      expect(nav["aria-label"]).to eq("Sort things")
+      expect(nav.at_css(".index-list-sort-by").text).to eq("Sort by")
+      expect(nav.at_css("a.tl-name")["href"]).to eq("/things?name")
+      expect(nav.at_css("span.tl-other")).not_to be_nil
+    end
+
+    it "is a plain row of labels without one" do
+      row = header(nil)
+      expect(row.name).to eq("div")
+      expect(row["aria-label"]).to be_nil
+      expect(row.at_css(".index-list-sort-by, a")).to be_nil
+      expect(row.at_css("span.tl-name.index-list-column-label").text).to eq("Name")
+    end
+  end
 end
