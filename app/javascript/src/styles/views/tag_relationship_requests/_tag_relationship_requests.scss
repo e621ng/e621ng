@@ -1,0 +1,122 @@
+@use "colors/palette";
+@use "colors/theme";
+
+// Shared by tag_alias_requests#new and tag_implication_requests#new
+
+#c-tag-alias-requests, 
+#c-tag-implication-requests {
+  #a-new {
+    max-width: 100%;
+    width: max-content;
+    margin: 0 auto;
+  }
+}
+
+.tag-request-explainer,
+.tag-request-form {
+  max-width: 50rem;
+  box-sizing: border-box;
+}
+
+.tag-request-explainer {
+  background: theme.color("section");
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  margin: 1rem 0;
+
+  p { margin: 0.25rem 0; }
+}
+
+.tag-request-tags {
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+
+  div.input {
+    margin-bottom: 0;
+    width: 100%;
+
+    input[type=text] {
+      max-width: 25rem;
+      width: 100%;
+      padding: 0.25rem 0.5rem;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    span.hint { font-size: 0.875em; }
+  }
+}
+
+.tag-request-tag-info {
+  font-size: 0.875em;
+  min-height: 1.25em;
+}
+
+.tag-request-tag-empty {
+  color: theme.color("text-muted");
+}
+
+.tag-request-preview {
+  display: flex;
+  flex-flow: column;
+  gap: 0.5rem;
+  background: theme.color("section-darken-5");
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  margin-bottom: 1rem;
+
+  p { margin: 0; }
+}
+
+.tag-request-name {
+  font-family: monospace;
+}
+
+.tag-request-summary-hint {
+  font-size: 0.875em;
+  color: theme.color("text-muted");
+}
+
+.tag-request-messages {
+  display: flex;
+  flex-flow: column;
+  gap: 0.25rem;
+
+  li {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    border-left: 0.25rem solid;
+  }
+}
+
+.tag-request-error {
+  border-color: palette.color("text-red");
+  background: palette.color("background-red");
+}
+
+.tag-request-warning {
+  border-color: palette.color("text-yellow");
+  background: palette.color("background-yellow");
+}
+
+.tag-request-action {
+  margin-left: 0.25rem;
+  padding: 0.125rem 0.5rem;
+}
+
+.tag-request-related {
+  h4 { margin: 0 0 0.25rem; }
+
+  ul {
+    list-style: disc;
+    margin-left: 1.2em;
+  }
+}
+
+.tag-request-footnote {
+  font-size: 0.875em;
+  color: theme.color("text-muted");
+}

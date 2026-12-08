@@ -1,21 +1,24 @@
 <div id="c-tag-alias-requests">
   <div id="a-new">
-    <h1>Tag Alias Request</h1>
+    <h1>Request a Tag Alias</h1>
 
     <%= error_messages_for :tag_alias_request %>
 
-    <p>You can request a new tag alias be created. This will create a corresponding forum topic for community
-      review.</p>
+    <div class="tag-request-explainer">
+      <p>An <strong>alias replaces</strong> one tag with another. Posts with the old tag are retagged with the new one, and anyone who adds the old tag in the future gets the new one instead.</p>
+      <p>Use it for misspellings, synonyms and renames, for example <code>kitty</code> → <code>domestic_cat</code>.</p>
+      <p>Want to <em>add</em> a tag to posts while keeping the original? You are looking for an <%= link_to "implication", new_tag_implication_request_path %>.</p>
+    </div>
 
-    <%= custom_form_for(:tag_alias_request, url: tag_alias_request_path) do |f| %>
-      <%= f.input :antecedent_name, label: "From", autocomplete: "tag" %>
-      <%= f.input :consequent_name, label: "To", autocomplete: "tag" %>
-      <%= f.input :reason, as: :dtext, limit: Danbooru.config.forum_post_max_size %>
-      <% if CurrentUser.is_admin? %>
-        <%= f.input :skip_forum, as: :boolean, label: "Skip forum topic creation" %>
-      <% end %>
-      <%= f.button :submit, "Submit" %>
-    <% end %>
+    <%= render "tag_relationship_requests/form",
+               object_name: :tag_alias_request,
+               url: tag_alias_request_path,
+               check_url: check_tag_alias_request_path(format: :json),
+               kind: "alias",
+               antecedent: { label: "Old tag", hint: "The misspelled, outdated or duplicate tag that should go away" },
+               consequent: { label: "New tag", hint: "The correct tag that replaces it" } %>
+
+    <p class="tag-request-footnote">The request creates a forum topic where the community discusses it before staff approve or reject it.</p>
   </div>
 </div>
 

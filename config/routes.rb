@@ -423,14 +423,18 @@ Rails.application.routes.draw do
       post :undo
     end
   end
-  resource :tag_alias_request, only: %i[new create]
+  resource :tag_alias_request, only: %i[new create] do
+    get :check
+  end
   resources :tag_implications do
     member do
       post :approve
       post :undo
     end
   end
-  resource :tag_implication_request, only: %i[new create]
+  resource :tag_implication_request, only: %i[new create] do
+    get :check
+  end
   resources :upload_karma_events, only: :index
   resources :uploads do
     collection do

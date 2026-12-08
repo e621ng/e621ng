@@ -22,6 +22,7 @@
     "app/javascript/src/js/pages/pool-orders/**/*",
     "app/javascript/src/js/pages/forum_topics/ForumPostAnchor.ts",
     "app/javascript/src/js/pages/users/edit/**/*",
+    "app/javascript/src/js/pages/tag_relationship_requests/**/*",
     "app/javascript/src/js/pages/posts/show/tag_editor.vue",
     "app/javascript/src/js/pages/posts/show/TagEditor.ts",
     "app/javascript/src/js/pages/posts/BulkActions.ts",

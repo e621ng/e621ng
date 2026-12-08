@@ -7,6 +7,10 @@ class TagAliasRequestsController < ApplicationController
   def new
   end
 
+  def check
+    render json: TagRelationshipRequestCheck.new(TagAlias, params[:antecedent_name], params[:consequent_name])
+  end
+
   def create
     @tag_alias_request = TagAliasRequest.new(tar_params)
     @tag_alias_request.create
