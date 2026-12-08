@@ -1,5 +1,5 @@
 {
-  "name": "E621ng project development",
+  "name": "Glutamate project development",
   "dockerComposeFile": ["../docker-compose.yml", "docker-compose.extend.yml"],
   "service": "dev-container",
   "overrideCommand": true,

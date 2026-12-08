@@ -3,8 +3,13 @@ name: 2. Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version tag (e.g. 26.03.18)"
+      bump:
+        description: "release = weekly (minor), patch = mid-week fix"
+        type: choice
+        options:
+          - release
+          - patch
+        default: release
         required: true
 
 permissions:
@@ -38,12 +43,40 @@ jobs:
 
       - name: Create and push tag
         env:
-          VERSION: ${{ github.event.inputs.version }}
+          BUMP: ${{ inputs.bump }}
+          # Bump by hand for a major release. Scoping to one major keeps the
+          # pre-2027 calendar tags (26.12.02) out of the version lookup.
+          MAJOR: "6"
         run: |
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
-            echo "Error: invalid version format: '$VERSION'" >&2
+          if [[ -n "$(git tag --points-at HEAD)" ]]; then
+            echo "Error: HEAD is already tagged: $(git tag --points-at HEAD | xargs)" >&2
             exit 1
           fi
+
+          latest="$(git tag --list "${MAJOR}.*" | grep -E "^${MAJOR}\.[0-9]+\.[0-9]+$" | sort -V | tail -n1 || true)"
+          if [[ -z "$latest" ]]; then
+            if [[ "$BUMP" != "release" ]]; then
+              echo "Error: no ${MAJOR}.x.y release to patch" >&2
+              exit 1
+            fi
+            VERSION="${MAJOR}.0.0"
+          else
+            IFS=. read -r _ minor patch <<< "$latest"
+            if [[ "$BUMP" == "release" ]]; then
+              VERSION="${MAJOR}.$((minor + 1)).0"
+            else
+              # A patch must build on the release it fixes.
+              if ! git merge-base --is-ancestor "$latest" HEAD; then
+                echo "Error: $latest is not an ancestor of HEAD" >&2
+                exit 1
+              fi
+              VERSION="${MAJOR}.${minor}.$((patch + 1))"
+            fi
+          fi
+
+          echo "Tagging $VERSION (previous: ${latest:-none})"
+          echo "Released **$VERSION** (previous: ${latest:-none})" >> "$GITHUB_STEP_SUMMARY"
+
           git config user.email "action@github.com"
           git config user.name "github-actions[bot]"
           git tag -a "$VERSION" -m "Release $VERSION"

@@ -1,18 +1,18 @@
 <div align="center">
   <img src="public/images/github-logo.svg" width="150" height="150" align="left">
   <div align="left">
-    <h3>E621</h3>
-    <a href="https://github.com/e621ng/e621ng/releases">
-      <img src="https://img.shields.io/github/v/release/e621ng/e621ng?label=version&style=flat-square" alt="Releases" />
+    <h3>Glutamate</h3>
+    <a href="https://github.com/e621ng/glutamate/releases">
+      <img src="https://img.shields.io/github/v/release/e621ng/glutamate?label=version&style=flat-square" alt="Releases" />
     </a><br />
-    <a href="https://github.com/e621ng/e621ng/issues">
-      <img src="https://img.shields.io/github/issues/e621ng/e621ng?label=open%20issues&style=flat-square" alt="Issues" />
+    <a href="https://github.com/e621ng/glutamate/issues">
+      <img src="https://img.shields.io/github/issues/e621ng/glutamate?label=open%20issues&style=flat-square" alt="Issues" />
     </a><br />
-    <a href="https://github.com/e621ng/e621ng/pulls">
-      <img src="https://img.shields.io/github/issues-pr/e621ng/e621ng?style=flat-square" alt="Pull Requests" />
+    <a href="https://github.com/e621ng/glutamate/pulls">
+      <img src="https://img.shields.io/github/issues-pr/e621ng/glutamate?style=flat-square" alt="Pull Requests" />
     </a><br />
-    <a href="https://github.com/e621ng/e621ng/commits/master/">
-      <img src="https://img.shields.io/github/check-runs/e621ng/e621ng/master?style=flat-square" alt="GitHub branch check runs" />
+    <a href="https://github.com/e621ng/glutamate/commits/master/">
+      <img src="https://img.shields.io/github/check-runs/e621ng/glutamate/master?style=flat-square" alt="GitHub branch check runs" />
     </a><br />
   </div>
 </div>
@@ -33,7 +33,7 @@
 ### Installation
 
 1. Download and install the [prerequisites](#prerequisites).
-1. Clone the repo with `git clone https://github.com/e621ng/e621ng.git`.
+1. Clone the repo with `git clone https://github.com/e621ng/glutamate.git`.
 1. `cd` into the repo.
 1. Copy the sample environment file with `cp .env.sample .env`.
 1. WSL Only: Run the following commands:
@@ -52,14 +52,14 @@
 1. To confirm the installation worked, open the web browser of your choice and enter `http://localhost:3000` into the address bar and see if the website loads correctly. An admin account has been created automatically, the username and password are `admin` and `hexerade` respectively.
 1. By default, the site will lack any content. For testing purposes, you can generate some using the following command:
     ```
-    docker exec -it e621ng-e621-1 /app/bin/populate
+    docker exec -it glutamate-e621-1 /app/bin/populate
     ```
     The command can be run multiple times to generate more content.  
     \
     For realistic data, download the site's [database exports](https://e621.net/db_exports) into `db/exports/` and import from them:
     ```
-    docker exec -it e621ng-e621-1 /app/bin/populate exports:load tags wiki artists burs
-    docker exec -it e621ng-e621-1 /app/bin/populate posts COUNT=10000
+    docker exec -it glutamate-e621-1 /app/bin/populate exports:load tags wiki artists burs
+    docker exec -it glutamate-e621-1 /app/bin/populate posts COUNT=10000
     ```
     [db/populate/README.md](/db/populate/README.md) lists every task and option, including how to get real images instead of placeholders.
 
@@ -72,12 +72,12 @@ You are recommended to reconsider and rethink your life choices.
 
 If you are sure that you want to do this, follow these steps.
 
-1. Clone the repo into a `vendor` directory. Example: `~/e621ng/vendor/dtext/`.
-   1. `cd ~/e621ng`
+1. Clone the repo into a `vendor` directory. Example: `~/glutamate/vendor/dtext/`.
+   1. `cd ~/glutamate`
    2. `mkdir vendor && cd vendor`
    3. `git clone https://github.com/e621ng/dtext.git` (substitute your local fork as needed)
 2. Rebuild the container
-   1. `cd ~/e621ng`
+   1. `cd ~/glutamate`
    2. `docker compose build --no-cache`
 3. Reset the Gemfile.lock: `git checkout HEAD -- Gemfile.lock`  
   This is not required, but it will prevent you from accidentally committing bad changes.

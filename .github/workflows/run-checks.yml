@@ -194,7 +194,7 @@ jobs:
             files = Dir['coverage-shards/**/.resultset.json']
             abort 'No resultset files found' if files.empty?
             SimpleCov.collate(files, 'rails') do
-              project_name 'e621ng'
+              project_name 'glutamate'
               enable_coverage :branch
               group 'Components', ['app/blueprints', 'app/components']
               group 'Decorators', ['app/decorators', 'app/presenters', 'app/inputs']

@@ -103,7 +103,7 @@ module Danbooru
     end
 
     def source_code_url
-      "https://github.com/e621ng/e621ng"
+      "https://github.com/e621ng/glutamate"
     end
 
     # Stripped of any special characters.

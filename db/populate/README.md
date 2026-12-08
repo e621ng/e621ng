@@ -10,8 +10,8 @@ Run the tasks inside the `e621` container. The `rails_dev` service does not moun
 the post data volume, so media written from it is never served.
 
 ```sh
-docker exec -it e621ng-e621-1 bin/populate posts COUNT=1000
-docker exec -it e621ng-e621-1 bin/rails populate:posts COUNT=1000   # same thing
+docker exec -it glutamate-e621-1 bin/populate posts COUNT=1000
+docker exec -it glutamate-e621-1 bin/rails populate:posts COUNT=1000   # same thing
 ```
 
 `bin/populate` takes task names without the `populate:` prefix, runs several in
