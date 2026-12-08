@@ -20,8 +20,10 @@ RSpec.describe DocumentStore::Model do
       end
 
       it "retries the write later via IndexUpdateJob" do
-        post = create(:post)
-        expect(IndexUpdateJob).to have_enqueued_sidekiq_job("Post", post.id).in(DocumentStore::DEFERRED_WRITE_DELAY)
+        freeze_time do
+          post = create(:post)
+          expect(IndexUpdateJob).to have_enqueued_sidekiq_job("Post", post.id).in(DocumentStore::DEFERRED_WRITE_DELAY)
+        end
       end
     end
 
@@ -48,8 +50,10 @@ RSpec.describe DocumentStore::Model do
       end
 
       it "retries the delete later via IndexDeleteJob" do
-        post.destroy!
-        expect(IndexDeleteJob).to have_enqueued_sidekiq_job("Post", post.id).in(DocumentStore::DEFERRED_WRITE_DELAY)
+        freeze_time do
+          post.destroy!
+          expect(IndexDeleteJob).to have_enqueued_sidekiq_job("Post", post.id).in(DocumentStore::DEFERRED_WRITE_DELAY)
+        end
       end
     end
 
