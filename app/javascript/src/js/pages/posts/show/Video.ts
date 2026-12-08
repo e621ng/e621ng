@@ -65,16 +65,20 @@ class VideoPlayer {
   }
 
   public async storeSettings () {
-    // muted != volume set to 0. we store both states to allow muting and unmuting while retaining vol.
-    LStorage.Posts.Video.Volume = this.videoElement.volume;
-    LStorage.Posts.Video.Muted = this.videoElement.muted;
+    if (this.hasVolumeControls) {
+      // muted != volume set to 0. we store both states to allow muting and unmuting while retaining vol.
+      LStorage.Posts.Video.Volume = this.videoElement.volume;
+      LStorage.Posts.Video.Muted = this.videoElement.muted;
+    }
     LStorage.Posts.Video.PlaybackRate = this.videoElement.playbackRate;
     LStorage.Posts.Video.Loop = this.videoElement.loop;
   }
 
   public async loadSettings () {
-    this.videoElement.volume = LStorage.Posts.Video.Volume;
-    this.videoElement.muted = LStorage.Posts.Video.Muted;
+    if (this.hasVolumeControls) {
+      this.videoElement.volume = LStorage.Posts.Video.Volume;
+      this.videoElement.muted = LStorage.Posts.Video.Muted;
+    }
     this.videoElement.playbackRate = LStorage.Posts.Video.PlaybackRate;
     this.videoElement.loop = LStorage.Posts.Video.Loop;
   }
