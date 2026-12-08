@@ -6,23 +6,16 @@
 #   factory_name  - FactoryBot factory symbol (e.g. :tag_alias)
 #   index_path    - name of the index path helper (e.g. :tag_aliases_path)
 RSpec.shared_examples "tag_relationship sortable list" do |factory_name, index_path|
+  include_context "with index sort links", "trl"
+
   let!(:listed) { create(factory_name, antecedent_name: "listed_from", consequent_name: "listed_to") }
 
-  def sort_link(column)
-    response.parsed_body.at_css(".index-list-header a.trl-#{column}")
-  end
-
-  def sort_link_order(column)
-    uri = URI.parse(sort_link(column)["href"])
-    Rack::Utils.parse_nested_query(uri.query).dig("search", "order")
-  end
-
-  # The direction the list is sorted by this column, or nil when it is sorted by another one.
-  def sorted(column)
-    link = sort_link(column)
-    return nil unless link["aria-current"] == "true"
-    link["aria-label"][/sorted (\w+)\z/, 1]
-  end
+  it_behaves_like "a sortable index list",
+                  path: index_path,
+                  sorts: TagRelationshipsHelper::TAG_RELATIONSHIP_INDEX_SORTS,
+                  filter: { status: "pending" },
+                  sort: { column: :id, order: "id_desc", reversed: "id_asc" },
+                  search_form_always_open: true
 
   it "renders the relationship with its ids and command buttons" do
     get send(index_path)
@@ -62,17 +55,5 @@ RSpec.shared_examples "tag_relationship sortable list" do |factory_name, index_p
       get send(index_path), params: { search: { order: order } }
       expect(%i[id from status].map { |column| sorted(column) }).to all(be_nil)
     end
-  end
-
-  it "offers every sort link order in the search form" do
-    get send(index_path)
-    options = response.parsed_body.css("select#search_order option").pluck("value")
-    expect(options).to include(*TagRelationshipsHelper::TAG_RELATIONSHIP_INDEX_SORTS.values.flat_map(&:keys))
-  end
-
-  it "keeps the other search params and drops the page" do
-    get send(index_path), params: { search: { status: "pending", order: "id_desc" }, page: 2, limit: 10 }
-    params = Rack::Utils.parse_nested_query(URI.parse(sort_link(:id)["href"]).query)
-    expect(params).to eq("search" => { "status" => "pending", "order" => "id_asc" }, "limit" => "10")
   end
 end
