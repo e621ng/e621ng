@@ -171,5 +171,17 @@ RSpec.describe Wrapped::ReportBuilder do
       expect(report[:contributions]).to include(comments: 1, comment_score_total: 3)
       expect(report[:categories]).to include("0" => "general", "5" => "species")
     end
+
+    it "counts versions by updated_at and created content by created_at" do
+      inside = Time.utc(2026, 3, 1)
+      outside = Time.utc(2024, 3, 1)
+      create(:wiki_page_version).update_columns(updater_id: user.id, created_at: outside, updated_at: inside)
+      create(:wiki_page_version).update_columns(updater_id: user.id, created_at: inside, updated_at: outside)
+      # Edited during the period but created before it: not a blip of this year.
+      create(:blip).update_columns(creator_id: user.id, created_at: outside, updated_at: inside)
+      create(:blip).update_columns(creator_id: user.id, created_at: inside, updated_at: outside)
+
+      expect(build[:contributions]).to include(wiki_edits: 1, blips: 1)
+    end
   end
 end

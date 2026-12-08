@@ -204,9 +204,9 @@ module Wrapped
         post_edits: edits.to_i,
         tags_added: added.to_i,
         tags_removed: removed.to_i,
-        notes: count_in("note_versions", "updater_id"),
-        wiki_edits: count_in("wiki_page_versions", "updater_id"),
-        pool_edits: count_in("pool_versions", "updater_id"),
+        notes: count_in("note_versions", "updater_id", "updated_at"),
+        wiki_edits: count_in("wiki_page_versions", "updater_id", "updated_at"),
+        pool_edits: count_in("pool_versions", "updater_id", "updated_at"),
         sets_created: count_in("post_sets", "creator_id"),
         comments: comments.to_i,
         comment_score_total: comment_score.to_i,
@@ -446,10 +446,12 @@ module Wrapped
       "((#{column} AT TIME ZONE 'UTC') AT TIME ZONE #{ApplicationRecord.connection.quote(iana_zone)})"
     end
 
-    def count_in(table, user_column)
+    # Version tables pass updated_at to match their (updater_id, updated_at) indexes and the edit
+    # throttles; content tables keep created_at, since their updated_at moves on every edit.
+    def count_in(table, user_column, time_column = "created_at")
       select_value(<<~SQL.squish).to_i
         SELECT COUNT(*) FROM #{table} x
-        WHERE x.#{user_column} = :user_id AND x.created_at >= :start AND x.created_at < :finish
+        WHERE x.#{user_column} = :user_id AND x.#{time_column} >= :start AND x.#{time_column} < :finish
       SQL
     end
 
