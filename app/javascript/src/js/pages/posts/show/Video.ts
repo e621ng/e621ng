@@ -6,35 +6,49 @@ import type { VideoPlayerElement } from "@videojs/html/video";
 
 const seekingUpdateDelay = 50;
 
-
-async function importVideoJS () {
-  // player must be loaded first
-  await import("@videojs/html/video/player");
-
-  await Promise.all([
+// lambdas are used here to prevent the imports from being resolved immediately when importing this module
+const videoJSImportModules = {
+  base: () => [
     import("@videojs/html/ui/container"),
     import("@videojs/html/ui/controls"),
     import("@videojs/html/ui/gesture"),
     import("@videojs/html/ui/play-button"),
     import("@videojs/html/ui/time"),
+    import("@videojs/html/ui/time-slider"),
+    import("@videojs/html/ui/fullscreen-button"),
+    import("@videojs/html/ui/seek-indicator"),
+    import("@videojs/html/ui/popover"),
+  ],
+  sound: () => [
     import("@videojs/html/ui/volume-popover"),
     import("@videojs/html/ui/volume-slider"),
     import("@videojs/html/ui/mute-button"),
-    import("@videojs/html/ui/time-slider"),
-    import("@videojs/html/ui/fullscreen-button"),
+  ],
+  extraOptions: () => [
     import("@videojs/html/ui/pip-button"),
     import("@videojs/html/ui/playback-rate-button"),
-    import("@videojs/html/ui/seek-indicator"),
-    import("@videojs/html/ui/popover"),
-  ]);
+  ],
+};
+
+
+async function importVideoJS (extraModules: (Exclude<keyof typeof videoJSImportModules, "base">)[]) {
+  // player must be loaded first
+  await import("@videojs/html/video/player");
+
+  // resolves all the requested imports for the base group and any other one supplied
+  await Promise.all(["base", ...extraModules].flatMap(m => videoJSImportModules[m]()));
 }
 
 class VideoPlayer {
   protected videoElement: HTMLVideoElement;
+  protected hasVolumeControls: boolean;
 
   public constructor (protected containerElement: VideoPlayerElement) {
     this.videoElement = containerElement.querySelector("video");
-    this.videoElement.addEventListener("volumechange", this.onSettingChange);
+    this.hasVolumeControls = !this.videoElement.defaultMuted; // check if video has the "muted" attribute
+
+    if (this.hasVolumeControls)
+      this.videoElement.addEventListener("volumechange", this.onSettingChange);
     this.videoElement.addEventListener("ratechange", this.onSettingChange);
   }
 
@@ -51,16 +65,20 @@ class VideoPlayer {
   }
 
   public async storeSettings () {
-    // muted != volume set to 0. we store both states to allow muting and unmuting while retaining vol.
-    LStorage.Posts.Video.Volume = this.videoElement.volume;
-    LStorage.Posts.Video.Muted = this.videoElement.muted;
+    if (this.hasVolumeControls) {
+      // muted != volume set to 0. we store both states to allow muting and unmuting while retaining vol.
+      LStorage.Posts.Video.Volume = this.videoElement.volume;
+      LStorage.Posts.Video.Muted = this.videoElement.muted;
+    }
     LStorage.Posts.Video.PlaybackRate = this.videoElement.playbackRate;
     LStorage.Posts.Video.Loop = this.videoElement.loop;
   }
 
   public async loadSettings () {
-    this.videoElement.volume = LStorage.Posts.Video.Volume;
-    this.videoElement.muted = LStorage.Posts.Video.Muted;
+    if (this.hasVolumeControls) {
+      this.videoElement.volume = LStorage.Posts.Video.Volume;
+      this.videoElement.muted = LStorage.Posts.Video.Muted;
+    }
     this.videoElement.playbackRate = LStorage.Posts.Video.PlaybackRate;
     this.videoElement.loop = LStorage.Posts.Video.Loop;
   }
@@ -72,7 +90,6 @@ class VideoPlayer {
 
 class CustomVideoPlayer extends VideoPlayer {
   private loadingVideoJsPromise: Promise<void>;
-
   private timeSliderElement: TimeSliderElement;
   private loopButton: HTMLButtonElement;
   private timeSwitchElement: TimeElement;
@@ -100,6 +117,9 @@ class CustomVideoPlayer extends VideoPlayer {
       this.videoElement.loop = !this.videoElement.loop;
       this.updateLoopState(true);
     });
+
+
+    if (!this.hasVolumeControls) return; // nothing to do from here
 
     // fixes the volume popup not opening on mobile
     const volumePopup = containerElement.querySelector<VolumePopoverElement>(".volume-popup");
@@ -135,7 +155,8 @@ class CustomVideoPlayer extends VideoPlayer {
   }
 
   private async loadVideoJS () {
-    await importVideoJS();
+    // do not import sound controls related modules if there's no sound to control
+    await importVideoJS(this.hasVolumeControls ? ["extraOptions", "sound"] : ["extraOptions"]);
 
     // only do these after videojs has completely finished importing
     this.videoElement.controls = false;
