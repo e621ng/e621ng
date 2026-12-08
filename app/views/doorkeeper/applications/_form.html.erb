@@ -7,6 +7,7 @@
     "full" => "Act on the user's behalf via the API.",
     "wrapped" => "Read the user's yearly activity summary.",
   }
+  available_scopes -= DoorkeeperApplicationDecorator::STAFF_ONLY_SCOPES unless CurrentUser.user.is_staff?
   redirect_uris = application.redirect_uri.to_s.split.presence || [""]
 
   level_choices = [["Any logged-in user", 0]] +

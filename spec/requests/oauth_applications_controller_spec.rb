@@ -134,6 +134,43 @@ RSpec.describe OauthApplicationsController do
     end
   end
 
+  describe "staff-only scopes" do
+    let(:beta_member) { create(:user, oauth_applications_beta: true) }
+    let(:wrapped_params) { valid_params.deep_merge(doorkeeper_application: { scopes: %w[openid wrapped] }) }
+
+    it "rejects the wrapped scope for non-staff owners" do
+      sign_in_as(beta_member, reauthenticated: true)
+      expect do
+        post "/applications", params: wrapped_params
+      end.not_to change(Doorkeeper::Application, :count)
+      expect(response.body).to include("wrapped can only be used by staff")
+    end
+
+    it "rejects adding the wrapped scope to an existing non-staff app" do
+      app = Doorkeeper::Application.create!(name: "BetaApp", redirect_uri: "http://localhost/cb", scopes: "openid", owner: beta_member)
+      sign_in_as(beta_member, reauthenticated: true)
+      patch "/applications/#{app.id}", params: wrapped_params
+      expect(app.reload.scopes.to_a).not_to include("wrapped")
+    end
+
+    it "hides the wrapped checkbox from non-staff" do
+      sign_in_as(beta_member, reauthenticated: true)
+      get "/applications/new"
+      expect(response.body).not_to include('value="wrapped"')
+    end
+
+    it "allows staff to use the wrapped scope" do
+      sign_in_as(staff, reauthenticated: true)
+      get "/applications/new"
+      expect(response.body).to include('value="wrapped"')
+
+      expect do
+        post "/applications", params: wrapped_params
+      end.to change(Doorkeeper::Application, :count).by(1)
+      expect(Doorkeeper::Application.last.scopes.to_a).to include("wrapped")
+    end
+  end
+
   describe "CRUD" do
     before { sign_in_as(staff, reauthenticated: true) }
 
