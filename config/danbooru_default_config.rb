@@ -661,7 +661,7 @@ module Danbooru
 
     # e621 Wrapped (year-in-review). Wrapped year Y covers [boundary in Y-1, boundary in Y), UTC.
     def wrapped_period_boundary
-      { month: 12, day: 15 }
+      { month: 12, day: 8 }
     end
 
     # Allow generating a preview report for a Wrapped year that has not ended yet.
