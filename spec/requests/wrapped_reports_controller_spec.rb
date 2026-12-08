@@ -105,9 +105,10 @@ RSpec.describe WrappedReportsController do
   end
 
   describe "OAuth scopes" do
+    # Only staff-owned applications may carry the `wrapped` scope.
     let(:oauth_app) do
       Doorkeeper::Application.create!(name: "wrapped", redirect_uri: "http://localhost/cb", scopes: "openid profile wrapped full",
-                                      confidential: true, owner: create(:user))
+                                      confidential: true, owner: create(:staff_user))
     end
 
     def bearer(scopes)
