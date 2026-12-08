@@ -29,6 +29,21 @@ RSpec.shared_examples "tag_relationship sortable list" do |factory_name, index_p
     expect(item.at_css(".trl-actions .tag-relationship[data-relationship-id='#{listed.id}']")).not_to be_nil
   end
 
+  it "leaves the votes empty for a request without a forum post" do
+    get send(index_path)
+    route_key = listed.model_name.singular_route_key.dasherize
+    expect(listed.forum_post).to be_nil
+    expect(response.parsed_body.at_css("li##{route_key}-#{listed.id} .trl-votes").text.strip).to be_empty
+  end
+
+  it "shows the vote counters of a request's forum post" do
+    forum_post = create(:forum_post)
+    listed.update_columns(forum_post_id: forum_post.id)
+    get send(index_path)
+    route_key = listed.model_name.singular_route_key.dasherize
+    expect(response.parsed_body.at_css("li##{route_key}-#{listed.id} .trl-votes #forum-post-vote-overview-for-#{forum_post.id}")).not_to be_nil
+  end
+
   it "marks the status column as sorted by default" do
     get send(index_path)
     expect(sorted(:status)).to eq("ascending")

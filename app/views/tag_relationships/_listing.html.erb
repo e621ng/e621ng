@@ -50,7 +50,11 @@
         <div class="trl-status" id="<%= route_key %>-status-for-<%= tag_relation.id %>"><%= tag_relation.status %></div>
         <%# On a card, the votes and the links share the last line, or the links move below when both do not fit %>
         <div class="trl-footer">
-          <div class="trl-votes"><%= render "forum_post_votes/listing_overview", forum_post: tag_relation.forum_post %></div>
+          <div class="trl-votes">
+            <% if (forum_post = tag_relation.forum_post).present? %>
+              <%= render "forum_post_votes/overview", votes: forum_post.votes, forum_post: forum_post %>
+            <% end %>
+          </div>
           <div class="trl-actions index-list-actions"><%= render "tag_relationships/command_buttons", tag_relation: tag_relation, with_show_link: true %></div>
         </div>
       </li>

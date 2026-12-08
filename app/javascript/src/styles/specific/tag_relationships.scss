@@ -1,4 +1,3 @@
-@use "colors/theme";
 @use "base/breakpoints";
 
 // The tag alias and implication columns of the index list (common/index_list.scss).
@@ -32,9 +31,6 @@
 
   .trl-id { grid-area: id; }
   .trl-votes { grid-area: votes; }
-
-  // A request without a forum post has nothing to vote on: its counters are zeros, muted and uncoloured.
-  .forum-post-votes-none { color: theme.color("text-muted"); }
   .trl-from { grid-area: from; min-width: 0; }
   .trl-to { grid-area: to; min-width: 0; }
   .trl-creator { grid-area: creator; }
