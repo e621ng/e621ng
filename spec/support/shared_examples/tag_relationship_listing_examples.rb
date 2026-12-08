@@ -44,9 +44,11 @@ RSpec.shared_examples "tag_relationship sortable list" do |factory_name, index_p
     expect(response.parsed_body.at_css("li##{route_key}-#{listed.id} .trl-votes #forum-post-vote-overview-for-#{forum_post.id}")).not_to be_nil
   end
 
-  it "marks the status column as sorted by default" do
+  it "marks the status column as sorted by default, without a direction as it has no reverse" do
     get send(index_path)
-    expect(sorted(:status)).to eq("ascending")
+    expect(sort_link(:status)["aria-current"]).to eq("true")
+    expect(sort_link(:status)["aria-label"]).to eq("Status, sorted")
+    expect(sort_link(:status).at_css(".sort-mark").text).to be_empty
     expect(sort_link_order(:status)).to eq("status")
     expect(sorted(:from)).to be_nil
     expect(sort_link_order(:from)).to eq("name")

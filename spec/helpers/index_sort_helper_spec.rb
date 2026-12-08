@@ -79,6 +79,27 @@ RSpec.describe IndexSortHelper do
       with_query("search" => { "order" => "status" })
       expect(link_order(:status, "status")).to eq("status")
     end
+
+    def link(column, current)
+      allow(helper).to receive(:url_for).and_return("/index")
+      Nokogiri::HTML5.fragment(helper.index_sort_link(sorts_with_single, column, "Label", "classes", current: current)).at_css("a")
+    end
+
+    it "marks the sorted column with its direction" do
+      with_query("search" => { "order" => "id_desc" })
+      sorted = link(:id, "id_desc")
+      expect(sorted["aria-current"]).to eq("true")
+      expect(sorted["aria-label"]).to eq("Label, sorted descending")
+      expect(sorted.at_css(".sort-mark").text).to eq("▼")
+    end
+
+    it "marks a sorted column with a single order without a direction" do
+      with_query("search" => { "order" => "status" })
+      sorted = link(:status, "status")
+      expect(sorted["aria-current"]).to eq("true")
+      expect(sorted["aria-label"]).to eq("Label, sorted")
+      expect(sorted.at_css(".sort-mark").text).to be_empty
+    end
   end
 
   describe "#index_list_header" do

@@ -7,7 +7,8 @@
 #   { id: { "id_desc" => "descending", "id_asc" => "ascending" }, name: { "name" => "ascending", "name_desc" => "descending" } }
 #
 # The first value of a column is what a click on it applies while the list is sorted by another column;
-# a click on the sorted column switches to its other value. A column may also have a single value.
+# a click on the sorted column switches to its other value. A column may also have a single value, for an
+# order with no reverse (such as a workflow order); it is marked as sorted, but without a direction.
 module IndexSortHelper
   # A link to the index sorted by the given column, keeping the other search params and dropping the page.
   # `current` is the order the index is sorted by, from current_index_order.
@@ -22,8 +23,10 @@ module IndexSortHelper
     search = query["search"].is_a?(Hash) ? query["search"] : {}
     url = url_for(params: query.merge("search" => search.merge("order" => next_order)))
 
-    mark = { "ascending" => "▲", "descending" => "▼" }[direction]
-    aria = direction ? { current: "true", label: "#{label}, sorted #{direction}" } : {}
+    # A column with a single order has no direction to show.
+    shown_direction = direction if column_sorts.size > 1
+    mark = { "ascending" => "▲", "descending" => "▼" }[shown_direction]
+    aria = direction ? { current: "true", label: ["#{label}, sorted", shown_direction].compact.join(" ") } : {}
     link_to(url, class: ["index-sort-link", classes], aria: aria) do
       safe_join([tag.span(label, class: "sort-label"), tag.span(mark, class: "sort-mark", aria: { hidden: true })])
     end

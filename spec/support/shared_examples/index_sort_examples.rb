@@ -33,6 +33,7 @@ RSpec.shared_context "with index sort links" do |column_prefix|
   end
 
   # The direction the list is sorted by this column, or nil when it is sorted by another one.
+  # A column with a single order has no direction, so check its aria-current instead.
   def sorted(column)
     link = sort_link(column)
     return nil unless link["aria-current"] == "true"
