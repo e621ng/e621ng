@@ -5,6 +5,7 @@
 # token (as well as `full` tokens and normal logins).
 class WrappedReportsController < ApplicationController
   RETRY_AFTER = 3
+  FAILED_COOLDOWN = 10.minutes
 
   allow_oauth_scopes :wrapped, only: %i[show]
 
@@ -21,10 +22,15 @@ class WrappedReportsController < ApplicationController
     report = WrappedReport.create_or_find_by!(user_id: CurrentUser.id, year: year)
     return render(json: report.data, status: 200) if report.fresh?
 
-    failed = report.failed?
+    # Polling must not rerun an expensive failed build back to back.
+    if report.failed? && report.updated_at > FAILED_COOLDOWN.ago
+      retry_after = (report.updated_at + FAILED_COOLDOWN - Time.current).ceil
+      response.headers["Retry-After"] = retry_after.to_s
+      return render_status(500, "failed", retry_after: retry_after)
+    end
+
     report.update_columns(status: "pending", updated_at: Time.current) unless report.pending?
     WrappedReportJob.perform_async(CurrentUser.id, year)
-    return render_status(500, "failed") if failed
 
     response.headers["Retry-After"] = RETRY_AFTER.to_s
     render_status(202, "pending", retry_after: RETRY_AFTER)

@@ -50,12 +50,24 @@ RSpec.describe WrappedReportsController do
       expect(response).to have_http_status(:accepted)
     end
 
-    it "returns 500 and re-enqueues when the last job failed" do
-      WrappedReport.create!(user: user, year: 2025, status: "failed")
+    it "returns 500 without re-enqueueing while a failure is cooling down" do
+      report = WrappedReport.create!(user: user, year: 2025, status: "failed")
+      report.update_columns(updated_at: 4.minutes.ago)
       get_report(2025)
       expect(response).to have_http_status(:internal_server_error)
-      expect(response.parsed_body).to eq("status" => "failed")
+      expect(response.headers["Retry-After"]).to eq("360")
+      expect(response.parsed_body).to eq("status" => "failed", "retry_after" => 360)
+      expect(WrappedReportJob).not_to have_enqueued_sidekiq_job(user.id, 2025)
+      expect(report.reload).to be_failed
+    end
+
+    it "re-enqueues a failed report once the cooldown has passed" do
+      report = WrappedReport.create!(user: user, year: 2025, status: "failed")
+      report.update_columns(updated_at: 11.minutes.ago)
+      get_report(2025)
+      expect(response).to have_http_status(:accepted)
       expect(WrappedReportJob).to have_enqueued_sidekiq_job(user.id, 2025)
+      expect(report.reload).to be_pending
     end
 
     it "returns 404 for a year that has not ended" do

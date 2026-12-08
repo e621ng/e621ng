@@ -12,5 +12,9 @@ class WrappedReportJob < ApplicationJob
     return if report.nil? || report.fresh?
 
     report.generate!
+  rescue StandardError => e
+    # Re-raising keeps the until_executed lock for its full TTL (retry: false never unlocks),
+    # so later enqueues would be dropped. generate! has already marked the report failed.
+    DanbooruLogger.log(e)
   end
 end

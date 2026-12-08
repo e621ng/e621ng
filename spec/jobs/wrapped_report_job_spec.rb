@@ -22,10 +22,13 @@ RSpec.describe WrappedReportJob do
     expect(report.reload.data).to eq("x" => 1)
   end
 
-  it "marks the report failed when building raises" do
+  # Raising would leave the until_executed lock in place for its whole TTL.
+  it "marks the report failed and logs instead of raising when building fails" do
     report = WrappedReport.create!(user: user, year: 2025)
     allow(Wrapped::ReportBuilder).to receive(:new).and_raise(StandardError, "boom")
-    expect { described_class.new.perform(user.id, 2025) }.to raise_error(StandardError, "boom")
+    allow(DanbooruLogger).to receive(:log)
+    expect { described_class.new.perform(user.id, 2025) }.not_to raise_error
+    expect(DanbooruLogger).to have_received(:log).with(an_instance_of(StandardError))
     expect(report.reload).to be_failed
   end
 end
