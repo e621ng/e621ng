@@ -15,6 +15,7 @@ RSpec.shared_examples "tag_relationship sortable list" do |factory_name, index_p
                   sorts: TagRelationshipsHelper::TAG_RELATIONSHIP_INDEX_SORTS,
                   filter: { status: "pending" },
                   sort: { column: :id, order: "id_desc", reversed: "id_asc" },
+                  plain_option: { label: "Name", column: :from },
                   search_form_always_open: true
 
   it "renders the relationship with its ids and command buttons" do
