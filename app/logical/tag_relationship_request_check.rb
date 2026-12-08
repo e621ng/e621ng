@@ -5,8 +5,9 @@
 # and a list of related requests.
 class TagRelationshipRequestCheck
   RELATED_LIMIT = 10
-  # Alias consequent this many times smaller than the antecedent looks reversed.
-  ALIAS_REVERSED_RATIO = 10
+  # Consequent this many times smaller than the antecedent looks reversed.
+  # Implications get the same margin: an under-tagged general tag is a common reason to request one.
+  REVERSED_RATIO = 10
   REVERSED_MIN_POSTS = 10
   DUPLICATE_STATUSES = %w[active processing queued pending].freeze
 
@@ -158,13 +159,12 @@ class TagRelationshipRequestCheck
     con = consequent_tag.post_count
     return if ant < REVERSED_MIN_POSTS || con == 0
 
-    reversed = alias? ? con * ALIAS_REVERSED_RATIO < ant : con < ant
-    return unless reversed
+    return unless con * REVERSED_RATIO < ant
 
     message = if alias?
                 "#{antecedent_name} has #{ant.to_fs(:delimited)} posts, but #{consequent_name} only has #{con.to_fs(:delimited)}. An alias moves posts from the first tag to the second. Did you mean the other way around?"
               else
-                "#{consequent_name} has fewer posts than #{antecedent_name} (#{con.to_fs(:delimited)} vs #{ant.to_fs(:delimited)}). Implications go from the more specific tag to the more general one. Did you mean the other way around?"
+                "#{consequent_name} has far fewer posts than #{antecedent_name} (#{con.to_fs(:delimited)} vs #{ant.to_fs(:delimited)}). Implications go from the more specific tag to the more general one. If #{consequent_name} is the more general tag and just under-tagged, this is fine. Otherwise, did you mean the other way around?"
               end
     warn(message, action("Swap the tags", consequent_name, antecedent_name))
   end
@@ -206,8 +206,19 @@ class TagRelationshipRequestCheck
       "Tag implication can not create a circular relation with another tag implication" => "#{consequent_name} already implies #{antecedent_name}, so this would create a loop",
       "Antecedent tag must not be aliased to another tag" => "#{antecedent_name} is aliased to another tag and cannot be implicated",
       "Consequent tag must not be aliased to another tag" => "#{consequent_name} is aliased to another tag and cannot be implicated",
-      "A tag alias for #{consequent_name} already exists" => "#{consequent_name} is itself aliased to another tag, and aliases cannot be chained",
+      "A tag alias for #{consequent_name} already exists" => existing_consequent_alias_message,
     }
+  end
+
+  def existing_consequent_alias_message
+    target = active_alias_for(consequent_name)&.consequent_name
+    if target == antecedent_name
+      "#{consequent_name} is already aliased to #{antecedent_name}, so this alias would go the opposite way"
+    elsif target
+      "#{consequent_name} is itself aliased to #{target}, and aliases cannot be chained"
+    else
+      "#{consequent_name} is itself aliased to another tag, and aliases cannot be chained"
+    end
   end
 
   # Tag name errors already quote the name; the attribute prefix would only add jargon

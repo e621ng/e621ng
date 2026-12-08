@@ -72,6 +72,20 @@ RSpec.describe TagRelationshipRequestCheck do
       expect(result[:related]).to include(include(id: old.id, note: "Previously requested"))
     end
 
+    it "explains an alias that already exists in the opposite direction" do
+      create(:active_tag_alias, antecedent_name: "chk_kitty", consequent_name: "chk_domestic_cat")
+      result = check(TagAlias, "chk_domestic_cat", "chk_kitty")
+
+      expect(result[:errors]).to include("chk_kitty is already aliased to chk_domestic_cat, so this alias would go the opposite way")
+    end
+
+    it "names the target when the alias consequent is itself aliased" do
+      create(:active_tag_alias, antecedent_name: "chk_kitty", consequent_name: "chk_domestic_cat")
+      result = check(TagAlias, "chk_kitten", "chk_kitty")
+
+      expect(result[:errors]).to include("chk_kitty is itself aliased to chk_domestic_cat, and aliases cannot be chained")
+    end
+
     it "explains circular implications in plain words" do
       create(:active_tag_implication, antecedent_name: "chk_fox", consequent_name: "chk_canine")
       result = check(TagImplication, "chk_canine", "chk_fox")
@@ -99,12 +113,19 @@ RSpec.describe TagRelationshipRequestCheck do
       expect(warning_messages(result)).to include(match(/chk_renamed has no posts/))
     end
 
-    it "suggests swapping an implication whose consequent has fewer posts" do
-      create(:tag, name: "chk_general", post_count: 100)
+    it "suggests swapping an implication whose consequent has far fewer posts" do
+      create(:tag, name: "chk_general", post_count: 500)
       create(:tag, name: "chk_specific", post_count: 20)
       result = check(TagImplication, "chk_general", "chk_specific")
 
-      expect(warning_messages(result)).to include(match(/Did you mean the other way around/))
+      expect(warning_messages(result)).to include(match(/did you mean the other way around/))
+    end
+
+    it "does not suggest swapping an implication to a somewhat under-tagged general tag" do
+      create(:tag, name: "chk_domestic_cat", post_count: 100)
+      create(:tag, name: "chk_felid", post_count: 20)
+
+      expect(check(TagImplication, "chk_domestic_cat", "chk_felid")[:warnings]).to be_empty
     end
 
     it "does not warn about a well-formed implication" do
