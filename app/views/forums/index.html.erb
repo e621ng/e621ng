@@ -36,6 +36,8 @@
 
 <%= render "forum_topics/secondary_links" %>
 
-<% content_for(:page_title) do %>
-  Forum
+<% content_for(:page_title, "Forum") %>
+
+<% content_for(:html_header) do %>
+  <%= tag.link(rel: "canonical", href: canonical_url_for(forums_path)) %>
 <% end %>

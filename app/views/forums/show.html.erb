@@ -34,6 +34,19 @@
 
 <%= render "forum_topics/secondary_links" %>
 
-<% content_for(:page_title) do %>
-  Forum - <%= @category.name %>
+<% content_for(:page_title, "#{@category.name}#{seo_page_suffix(@forum_topics)} - Forum") %>
+
+<% render(partial: "static/embed", locals: {
+  record: @category,
+  name: "#{@category.name} - Forum",
+  description: format_plaintext(@category.description).presence || "Forum topics in #{@category.name}.",
+  url: forum_url(@category, host: Danbooru.config.hostname, protocol: "https"),
+  canonical: paginated_canonical_url(forum_path(@category), @forum_topics) || false,
+}) %>
+
+<% content_for(:html_header) do %>
+  <%= breadcrumb_json_ld([
+    ["Forum", canonical_url_for(forums_path)],
+    [@category.name, canonical_url_for(forum_path(@category))],
+  ]) %>
 <% end %>

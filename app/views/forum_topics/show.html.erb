@@ -36,11 +36,22 @@
 
 <%= render "secondary_links" %>
 
-<% content_for(:page_title) do %>
-  Forum - <%= @forum_topic.title %>
-<% end %>
+<% content_for(:page_title, "#{@forum_topic.title}#{seo_page_suffix(@forum_posts)} - Forum") %>
 
-<% render(partial: "static/embed", locals: { record: @forum_topic, name: @forum_topic.title, description: format_plaintext(@description_post&.body) }) %>
+<% render(partial: "static/embed", locals: {
+  record: @forum_topic,
+  name: @forum_topic.title,
+  description: forum_page_description(@forum_posts),
+  canonical: paginated_canonical_url(forum_topic_path(@forum_topic), @forum_posts) || false,
+}) %>
+
+<% content_for(:html_header) do %>
+  <%= breadcrumb_json_ld([
+    ["Forum", canonical_url_for(forums_path)],
+    @forum_topic.category && [@forum_topic.category.name, canonical_url_for(forum_path(@forum_topic.category))],
+    [@forum_topic.title, canonical_url_for(forum_topic_path(@forum_topic))],
+  ].compact) %>
+<% end %>
 
 <% content_for(:html_header) do %>
   <%= javascript_tag nonce: true do -%>

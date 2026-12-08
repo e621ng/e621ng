@@ -178,6 +178,80 @@ RSpec.describe ForumTopicsController do
       end
     end
 
+    describe "search engine tags" do
+      let(:primary) { "https://#{Danbooru.config.primary_value(:hostname)}" }
+
+      def head_tag(selector, attribute)
+        response.parsed_body.at_css(selector)&.[](attribute)
+      end
+
+      def breadcrumbs
+        node = response.parsed_body.css('script[type="application/ld+json"]').find { |n| n.text.include?("BreadcrumbList") }
+        JSON.parse(node.text)["itemListElement"].map { |item| [item["name"], item["item"]] }
+      end
+
+      it "puts the topic title first" do
+        sign_in_as user
+        get forum_topic_path(forum_topic)
+        expect(response.parsed_body.at_css("title").text).to eq("my forum topic - Forum - #{Danbooru.config.app_name}")
+      end
+
+      it "links the forum, category and topic as breadcrumbs" do
+        sign_in_as user
+        get forum_topic_path(forum_topic)
+        expect(breadcrumbs).to eq([
+          ["Forum", "#{primary}/forums"],
+          [forum_topic.category.name, "#{primary}/forums/#{forum_topic.category_id}"],
+          ["my forum topic", "#{primary}/forum_topics/#{forum_topic.id}"],
+        ])
+      end
+
+      it "skips a leading quote in the description" do
+        forum_topic.original_post.update_columns(body: "[quote]someone else[/quote]\nmy own words")
+        sign_in_as user
+        get forum_topic_path(forum_topic)
+        expect(head_tag('meta[name="description"]', "content")).to eq("my own words")
+      end
+
+      context "with several pages" do
+        let!(:replies) { Array.new(3) { |i| create(:forum_post, topic_id: forum_topic.id, body: "reply #{i}") } }
+
+        before { allow(Danbooru.config.custom_configuration).to receive(:records_per_page).and_return(2) }
+
+        it "uses the first page without a page number" do
+          sign_in_as user
+          get forum_topic_path(forum_topic)
+          expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forum_topics/#{forum_topic.id}")
+        end
+
+        it "gives later pages their own title, description and canonical" do
+          sign_in_as user
+          get forum_topic_path(forum_topic, page: 2)
+          expect(response.parsed_body.at_css("title").text).to start_with("my forum topic - Page 2 - Forum")
+          expect(head_tag('meta[name="description"]', "content")).to eq("reply 1")
+          expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forum_topics/#{forum_topic.id}?page=2")
+        end
+
+        it "has no canonical on sequential pages" do
+          sign_in_as user
+          get forum_topic_path(forum_topic, page: "b#{replies.last.id}")
+          expect(response).to have_http_status(:success)
+          expect(head_tag('link[rel="canonical"]', "href")).to be_nil
+        end
+      end
+
+      context "on e926" do
+        include_context "with e926 site profile"
+
+        it "points the canonical at the primary site but keeps og:url local" do
+          sign_in_as user
+          get forum_topic_path(forum_topic), headers: { "X-E6-Site" => "e926" }
+          expect(head_tag('link[rel="canonical"]', "href")).to eq("#{primary}/forum_topics/#{forum_topic.id}")
+          expect(head_tag('meta[property="og:url"]', "content")).to eq("https://e926.net/forum_topics/#{forum_topic.id}")
+        end
+      end
+    end
+
     describe "meta description" do
       def description
         response.parsed_body.at_css('meta[name="description"]')["content"]
