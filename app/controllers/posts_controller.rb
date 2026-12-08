@@ -53,7 +53,7 @@ class PostsController < ApplicationController
         format.json do
           pick_json_format(@post_set.api_posts, mode: params[:mode])
         end
-        format.atom
+        format.atom { @post_set.fill_tag_types(@posts) }
       end
     end
   end
