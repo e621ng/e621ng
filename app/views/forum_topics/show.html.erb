@@ -40,7 +40,7 @@
   Forum - <%= @forum_topic.title %>
 <% end %>
 
-<% render(partial: "static/embed", locals: { record: @forum_topic, name: @forum_topic.title, description: format_plaintext(@forum_topic.original_post.body) }) %>
+<% render(partial: "static/embed", locals: { record: @forum_topic, name: @forum_topic.title, description: format_plaintext(@description_post&.body) }) %>
 
 <% content_for(:html_header) do %>
   <%= javascript_tag nonce: true do -%>
