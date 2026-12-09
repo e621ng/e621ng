@@ -112,15 +112,17 @@ class ApplicationRecord < ActiveRecord::Base
 
       # Full-text search on column, falling back to a substring match when
       # Postgres rejects the query for having no lexemes (stopwords like
-      # "myself", or only punctuation/emoji), since that would never match
-      def tsquery_matches(column, value, mode: :plain)
+      # "myself", or only punctuation/emoji), since that would never match.
+      # vector_column: a stored to_tsvector('english', column), matched instead of parsing column per row
+      def tsquery_matches(column, value, mode: :plain, vector_column: nil)
         return none if value.blank?
 
         function = TSQUERY_FUNCTIONS.fetch(mode)
         if tsquery_rejected?(value, mode: mode)
           where("lower(#{column}) LIKE :value ESCAPE E'\\\\'", value: "*#{value}*".downcase.to_escaped_for_sql_like)
         else
-          where("to_tsvector('english', #{column}) @@ #{function}('english', :value)", value: value)
+          vector = vector_column || "to_tsvector('english', #{column})"
+          where("#{vector} @@ #{function}('english', :value)", value: value)
         end
       end
 

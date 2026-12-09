@@ -121,7 +121,7 @@ class Comment < ApplicationRecord
         subquery = Comment
                    .unscoped
                    .select(:id)
-                   .tsquery_matches("body", search_term, mode: params[:advanced_search] ? :websearch : :plain)
+                   .tsquery_matches("body", search_term, mode: params[:advanced_search] ? :websearch : :plain, vector_column: "comments.body_tsv")
 
         # Search by creator, if specified
         Comment.with_resolved_user_ids(:creator, params) do |user_ids|

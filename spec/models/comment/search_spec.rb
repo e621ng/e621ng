@@ -60,13 +60,19 @@ RSpec.describe Comment do
 
     it "runs the full-text query once, not again for the records and count" do
       queries = []
-      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("to_tsvector") }
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("@@") }
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
         result = Comment.search(body_matches: "alpha").paginate(1, search_count: { body_matches: "alpha" })
         result.to_a
         result.total_count
       end
       expect(queries.size).to eq(1)
+    end
+
+    it "matches the stored body_tsv instead of re-parsing the body" do
+      Comment.where(id: comment_alpha.id).update_all("body_tsv = to_tsvector('english', 'stored only')")
+      expect(Comment.search(body_matches: "stored")).to contain_exactly(comment_alpha)
+      expect(Comment.search(body_matches: "alpha")).not_to include(comment_alpha)
     end
   end
 
