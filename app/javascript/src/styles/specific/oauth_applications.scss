@@ -363,6 +363,9 @@ body.c-oauth-authorizations.a-new {
     align-items: flex-start;
     padding-top: 4rem;
     padding-bottom: 4rem;
+
+    // Irrelevant here, and breaks layout
+    #news { display: none !important; }
   }
 
   .auth-flow-wrapper.oauth-consent {
