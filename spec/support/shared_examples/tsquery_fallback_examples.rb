@@ -2,7 +2,8 @@
 
 # Shared examples for full-text search params that go through
 # ApplicationRecord.tsquery_matches. Postgres rejects queries with no lexemes
-# (stopwords, punctuation, emoji), so these should fall back to a substring match.
+# (stopwords, punctuation, emoji). Stopwords fall back to a substring match on the
+# words alone; nothing is left of punctuation or emoji, so those match nothing.
 #
 # Usage:
 #
@@ -24,11 +25,17 @@ RSpec.shared_examples "tsquery fallback search" do |param, attribute, factory: n
     let!(:tsquery_match) { make_tsquery_record("made it myself >_< 😀", attribute, factory, build) }
     let!(:tsquery_miss)  { make_tsquery_record("nothing relevant here", attribute, factory, build) }
 
-    { "only stopwords" => "myself", "only punctuation" => ">_<", "only emoji" => "😀" }.each do |label, query|
+    { "only stopwords" => "myself", "stopwords with punctuation" => "myself?!" }.each do |label, query|
       it "falls back to a substring match for #{label}" do
         result = described_class.search({ param => query, **extra_params })
         expect(result).to include(tsquery_match)
         expect(result).not_to include(tsquery_miss)
+      end
+    end
+
+    { "only punctuation" => ">_<", "only emoji" => "😀", "a long stopword phrase" => "it was what we" }.each do |label, query|
+      it "matches nothing for #{label}" do
+        expect(described_class.search({ param => query, **extra_params })).not_to include(tsquery_match, tsquery_miss)
       end
     end
   end

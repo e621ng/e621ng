@@ -128,9 +128,16 @@ class CommentsController < ApplicationController
       Comment.none.paginate(params[:page], limit: params[:limit], max_count: max_count)
     end
 
-    @comments = Comment
-                .includes(:creator, :updater, post: :uploader)
-                .search(search_params)
+    begin
+      @comments = Comment
+                  .includes(:creator, :updater, post: :uploader)
+                  .search(search_params)
+    rescue ActiveRecord::QueryCanceled
+      raise unless max_count
+      # Expected for overly broad body searches; logged here instead of the exception log
+      Rails.logger.warn("Comment body search timed out: #{search_params[:body_matches].inspect}")
+      return render_expected_error(422, "Search too broad. Try a more specific search term.")
+    end
     @comments = @comments.above_threshold unless search_params[:id]
     @comments = @comments.paginate(params[:page], limit: params[:limit], search_count: search_params_for_count, max_count: max_count)
 

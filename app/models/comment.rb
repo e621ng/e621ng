@@ -118,10 +118,11 @@ class Comment < ApplicationRecord
         search_term = params[:body_matches].strip.gsub(/\s+/, " ")
 
         # Advanced search uses websearch_to_tsquery, otherwise loose word search
+        mode = params[:advanced_search] ? :websearch : :plain
         subquery = Comment
                    .unscoped
                    .select(:id)
-                   .tsquery_matches("body", search_term, mode: params[:advanced_search] ? :websearch : :plain, vector_column: "comments.body_tsv")
+                   .tsquery_matches("body", search_term, mode: mode, vector_column: "comments.body_tsv", fallback_index: false)
 
         # Search by creator, if specified
         Comment.with_resolved_user_ids(:creator, params) do |user_ids|
