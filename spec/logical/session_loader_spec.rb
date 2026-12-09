@@ -1139,10 +1139,14 @@ RSpec.describe SessionLoader do
     let(:user)    { create(:user) }
     let(:api_key) { create(:api_key, user: user) }
 
+    # Parallel processes share Redis but not DB sequences, so another process can leave this key set for the same user ID.
     before do
+      Cache.redis.del("user_login_tracking:user:#{user.id}")
       request.session[:user_id] = user.id
       request.session[:ph] = user.password_token
     end
+
+    after { Cache.redis.del("user_login_tracking:user:#{user.id}") }
 
     it "updates last_logged_in_at when stale" do
       user.update_columns(last_logged_in_at: 2.days.ago)
