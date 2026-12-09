@@ -235,20 +235,28 @@ class ApplicationRecord < ActiveRecord::Base
 
   concerning :ActiveRecordExtensions do
     class_methods do
-      def without_timeout
-        connection.execute("SET STATEMENT_TIMEOUT = 0") unless Rails.env == "test"
-        yield
-      ensure
-        connection.execute("SET STATEMENT_TIMEOUT = #{CurrentUser.user.try(:statement_timeout) || 3_000}") unless Rails.env == "test"
+      def without_timeout(&)
+        with_statement_timeout(0, &)
       end
 
-      def with_timeout(n, default_value = nil)
-        connection.execute("SET STATEMENT_TIMEOUT = #{n}") unless Rails.env == "test"
-        yield
+      def with_timeout(n, default_value = nil, &)
+        with_statement_timeout(n, &)
       rescue ::ActiveRecord::StatementInvalid
-        return default_value
+        default_value
+      end
+
+      private
+
+      # The SET is session-wide and outlives the request/job on a pooled connection,
+      # so put back whatever was there instead of a fixed value.
+      def with_statement_timeout(ms)
+        return yield if Rails.env.test?
+
+        previous = connection.select_value("SHOW statement_timeout")
+        connection.execute("SET statement_timeout = #{ms.to_i}")
+        yield
       ensure
-        connection.execute("SET STATEMENT_TIMEOUT = #{CurrentUser.user.try(:statement_timeout) || 3_000}") unless Rails.env == "test"
+        connection.execute("SET statement_timeout = #{connection.quote(previous)}") if previous
       end
     end
   end
