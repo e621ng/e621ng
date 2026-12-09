@@ -5169,13 +5169,6 @@ CREATE INDEX index_comments_on_post_id ON public.comments USING btree (post_id);
 
 
 --
--- Name: index_comments_on_to_tsvector_english_body; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_comments_on_to_tsvector_english_body ON public.comments USING gin (to_tsvector('english'::regconfig, body));
-
-
---
 -- Name: index_db_exports_on_name; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7071,6 +7064,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261209215018'),
 ('20261209185515'),
 ('20261208214450'),
 ('20261208211005'),
