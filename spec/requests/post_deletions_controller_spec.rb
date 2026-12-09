@@ -158,7 +158,8 @@ RSpec.describe PostDeletionsController do
     def select_query_count(&block)
       count = 0
       subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        count += 1 if payload[:sql].start_with?("SELECT")
+        # Skip lazy column-info lookups; they depend on which specs ran first in this process.
+        count += 1 if payload[:sql].start_with?("SELECT") && payload[:name] != "SCHEMA"
       end
       block.call
       ActiveSupport::Notifications.unsubscribe(subscriber)
