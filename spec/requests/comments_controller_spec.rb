@@ -54,6 +54,27 @@ RSpec.describe CommentsController do
       expect(response.parsed_body.pluck("id")).not_to include(comment.id)
     end
 
+    describe "body_matches page cap" do
+      before { stub_const("Comment::BODY_SEARCH_WINDOW", 4) }
+
+      it "allows pages within the search window" do
+        get comments_path(format: :json, limit: 2, page: 2, search: { body_matches: "uniqueterm" })
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "returns 410 for pages beyond the search window without running the search" do
+        allow(Comment).to receive(:search).and_call_original
+        get comments_path(format: :json, limit: 2, page: 3, search: { body_matches: "uniqueterm" })
+        expect(response).to have_http_status(:gone)
+        expect(Comment).not_to have_received(:search)
+      end
+
+      it "does not cap pages for wildcard body searches" do
+        get comments_path(format: :json, limit: 2, page: 3, search: { body_matches: "unique*" })
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
     describe "is_hidden search param" do
       it "returns 403 for anonymous — param is not permitted" do
         get comments_path(format: :json, search: { is_hidden: "true" })

@@ -2,6 +2,8 @@
 
 class Comment < ApplicationRecord
   RECENT_COUNT = 6
+  # Body searches only consider the newest this many matches
+  BODY_SEARCH_WINDOW = 1_000
   include UserWarnable
   simple_versioning
   belongs_to_creator
@@ -100,13 +102,17 @@ class Comment < ApplicationRecord
     # ======= Search Methods ======= #
     # ============================== #
 
+    def body_search_windowed?(params)
+      params[:body_matches].present? && params[:body_matches].exclude?("*")
+    end
+
     def search(params)
       q = super.includes(:creator).includes(:updater).includes(:post)
       q = q.accessible(CurrentUser.user, bypass_user_settings: params[:id].present?)
       creator_filter_applied = false
 
-      # Body search subquery: prevent timeouts on broad searches
-      if params[:body_matches].present? && params[:body_matches].exclude?("*")
+      # Body search: resolve the newest matching IDs once, so the page and count queries don't repeat the full-text scan
+      if body_search_windowed?(params)
         search_term = params[:body_matches].strip.gsub(/\s+/, " ")
 
         # Advanced search uses websearch_to_tsquery, otherwise loose word search
@@ -121,9 +127,8 @@ class Comment < ApplicationRecord
           creator_filter_applied = true if user_ids.present?
         end
 
-        subquery = subquery.order(created_at: :desc).limit(10_000)
-
-        q = q.where("comments.id IN (#{subquery.to_sql})")
+        ids = subquery.order(created_at: :desc).limit(BODY_SEARCH_WINDOW).pluck(:id)
+        q = ids.empty? ? q.none : q.where("comments.id IN (?)", ids)
       else
         q = q.attribute_matches(:body, params[:body_matches])
       end
