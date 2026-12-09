@@ -69,6 +69,23 @@ RSpec.describe Ban do
         ban = build(:ban, user: subject_user, banner: moderator, duration: -1)
         expect(ban).to be_valid
       end
+
+      it "is valid at the maximum duration" do
+        ban = build(:ban, user: subject_user, banner: moderator, duration: Ban::MAX_DURATION_DAYS)
+        expect(ban).to be_valid
+      end
+
+      it "is invalid above the maximum duration" do
+        ban = build(:ban, user: subject_user, banner: moderator, duration: Ban::MAX_DURATION_DAYS + 1)
+        expect(ban).not_to be_valid
+        expect(ban.errors[:duration]).to be_present
+      end
+
+      it "is invalid on update when the new duration exceeds the maximum" do
+        ban = create(:ban, user: subject_user, banner: moderator, duration: 7)
+        expect(ban.update(duration: 10**12)).to be(false)
+        expect(ban.reload.expires_at).to be_within(1.minute).of(7.days.from_now)
+      end
     end
 
     # -------------------------------------------------------------------------
