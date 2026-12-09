@@ -13,6 +13,8 @@ class Ban < ApplicationRecord
     "tag_warden" => "tag warden",
   }.freeze
 
+  MAX_DURATION_DAYS = 36_500
+
   after_create :create_feedback
   after_create :update_user_on_create
   after_create :revoke_oauth_credentials
@@ -28,6 +30,7 @@ class Ban < ApplicationRecord
   belongs_to :banner, :class_name => "User"
   validate :user_is_inferior
   validates :user_id, :reason, :duration, presence: true
+  validates :duration, numericality: { less_than_or_equal_to: MAX_DURATION_DAYS }, allow_nil: true
   before_validation :initialize_banner_id, :on => :create
 
   scope :unexpired, -> { where("bans.expires_at > ? OR bans.expires_at IS NULL", Time.now) }
@@ -124,9 +127,11 @@ class Ban < ApplicationRecord
 
   def duration=(dur)
     dur = dur.to_i
+    # Any negative value means permanent; store it as -1
+    dur = -1 if dur < 0
     if dur < 0
       self.expires_at = nil
-    else
+    elsif dur <= MAX_DURATION_DAYS # larger values fail validation; avoid timestamp overflow
       self.expires_at = dur.days.from_now
     end
     @duration = dur if dur != 0

@@ -34,6 +34,20 @@ RSpec.describe Ban do
         expect(b.expires_at).to be_nil
       end
 
+      it "normalizes any negative duration to -1" do
+        b = Ban.new
+        b.duration = -73_558_515_482
+        expect(b.duration).to eq(-1)
+        expect(b.expires_at).to be_nil
+      end
+
+      it "does not set expires_at when the duration exceeds the maximum" do
+        b = Ban.new
+        b.duration = 10**12
+        expect(b.duration).to eq(10**12)
+        expect(b.expires_at).to be_nil
+      end
+
       it "does not set @duration when the value is 0" do
         b = Ban.new
         b.duration = 0

@@ -43,6 +43,7 @@
         name="ban[duration]"
         id="ban_duration_custom_input"
         placeholder="Days"
+        max="<%= Ban::MAX_DURATION_DAYS %>"
         value="<%= ban.duration %>"
         class="<%= "hidden" unless is_custom %>"
       />
