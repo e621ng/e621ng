@@ -42,6 +42,32 @@ RSpec.describe Comment do
       result = Comment.search({})
       expect(result).to include(comment_alpha, comment_beta)
     end
+
+    it "only considers the newest BODY_SEARCH_WINDOW matches" do
+      stub_const("Comment::BODY_SEARCH_WINDOW", 2)
+      oldest = make_comment(body: "windowed term", created_at: 3.days.ago)
+      middle = make_comment(body: "windowed term", created_at: 2.days.ago)
+      newest = make_comment(body: "windowed term", created_at: 1.day.ago)
+
+      result = Comment.search(body_matches: "windowed")
+      expect(result).to contain_exactly(middle, newest)
+      expect(result).not_to include(oldest)
+    end
+
+    it "returns nothing when no comment matches" do
+      expect(Comment.search(body_matches: "nonexistentterm")).to be_empty
+    end
+
+    it "runs the full-text query once, not again for the records and count" do
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("to_tsvector") }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        result = Comment.search(body_matches: "alpha").paginate(1, search_count: { body_matches: "alpha" })
+        result.to_a
+        result.total_count
+      end
+      expect(queries.size).to eq(1)
+    end
   end
 
   # -------------------------------------------------------------------------

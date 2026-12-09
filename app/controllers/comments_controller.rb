@@ -121,11 +121,18 @@ class CommentsController < ApplicationController
       truthy: %i[is_sticky],
     )
 
+    # Body searches only cover a fixed window of matches, so don't number pages beyond it.
+    # Validate the page first, since the search itself runs the full-text query.
+    if Comment.body_search_windowed?(search_params)
+      max_count = Comment::BODY_SEARCH_WINDOW
+      Comment.none.paginate(params[:page], limit: params[:limit], max_count: max_count)
+    end
+
     @comments = Comment
                 .includes(:creator, :updater, post: :uploader)
                 .search(search_params)
     @comments = @comments.above_threshold unless search_params[:id]
-    @comments = @comments.paginate(params[:page], limit: params[:limit], search_count: search_params_for_count)
+    @comments = @comments.paginate(params[:page], limit: params[:limit], search_count: search_params_for_count, max_count: max_count)
 
     Comment.preload_vote_by!(@comments, CurrentUser.id) unless CurrentUser.user&.is_logged_out?
     Post.preload_stats!(@comments.map(&:post))
