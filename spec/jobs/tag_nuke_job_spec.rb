@@ -224,6 +224,32 @@ RSpec.describe TagNukeJob do
     end
   end
 
+  describe "walking the snapshot" do
+    let(:job) { described_class.new }
+    let!(:tagged_posts) { create_list(:post, 3, tag_string: "#{tag_name} extra_tag") }
+    let(:snapshot) { tagged_posts.to_set(&:id) }
+
+    it "runs the tag match once for the straggler sweep, not once per batch" do
+      stub_const("TagNukeJob::BATCH_SIZE", 1)
+      allow(Post).to receive(:sql_raw_tag_match).and_call_original
+      job.migrate_posts(tag_name, snapshot)
+      expect(Post).to have_received(:sql_raw_tag_match).once
+      expect(tagged_posts.map { |p| p.reload.tag_array }).to all(satisfy { |tags| tags.exclude?(tag_name) })
+    end
+
+    it "skips snapshot posts that no longer carry the tag" do
+      untagged = create(:post, tag_string: "extra_tag")
+      expect(job.remove_tag_from(tag_name, [untagged.id, tagged_posts.first.id], [])).to eq([tagged_posts.first.id])
+    end
+
+    it "does not reattempt a failed snapshot post in the straggler sweep" do
+      tagged_posts.first.update_columns(rating: "x")
+      failures = []
+      job.migrate_posts(tag_name, snapshot, [], failures)
+      expect(failures.size).to eq(1)
+    end
+  end
+
   describe "#create_undo_information" do
     let(:job) { described_class.new }
     let!(:tagged_post) { create(:post, tag_string: tag_name) }
