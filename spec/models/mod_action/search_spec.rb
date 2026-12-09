@@ -69,6 +69,16 @@ RSpec.describe ModAction do
       end
     end
 
+    describe "JSONB integer field holding a value outside int4 range" do
+      it "does not overflow and still matches range searches" do
+        huge = make_action(:user_ban, { user_id: 1, duration: -73_558_515_482, reason: "spam" })
+        normal = make_action(:user_ban, { user_id: 1, duration: 4, reason: "spam" })
+
+        expect(ModAction.search(action: "user_ban", "duration" => "4").to_a).to eq([normal])
+        expect(ModAction.search(action: "user_ban", "duration" => "<0").to_a).to eq([huge])
+      end
+    end
+
     # -------------------------------------------------------------------------
     # JSONB string field — exact (full-text search)
     # -------------------------------------------------------------------------
