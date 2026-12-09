@@ -4,6 +4,8 @@ class Comment < ApplicationRecord
   RECENT_COUNT = 6
   # Body searches only consider the newest this many matches
   BODY_SEARCH_WINDOW = 1_000
+  # Maintained by a database trigger, and only read by full-text search
+  self.ignored_columns += %w[body_tsv]
   include UserWarnable
   simple_versioning
   belongs_to_creator
