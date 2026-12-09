@@ -224,6 +224,54 @@ RSpec.describe TagNukeJob do
     end
   end
 
+  describe "walking the snapshot" do
+    let(:job) { described_class.new }
+    let!(:tagged_posts) { create_list(:post, 3, tag_string: "#{tag_name} extra_tag") }
+    let(:snapshot) { tagged_posts.to_set(&:id) }
+
+    def sql_matching(pattern, &)
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].match?(pattern) }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
+      queries
+    end
+
+    it "runs the tag match once for the straggler sweep, not once per batch" do
+      stub_const("TagNukeJob::BATCH_SIZE", 1)
+      queries = sql_matching(/string_to_array/) { job.migrate_posts(tag_name, snapshot) }
+      expect(queries.size).to eq(1)
+      expect(tagged_posts.map { |p| p.reload.tag_array }).to all(satisfy { |tags| tags.exclude?(tag_name) })
+    end
+
+    it "skips snapshot posts that no longer carry the tag without locking them" do
+      untagged = create(:post, tag_string: "extra_tag")
+      migrated = nil
+      locks = sql_matching(/FROM "posts" .* FOR UPDATE/) { migrated = job.remove_tag_from(tag_name, [untagged.id, tagged_posts.first.id], []) }
+      expect(migrated).to eq([tagged_posts.first.id])
+      expect(locks.size).to eq(1)
+    end
+
+    it "skips a post that lost the tag between loading and locking" do
+      post = tagged_posts.first
+      stale = Post.find(post.id)
+      post.update_columns(tag_string: "extra_tag")
+      relation = Post.where(id: post.id)
+      allow(relation).to receive(:order).and_return([stale])
+      allow(Post).to receive(:where).and_call_original
+      allow(Post).to receive(:where).with(id: [post.id]).and_return(relation)
+
+      expect(job.remove_tag_from(tag_name, [post.id], [])).to be_empty
+      expect(post.reload.tag_string).to eq("extra_tag")
+    end
+
+    it "does not reattempt a failed snapshot post in the straggler sweep" do
+      tagged_posts.first.update_columns(rating: "x")
+      failures = []
+      job.migrate_posts(tag_name, snapshot, [], failures)
+      expect(failures.size).to eq(1)
+    end
+  end
+
   describe "#create_undo_information" do
     let(:job) { described_class.new }
     let!(:tagged_post) { create(:post, tag_string: tag_name) }
