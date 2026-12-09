@@ -58,6 +58,8 @@ class TagNukeJob < ApplicationJob
   def remove_tag_from(tag_name, post_ids, failures, migrated = [])
     post_ids.sort.each_slice(BATCH_SIZE) do |slice|
       Post.where(id: slice).order(:id).each do |post|
+        # Retries and earlier nukes' undo rows put many untagged posts in the snapshot; don't lock those.
+        next unless post.tag_array.include?(tag_name)
         changed = post.with_lock do
           # Already done by an earlier attempt, or untagged by someone else since.
           next false unless post.tag_array.include?(tag_name)
