@@ -24,6 +24,20 @@ COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching
 
 
 --
+-- Name: comments_body_tsv_trigger(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.comments_body_tsv_trigger() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    NEW.body_tsv := to_tsvector('english'::regconfig, COALESCE(NEW.body, ''));
+    RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: posts_trigger_change_seq(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -576,7 +590,8 @@ CREATE TABLE public.comments (
     is_hidden boolean DEFAULT false NOT NULL,
     is_sticky boolean DEFAULT false NOT NULL,
     warning_type integer,
-    warning_user_id integer
+    warning_user_id integer,
+    body_tsv tsvector
 );
 
 
@@ -5084,6 +5099,13 @@ CREATE INDEX index_comment_votes_on_user_id_and_id ON public.comment_votes USING
 
 
 --
+-- Name: index_comments_on_body_tsv; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_comments_on_body_tsv ON public.comments USING gin (body_tsv);
+
+
+--
 -- Name: index_comments_on_created_at_desc; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6653,6 +6675,13 @@ CREATE UNIQUE INDEX index_wrapped_reports_on_user_id_and_year ON public.wrapped_
 
 
 --
+-- Name: comments comments_body_tsv_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER comments_body_tsv_update BEFORE INSERT OR UPDATE OF body ON public.comments FOR EACH ROW EXECUTE FUNCTION public.comments_body_tsv_trigger();
+
+
+--
 -- Name: posts posts_update_change_seq; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -7042,6 +7071,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261209185515'),
 ('20261208214450'),
 ('20261208211005'),
 ('20261207190548'),
