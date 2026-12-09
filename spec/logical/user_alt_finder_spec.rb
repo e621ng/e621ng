@@ -49,6 +49,19 @@ RSpec.describe UserAltFinder do
       expect(ids).not_to include(*crowd.map(&:id))
     end
 
+    it "keeps values shared by exactly the crowded cutoff, with an exact user count" do
+      allow(Danbooru.config.custom_configuration).to receive_messages(alt_finder_max_users_per_ip: 3, alt_finder_max_users_per_subnet: 3)
+      target = create(:user)
+      alt = create(:user)
+      other = create(:user)
+
+      [target, alt, other].each { |u| seen(u, "203.0.113.55") } # 3 users = cutoff, not crowded
+
+      candidate = described_class.new(target).candidates.find { |c| c[:user_id] == alt.id }
+      expect(candidate).to be_present
+      expect(candidate[:rarest_users]).to eq(3)
+    end
+
     it "includes deleted accounts, flagged as such" do
       target = create(:user)
       alt = create(:user)

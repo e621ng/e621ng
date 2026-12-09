@@ -73,8 +73,8 @@ class UserAltFinder
     ip_keys = target_ips.keys
     subnet_keys = target_subnets.keys
 
-    users_per_ip = distinct_user_counts(:ip_addr, ip_keys)
-    users_per_subnet = distinct_user_counts(:subnet, subnet_keys)
+    users_per_ip = distinct_user_counts(:ip_addr, ip_keys, max_users_per_ip + 1)
+    users_per_subnet = distinct_user_counts(:subnet, subnet_keys, max_users_per_subnet + 1)
     crowded_ips = users_per_ip.select { |_, n| n > max_users_per_ip }.keys.to_set
     crowded_subnets = users_per_subnet.select { |_, n| n > max_users_per_subnet }.keys.to_set
 
@@ -128,13 +128,26 @@ class UserAltFinder
     end
   end
 
-  # COUNT(DISTINCT user_id) grouped by the value — index-only on the composite
-  # (value, user_id) indexes. Keyed by canonical string.
-  def distinct_user_counts(column, values)
+  # Distinct users per value, counted only up to `cap`. Values above the crowded
+  # cutoff are dropped anyway, and exact counts on VPN/CGNAT ranges meant
+  # reading every row on them. Keyed by canonical string.
+  def distinct_user_counts(column, values, cap)
     return {} if values.empty?
-    within_window.where(column => values)
-                 .group(column).distinct.count(:user_id)
-                 .transform_keys { |k| canonical(column, k) }
+    col = UserIpAddress.connection.quote_column_name(column)
+    sql = <<~SQL.squish
+      SELECT v.value, (
+        SELECT COUNT(*) FROM (
+          SELECT DISTINCT u.user_id FROM user_ip_addresses u
+          WHERE u.#{col} = v.value AND u.last_seen_at >= :cutoff
+          LIMIT :cap
+        ) capped
+      )
+      FROM unnest(ARRAY[:values]::inet[]) AS v(value)
+    SQL
+    rows = UserIpAddress.connection.select_rows(
+      UserIpAddress.sanitize_sql([sql, { cutoff: @cutoff, cap: cap, values: values }]),
+    )
+    rows.to_h { |value, n| [canonical(column, value), n.to_i] }
   end
 
   # Other users' rows on the target's values. Merges to one entry per (user,
