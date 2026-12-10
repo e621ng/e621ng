@@ -173,6 +173,15 @@ RSpec.describe SearchTrendHourly do
       expect(SearchTrendHourly.for_tag("fast_tag").for_hour(fixed_hour).first).not_to be_nil
       expect(SearchTrendHourly.for_tag("slow_tag").for_hour(fixed_hour).first).to be_nil
     end
+
+    it "upserts rows in tag order regardless of input order" do
+      allow(SearchTrendHourly.connection).to receive(:execute).and_call_original
+      data = %w[zebra fox apple].map { |tag| { tag: tag, hour: fixed_hour } }
+      SearchTrendHourly.bulk_increment!(data)
+
+      expect(SearchTrendHourly.connection).to have_received(:execute)
+        .with(/INSERT INTO search_trend_hourlies.*'apple'.*'fox'.*'zebra'/)
+    end
   end
 
   # =========================================================================
