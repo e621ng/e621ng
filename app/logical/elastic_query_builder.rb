@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class ElasticQueryBuilder
+  # Milliseconds. Kept apart from the Postgres statement timeout: the search cluster has its own load profile.
+  SEARCH_TIMEOUT = 3_000
+
   attr_accessor :q, :must, :must_not, :should, :order
   attr_reader :has_invalid_input
 
@@ -71,7 +74,7 @@ class ElasticQueryBuilder
       query: query,
       sort: order,
       _source: false,
-      timeout: "#{CurrentUser.user.try(:statement_timeout) || 3_000}ms",
+      timeout: "#{SEARCH_TIMEOUT}ms",
     }
 
     model_class.document_store.search(search_body)

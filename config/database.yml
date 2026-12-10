@@ -3,7 +3,8 @@ default: &default
   timeout: 5000
   username: e621
   variables:
-    statement_timeout: 10000
+    # Sidekiq.server? is only true in the job process.
+    statement_timeout: <%= defined?(Sidekiq) && Sidekiq.server? ? Danbooru.config.job_statement_timeout : Danbooru.config.statement_timeout %>
 
 development:
   <<: *default

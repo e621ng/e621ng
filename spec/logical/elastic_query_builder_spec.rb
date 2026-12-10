@@ -418,5 +418,13 @@ RSpec.describe ElasticQueryBuilder do
         expect(body[:query]).to eq({ match_none: {} })
       end
     end
+
+    it "uses its own timeout, not the Postgres statement timeout" do
+      allow(Danbooru.config.custom_configuration).to receive(:statement_timeout).and_return(9_999)
+      make_search_builder.search
+      expect(document_store).to have_received(:search) do |body|
+        expect(body[:timeout]).to eq("3000ms")
+      end
+    end
   end
 end
