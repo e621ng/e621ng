@@ -114,6 +114,16 @@ RSpec.describe ApiKey do
       expect(key.last_ip_address.to_s).to eq("10.0.0.1")
       expect(key.last_user_agent).to eq("TestAgent/1.0")
     end
+
+    it "drops invalid UTF-8 bytes from the user agent" do
+      key.update_usage!(nil, "P\xF6rr\xF6bot 2.0.0 (by someone)".b)
+      expect(key.reload.last_user_agent).to eq("Prrbot 2.0.0 (by someone)")
+    end
+
+    it "truncates an overlong user agent" do
+      key.update_usage!(nil, "a" * 2000)
+      expect(key.reload.last_user_agent.length).to eq(UserSession::USER_AGENT_LIMIT)
+    end
   end
 
   # -------------------------------------------------------------------------

@@ -72,7 +72,7 @@ class ApiKey < ApplicationRecord
     update!(
       last_used_at: Time.current,
       last_ip_address: ip_address,
-      last_user_agent: user_agent,
+      last_user_agent: UserSession.clean_user_agent(user_agent),
     )
   end
 

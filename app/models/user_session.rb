@@ -21,6 +21,12 @@ class UserSession < ApplicationRecord
   # What the Sessions page lists: everything the user has used since logging in.
   scope :listed, -> { active.where("last_seen_at > created_at OR created_at > ?", UNTOUCHED_GRACE.ago) }
 
+  # Header values arrive as binary, where scrub is a no-op; Postgres rejects non-UTF-8 bytes.
+  def self.clean_user_agent(user_agent)
+    return if user_agent.nil?
+    user_agent.dup.force_encoding(Encoding::UTF_8).scrub("").truncate(USER_AGENT_LIMIT)
+  end
+
   def self.mint!(user, request:, remember:, legacy_key: nil)
     secret = SecureRandom.urlsafe_base64(32)
     now = Time.now
@@ -29,7 +35,7 @@ class UserSession < ApplicationRecord
       secret_digest: digest(secret),
       site: CurrentSite.id,
       remember: remember,
-      user_agent: request.user_agent.to_s.scrub("").truncate(USER_AGENT_LIMIT),
+      user_agent: clean_user_agent(request.user_agent.to_s),
       created_ip: request.remote_ip,
       last_ip: request.remote_ip,
       last_seen_at: now,
