@@ -185,6 +185,8 @@ class TagRelationship < ApplicationRecord
         q = q.order("#{table_name}.updated_at desc nulls last, #{table_name}.id desc")
       when "name"
         q = q.order("antecedent_name asc, consequent_name asc")
+      when "name_desc"
+        q = q.order("antecedent_name desc, consequent_name desc")
       when "tag_count"
         q = q.join_consequent.order("consequent_tag.post_count desc, antecedent_name asc, consequent_name asc")
       when "score_desc"

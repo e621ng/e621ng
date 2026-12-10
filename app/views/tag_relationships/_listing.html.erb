@@ -1,30 +1,29 @@
-<table class="striped">
-  <thead>
-    <tr>
-      <th>Votes</th>
-      <th>From</th>
-      <th>To</th>
-      <th>Forum</th>
-      <th>Creator</th>
-      <th>Approver</th>
-      <th>Status</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
+<%# tag_relations, sortable: the alias and implication indexes sort from the header row; other pages get plain labels %>
+<% sortable = local_assigns.fetch(:sortable, false) %>
+<div class="index-list index-list-wide index-list-fit tag-relationship-list">
+  <%= index_list_header(sort_link: (:tag_relationship_sort_link if sortable), label: "Sort #{tag_relations.model_name.human.pluralize.downcase}") do |column| %>
+    <%= column.call(:id, "ID", "trl-id") %>
+    <span class="trl-votes index-list-column-label">Votes</span>
+    <%= column.call(:name, "From", "trl-from") %>
+    <span class="trl-to index-list-column-label">To</span>
+    <span class="trl-forum index-list-column-label">Forum</span>
+    <span class="trl-creator index-list-column-label">Creator</span>
+    <span class="trl-approver index-list-column-label">Approver</span>
+    <%= column.call(:status, "Status", "trl-status") %>
+    <span class="trl-actions index-list-actions index-list-column-label">Actions</span>
+  <% end %>
+
+  <ul class="index-list-items">
     <% tag_relations.each do |tag_relation| %>
-      <% forum_post = tag_relation.forum_post %>
-      <tr id="<%= tag_relation.model_name.singular_route_key.dasherize %>-<%= tag_relation.id %>">
-        <td>
-          <% if forum_post.present? %>
-            <%= render "forum_post_votes/overview", votes: forum_post.votes, forum_post: forum_post %>
-          <% end %>
-        </td>
-        <td class="category-<%= tag_relation.antecedent_tag.try(:category) %>">
+      <% route_key = tag_relation.model_name.singular_route_key.dasherize %>
+      <li id="<%= route_key %>-<%= tag_relation.id %>" class="index-list-item tag-relationship-item">
+        <div class="trl-id index-list-muted index-list-number"><span class="index-list-label">#</span><%= tag_relation.id %></div>
+        <div class="trl-from category-<%= tag_relation.antecedent_tag.try(:category) %>">
           <%= link_to_wiki_or_new tag_relation.antecedent_name %>
           <span class="count"><%= tag_relation.antecedent_tag.post_count rescue 0 %></span>
-        </td>
-        <td class="category-<%= tag_relation.consequent_tag.try(:category) %>">
+        </div>
+        <div class="trl-to category-<%= tag_relation.consequent_tag.try(:category) %>">
+          <span class="index-list-label">➥ </span>
           <%= link_to_wiki_or_new tag_relation.consequent_name %>
           <span class="count"><%= tag_relation.consequent_tag.post_count rescue 0 %></span>
           <% if tag_relation.is_a?(TagAlias) %>
@@ -32,17 +31,29 @@
               <span class="text-error"> HAS TRANSITIVES</span>
             <% end %>
           <% end %>
-        </td>
-        <td>
+        </div>
+        <div class="trl-forum index-list-muted">
           <% if tag_relation.forum_topic_id %>
-            <%= link_to tag_relation.forum_topic_id, forum_topic_path(tag_relation.forum_topic_id) %>
+            <span class="index-list-label">forum </span><%= link_to tag_relation.forum_topic_id, forum_topic_path(tag_relation.forum_topic_id) %>
           <% end %>
-        </td>
-        <td><%= link_to_user(tag_relation.creator)%></td>
-        <td><%= link_to_user(tag_relation.approver) if tag_relation.approver %></td>
-        <td id="<%= tag_relation.model_name.singular_route_key.dasherize %>-status-for-<%= tag_relation.id %>"><%= tag_relation.status %></td>
-        <td><%= render "tag_relationships/command_buttons", tag_relation: tag_relation, with_show_link: true %></td>
-      </tr>
+        </div>
+        <div class="trl-creator index-list-muted"><span class="index-list-label">by </span><%= link_to_user(tag_relation.creator) %></div>
+        <div class="trl-approver index-list-muted">
+          <% if tag_relation.approver %>
+            <span class="index-list-label">approved by </span><%= link_to_user(tag_relation.approver) %>
+          <% end %>
+        </div>
+        <div class="trl-status" id="<%= route_key %>-status-for-<%= tag_relation.id %>"><%= tag_relation.status %></div>
+        <%# On a card, the votes and the links share the last line, or the links move below when both do not fit %>
+        <div class="trl-footer">
+          <div class="trl-votes">
+            <% if (forum_post = tag_relation.forum_post).present? %>
+              <%= render "forum_post_votes/overview", votes: forum_post.votes, forum_post: forum_post %>
+            <% end %>
+          </div>
+          <div class="trl-actions index-list-actions"><%= render "tag_relationships/command_buttons", tag_relation: tag_relation, with_show_link: true %></div>
+        </div>
+      </li>
     <% end %>
-  </tbody>
-</table>
+  </ul>
+</div>

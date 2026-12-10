@@ -16,6 +16,7 @@
 # `filter` is any search param that narrows the list. `sort` is a column that is sorted by `order`,
 # and the order its header link switches to. `plain_option` (optional) is an unlabelled order option in
 # the search form that must sort the same way as the first click on its column's header.
+# `search_form_always_open` is for lists whose search form is always shown (form_search's always_display).
 
 RSpec.shared_context "with index sort links" do |column_prefix|
   let(:index_sort_column_prefix) { column_prefix }
@@ -32,6 +33,7 @@ RSpec.shared_context "with index sort links" do |column_prefix|
   end
 
   # The direction the list is sorted by this column, or nil when it is sorted by another one.
+  # A column with a single order has no direction, so check its aria-current instead.
   def sorted(column)
     link = sort_link(column)
     return nil unless link["aria-current"] == "true"
@@ -39,7 +41,7 @@ RSpec.shared_context "with index sort links" do |column_prefix|
   end
 end
 
-RSpec.shared_examples "a sortable index list" do |path:, sorts:, filter:, sort:, plain_option: nil|
+RSpec.shared_examples "a sortable index list" do |path:, sorts:, filter:, sort:, plain_option: nil, search_form_always_open: false| # rubocop:disable Metrics/ParameterLists
   it "offers every header order in the search form, so submitting it keeps the order" do
     get public_send(path)
     options = response.parsed_body.css("select#search_order option").pluck("value")
@@ -60,13 +62,20 @@ RSpec.shared_examples "a sortable index list" do |path:, sorts:, filter:, sort:,
     expect(params).to eq("search" => { **filter.stringify_keys, "order" => sort[:reversed] }, "limit" => "10")
   end
 
-  it "keeps the search form closed when the list is only sorted" do
-    get public_send(path), params: { search: { order: sort[:order] } }
-    expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
-  end
+  if search_form_always_open
+    it "keeps showing the search form when the list is only sorted" do
+      get public_send(path), params: { search: { order: sort[:order] } }
+      expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
+    end
+  else
+    it "keeps the search form closed when the list is only sorted" do
+      get public_send(path), params: { search: { order: sort[:order] } }
+      expect(response.parsed_body.at_css("#searchform")["style"]).to include("display:none")
+    end
 
-  it "opens the search form when the list is also filtered" do
-    get public_send(path), params: { search: { **filter, order: sort[:order] } }
-    expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
+    it "opens the search form when the list is also filtered" do
+      get public_send(path), params: { search: { **filter, order: sort[:order] } }
+      expect(response.parsed_body.at_css("#searchform")["style"].to_s).not_to include("display:none")
+    end
   end
 end
