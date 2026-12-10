@@ -62,6 +62,37 @@ RSpec.describe UserAltFinder do
       expect(candidate[:rarest_users]).to eq(3)
     end
 
+    it "does not fetch match rows for crowded values" do
+      allow(Danbooru.config.custom_configuration).to receive_messages(alt_finder_max_users_per_ip: 2, alt_finder_max_users_per_subnet: 2)
+      target = create(:user)
+      seen(target, "203.0.113.50")
+      create_list(:user, 3).each { |u| seen(u, "203.0.113.50") }
+
+      finder = described_class.new(target, chain: false)
+      allow(finder).to receive(:match_rows).and_call_original
+      finder.candidates
+
+      expect(finder).to have_received(:match_rows).with(:ip_addr, [], target.id)
+      expect(finder).to have_received(:match_rows).with(:subnet, [], target.id)
+    end
+
+    it "still pool-discounts a group whose crowded subnet's rows were skipped" do
+      # Without ASN data the group is the /24, which is crowded (13 users > 11),
+      # while the shared exact IP itself is not.
+      allow(Danbooru.config.custom_configuration).to receive_messages(alt_finder_max_users_per_subnet: 11)
+      target = create(:user)
+      alt = create(:user)
+      seen(target, "203.0.113.70")
+      seen(alt, "203.0.113.70")
+      create_list(:user, 11).each_with_index { |u, i| seen(u, "203.0.113.#{100 + i}") }
+
+      candidates = described_class.new(target, chain: false).candidates
+      candidate = candidates.find { |c| c[:user_id] == alt.id }
+
+      expect(candidates.pluck(:user_id)).to eq([alt.id])
+      expect(candidate[:pool_discounted]).to eq(1)
+    end
+
     it "includes deleted accounts, flagged as such" do
       target = create(:user)
       alt = create(:user)
