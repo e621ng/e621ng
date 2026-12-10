@@ -256,10 +256,6 @@ RSpec.describe PostIndex do
     describe "options overrides" do
       let(:post) { create(:post) }
 
-      it "uses options[:comment_count]" do
-        expect(post.as_indexed_json(comment_count: 99)[:comment_count]).to eq(99)
-      end
-
       it "uses options[:pools]" do
         expect(post.as_indexed_json(pools: [1, 2, 3])[:pools]).to eq([1, 2, 3])
       end
@@ -309,14 +305,28 @@ RSpec.describe PostIndex do
       let(:post) { create(:post) }
 
       describe "comment_count" do
-        it "returns the post's counter-cached comment_count" do
+        it "counts only non-hidden comments" do
           create(:comment, post: post)
+          create(:hidden_comment, post: post)
           post.reload
-          expect(post.as_indexed_json[:comment_count]).to eq(post.comment_count)
+          expect(post.as_indexed_json[:comment_count]).to eq(1)
         end
 
         it "returns 0 when the post has no comments" do
           expect(post.as_indexed_json[:comment_count]).to eq(0)
+        end
+
+        it "returns 0 when comments are disabled" do
+          create(:comment, post: post)
+          post.reload.update_columns(is_comment_disabled: true)
+          expect(post.as_indexed_json[:comment_count]).to eq(0)
+        end
+
+        it "falls back to the full count before the row is backfilled" do
+          create(:comment, post: post)
+          create(:hidden_comment, post: post)
+          post.reload.update_columns(public_comment_count: nil)
+          expect(post.as_indexed_json[:comment_count]).to eq(2)
         end
       end
 

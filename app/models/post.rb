@@ -21,7 +21,7 @@ class Post < ApplicationRecord
   # ChangeSeqSpec fails otherwise, so a newly added column can't silently go uncategorized.
   CHANGE_SEQ_IGNORED = [
     :id, :created_at, :updated_at, :change_seq, :uploader_ip_addr, :has_children, # not relevant
-    :up_score, :down_score, :score, :hotness, :fav_count, :comment_count, :tag_count, *TagCategory::CATEGORIES.map { |n| :"tag_count_#{n}" }, # transient counters
+    :up_score, :down_score, :score, :hotness, :fav_count, :comment_count, :public_comment_count, :tag_count, *TagCategory::CATEGORIES.map { |n| :"tag_count_#{n}" }, # transient counters
     :file_ext, :file_size, :image_width, :image_height, :duration, # handled by md5
     :last_comment_bumped_at, :last_commented_at, :is_comment_disabled, :is_comment_locked, # comments
   ].freeze
@@ -2044,7 +2044,7 @@ class Post < ApplicationRecord
         fav_count: fav_count,
         is_favorited: favorited_by?(CurrentUser.user.id),
         vote: vote_by(CurrentUser.user.id),
-        comment_count: comment_count,
+        comment_count: visible_comment_count(CurrentUser.user),
 
         pools: pool_ids.join(" "),
       }
@@ -2443,11 +2443,27 @@ class Post < ApplicationRecord
     save
   end
 
+  # Staff see every comment; everyone else sees the count of non-hidden ones.
   def visible_comment_count(user)
-    if is_comment_disabled? && !user.is_staff?
-      0
-    else
-      comment_count
+    return comment_count if user.is_staff?
+    return 0 if is_comment_disabled?
+    public_comment_count
+  end
+
+  # NULL until db/fixes/152 backfills the row. Drop this fallback once the column is NOT NULL.
+  def public_comment_count
+    super || comment_count
+  end
+
+  PUBLIC_COMMENT_COUNT_SQL = "(SELECT COUNT(*) FROM comments WHERE comments.post_id = posts.id AND comments.is_hidden = FALSE)"
+
+  def self.refresh_public_comment_counts(post_ids)
+    transaction do
+      # Lock first so the count below gets a fresh snapshot (READ COMMITTED) that includes
+      # comment changes committed by whoever held the lock. Counting inside the locking UPDATE
+      # would reuse the pre-wait snapshot and could miss a concurrent hide/unhide.
+      ids = where(id: post_ids).order(:id).lock.pluck(:id)
+      where(id: ids).update_all("public_comment_count = #{PUBLIC_COMMENT_COUNT_SQL}")
     end
   end
 end

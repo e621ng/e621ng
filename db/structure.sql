@@ -2111,7 +2111,8 @@ CREATE TABLE public.posts (
     tag_count_contributor integer DEFAULT 0 NOT NULL,
     video_samples jsonb DEFAULT '{}'::jsonb NOT NULL,
     hotness double precision DEFAULT 0.0 NOT NULL,
-    pool_ids integer[] DEFAULT '{}'::integer[]
+    pool_ids integer[] DEFAULT '{}'::integer[],
+    public_comment_count integer DEFAULT 0
 );
 
 
@@ -7064,6 +7065,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261210204710'),
 ('20261209215018'),
 ('20261209185515'),
 ('20261208214450'),

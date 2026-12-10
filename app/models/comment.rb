@@ -17,10 +17,15 @@ class Comment < ApplicationRecord
   validates :body, presence: { message: "has no content" }
   validates :body, length: { minimum: 1, maximum: Danbooru.config.comment_max_size }
 
+  after_create :refresh_post_public_comment_count
   after_create :update_last_commented_at_on_create
+  after_update :refresh_post_public_comment_count, if: :saved_change_to_is_hidden?
+  after_destroy :refresh_post_public_comment_count
   after_destroy :update_last_commented_at_on_destroy
   after_save :update_last_commented_at_on_destroy, if: ->(rec) { rec.is_hidden? && rec.saved_change_to_is_hidden? }
 
+  # After commit, so the async IndexUpdateJob can't read the post before these changes land.
+  after_commit :reindex_post, if: -> { previously_new_record? || destroyed? || saved_change_to_is_hidden? }
   after_create_commit :enqueue_automod_create_check
   after_update_commit :enqueue_automod_update_check, if: :saved_change_to_body?
 
@@ -303,6 +308,14 @@ class Comment < ApplicationRecord
     errors.add(:base, "Post has comments disabled") if post.is_comment_disabled?
   end
 
+  def refresh_post_public_comment_count
+    Post.refresh_public_comment_counts(post_id)
+  end
+
+  def reindex_post
+    Post.find_by(id: post_id)&.update_index
+  end
+
   def update_last_commented_at_on_create
     post = Post.find(post_id)
     return unless post
@@ -310,7 +323,6 @@ class Comment < ApplicationRecord
     if Comment.where("post_id = ?", post_id).count <= Danbooru.config.comment_threshold && !do_not_bump_post?
       post.update_column(:last_comment_bumped_at, created_at)
     end
-    post.update_index
     true
   end
 
@@ -330,7 +342,6 @@ class Comment < ApplicationRecord
     else
       post.update_columns(last_comment_bumped_at: other_comments.first.created_at)
     end
-    post.update_index
     true
   end
 
