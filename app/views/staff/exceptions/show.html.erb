@@ -1,6 +1,9 @@
 <div>
   <div class="box-section">
-    <h3><%= @exception_log.class_name %></h3>
+    <h3>
+      <%= @exception_log.class_name %>
+      <%= copy_button(@exception_log.report_markdown, label: "report") %>
+    </h3>
     <pre><code><%= @exception_log.viewable_message %></code></pre>
     <br>
     <div>

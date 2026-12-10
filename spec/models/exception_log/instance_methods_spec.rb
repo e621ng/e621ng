@@ -125,4 +125,62 @@ RSpec.describe ExceptionLog do
       end
     end
   end
+
+  # ---------------------------------------------------------------------------
+  # #report_markdown
+  # ---------------------------------------------------------------------------
+
+  describe "#report_markdown" do
+    let(:app_trace) { Rails.root.join("app/models/post.rb:10:in `save'").to_s }
+    let(:gem_trace) { "#{Gem.loaded_specs['activerecord'].full_gem_path}/lib/active_record/base.rb:5:in `x'" }
+
+    it "scrubs IPs and emails from the message and extra params even for admins" do
+      log = make_log(
+        message: "Error from 1.2.3.4 and admin@example.com",
+        extra_params: { "referrer" => "http://5.6.7.8/?e=a@b.com", "sql" => { "binds" => ["c@d.com"] } },
+      )
+      report = log.report_markdown
+
+      expect(report).to include("Error from [IP PROTECTED] and [EMAIL PROTECTED]")
+      expect(report).not_to include("1.2.3.4", "admin@example.com", "5.6.7.8", "a@b.com", "c@d.com")
+    end
+
+    it "never includes the request IP address" do
+      log = make_log(ip_addr: "9.8.7.6")
+      expect(log.report_markdown).not_to include("9.8.7.6")
+    end
+
+    it "includes the code, commit, host and user" do
+      user = create(:user)
+      log = make_log(user_id: user.id, version: "deadbeef", extra_params: { "host" => "app05" })
+      report = log.report_markdown
+
+      expect(report).to include("## RuntimeError", log.code, "Commit: deadbeef", "Host: app05")
+      expect(report).to include("User: #{user.name} (##{user.id}, Member)")
+    end
+
+    it "labels anonymous users and survives nil extra params" do
+      log = make_log(user_id: nil)
+      log.update_column(:extra_params, nil)
+      expect(log.reload.report_markdown).to include("User: anonymous")
+    end
+
+    it "omits the raw backtrace when the error originates in app code" do
+      log = make_log(trace: [app_trace, gem_trace].join("\n"))
+      report = log.report_markdown
+
+      expect(report).to include("app/models/post.rb:10")
+      expect(report).not_to include("Raw backtrace", "active_record/base.rb")
+    end
+
+    it "adds the top raw frames when the error originates in a gem" do
+      log = make_log(trace: [gem_trace, app_trace].join("\n"))
+      expect(log.report_markdown).to include("Raw backtrace", "active_record/base.rb")
+    end
+
+    it "uses a fence longer than any backtick run in the message" do
+      log = make_log(message: "bad ```input```")
+      expect(log.report_markdown).to include("````\nbad ```input```\n````")
+    end
+  end
 end

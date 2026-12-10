@@ -4,6 +4,8 @@ class ExceptionLog < ApplicationRecord
   serialize :extra_params, coder: JSON
   belongs_to :user, class_name: "User", optional: true
 
+  REPORT_RAW_FRAMES = 25
+
   def self.add(exception, user_id, request)
     extra_params = {
       host: Socket.gethostname,
@@ -62,7 +64,7 @@ class ExceptionLog < ApplicationRecord
     # properly stored in the user_id column. This fallback is needed to support old records.
     # TODO: Remove this fallback in September 2026.
     return super if super.present?
-    User.find_by(id: extra_params["user_id"])
+    User.find_by(id: extra_params&.dig("user_id"))
   end
 
   def self.search(params)
@@ -126,18 +128,56 @@ class ExceptionLog < ApplicationRecord
   end
 
   def viewable_extra_params
-    if CurrentUser.is_admin?
-      extra_params
-    else
-      extra_params.deep_transform_values do |value|
-        next value unless value.is_a?(String)
-        next scrub_emails(value) if value == extra_params["user_agent"]
-        scrub_ips(scrub_emails(value))
-      end
+    CurrentUser.is_admin? ? extra_params : scrubbed_extra_params
+  end
+
+  # Markdown summary for pasting into a bug report, scrubbed of IPs and emails regardless of viewer
+  def report_markdown
+    params = scrubbed_extra_params || {}
+    cleaned_trace = Rails.backtrace_cleaner.clean(trace_lines)
+    lines = [
+      "## #{class_name}",
+      "",
+      fenced(scrub_ips(scrub_emails(message))),
+      "",
+      "- Code: #{code}",
+      "- Created: #{created_at&.utc&.iso8601}",
+      "- Commit: #{version}",
+      "- Host: #{params['host']}",
+      "- User: #{user ? "#{user.name} (##{user.id}, #{user.level_string})" : 'anonymous'}",
+      "",
+      "### Extra params",
+      fenced(JSON.pretty_generate(params.except("host", "user_id")), "json"),
+      "",
+      "### Backtrace (app frames)",
+      fenced(cleaned_trace.presence&.join("\n") || "(none)"),
+    ]
+    # Errors raised inside a gem need the frames above the first app frame
+    if trace_lines.any? && Rails.backtrace_cleaner.clean(trace_lines.first(1)).empty?
+      lines += ["", "### Raw backtrace (top #{REPORT_RAW_FRAMES} frames)", fenced(trace_lines.first(REPORT_RAW_FRAMES).join("\n"))]
     end
+    lines.join("\n")
   end
 
   private
+
+  def scrubbed_extra_params
+    extra_params&.deep_transform_values do |value|
+      next value unless value.is_a?(String)
+      next scrub_emails(value) if value == extra_params["user_agent"]
+      scrub_ips(scrub_emails(value))
+    end
+  end
+
+  def trace_lines
+    @trace_lines ||= trace.to_s.split("\n")
+  end
+
+  # Fence longer than any backtick run in the content, so messages containing ``` stay intact
+  def fenced(text, lang = "")
+    ticks = "`" * [3, (text.scan(/`+/).map(&:length).max || 0) + 1].max
+    "#{ticks}#{lang}\n#{text}\n#{ticks}"
+  end
 
   def scrub_ips(text)
     return text unless text.is_a?(String)
