@@ -24,6 +24,27 @@ RSpec.describe TagTypeVersionsController do
       expect(response).to have_http_status(:success)
     end
 
+    it "lists each change with its tag, types and plain column labels" do
+      get tag_type_versions_path
+      page = response.parsed_body
+      item = page.at_css("li#r#{version_a.id}.tag-type-version-item")
+      expect(item.at_css(".ttv-tag a")["href"]).to eq(edit_tag_path(tag_a))
+      expect(item.at_css(".ttv-old").text.strip).to eq(Tag.category_for_value(version_a.old_type))
+      expect(item.at_css(".ttv-new").text).to include(Tag.category_for_value(version_a.new_type))
+      expect(page.css(".tag-type-version-list .index-sort-link")).to be_empty
+      expect(item.at_css(".ttv-tag a")["class"]).to eq("tag-type-#{tag_a.category}")
+    end
+
+    it "shows whether each change locked the tag as a closed or an open lock" do
+      version_b.update_columns(is_locked: true)
+      get tag_type_versions_path
+      page = response.parsed_body
+      expect(page.at_css("li#r#{version_a.id} .ttv-lock")["aria-label"]).to eq("Not locked")
+      expect(page.at_css("li#r#{version_a.id} .ttv-lock svg[name='lock_open']")).not_to be_nil
+      expect(page.at_css("li#r#{version_b.id} .ttv-lock")["aria-label"]).to eq("Locked")
+      expect(page.at_css("li#r#{version_b.id} .ttv-lock svg[name='lock']")).not_to be_nil
+    end
+
     context "with tag param" do
       it "returns only versions for the given tag" do
         get tag_type_versions_path(format: :json, params: { search: { tag: tag_a.name } })
