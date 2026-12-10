@@ -438,6 +438,17 @@ module Danbooru
       "invalid_tag"
     end
 
+    # Postgres statement timeout (ms) for web requests and the console.
+    # Slow paths raise it explicitly with with_timeout / without_timeout.
+    def statement_timeout
+      5_000
+    end
+
+    # Postgres statement timeout (ms) for Sidekiq jobs.
+    def job_statement_timeout
+      10_000
+    end
+
     # Users cannot search for more than X regular tags at a time.
     def tag_query_limit
       40

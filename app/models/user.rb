@@ -915,7 +915,7 @@ class User < ApplicationRecord
     end
 
     def statement_timeout
-      3_000
+      Integer(Danbooru.config.statement_timeout)
     end
 
     def api_key_limit
