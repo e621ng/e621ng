@@ -152,7 +152,7 @@ RSpec.describe Staff::ExceptionsController do
     it "renders a scrubbed copy-report button on the HTML show page for admins" do
       sign_in_as admin
       get staff_exception_path(exception_log)
-      button = Nokogiri::HTML(response.body).at_css("button.copy-button")
+      button = response.parsed_body.at_css("button.copy-button")
       expect(button["data-copy-text"]).to include("Error from [IP PROTECTED] and [EMAIL PROTECTED]")
       expect(button["data-copy-text"]).not_to include("1.2.3.4", "a@b.com")
     end
