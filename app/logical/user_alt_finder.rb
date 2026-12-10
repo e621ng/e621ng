@@ -78,17 +78,18 @@ class UserAltFinder
     crowded_ips = users_per_ip.select { |_, n| n > max_users_per_ip }.keys.to_set
     crowded_subnets = users_per_subnet.select { |_, n| n > max_users_per_subnet }.keys.to_set
 
-    exact_rows = match_rows(:ip_addr, ip_keys, target.id)
-    subnet_rows = match_rows(:subnet, subnet_keys, target.id)
+    exact_rows = match_rows(:ip_addr, match_values(ip_keys, crowded_ips), target.id)
+    subnet_rows = match_rows(:subnet, match_values(subnet_keys, crowded_subnets), target.id)
 
     asn_map = resolve_asns(ip_keys, subnet_keys)
+    co_users_per_asn = count_co_users_per_asn(exact_rows, subnet_rows, asn_map, crowded_subnets, users_per_subnet)
 
     score_candidates(
       target: target, target_ips: target_ips, target_subnets: target_subnets,
       exact_rows: exact_rows, subnet_rows: subnet_rows,
       users_per_ip: users_per_ip, users_per_subnet: users_per_subnet,
       crowded_ips: crowded_ips, crowded_subnets: crowded_subnets,
-      asn_map: asn_map, co_users_per_asn: count_co_users_per_asn(exact_rows, subnet_rows, asn_map)
+      asn_map: asn_map, co_users_per_asn: co_users_per_asn
     )
   end
 
@@ -167,13 +168,26 @@ class UserAltFinder
     end
   end
 
-  # Distinct co-users per ASN across ALL the target's matches (including
-  # crowd-dropped values) — the pool-vs-residential discriminator.
-  def count_co_users_per_asn(exact_rows, subnet_rows, asn_map)
+  # Crowded values never score, so their rows are not fetched: on VPN/CGNAT
+  # ranges that was hundreds of thousands of rows. Users on a crowded IP still
+  # arrive through its (uncrowded) subnet.
+  def match_values(keys, crowded)
+    keys.reject { |k| crowded.include?(k) }
+  end
+
+  # Distinct co-users per ASN — the pool-vs-residential discriminator. Users on
+  # crowded subnets aren't fetched, so an ASN holding one is floored at that
+  # subnet's capped count minus the target: a lower bound, never an overcount.
+  def count_co_users_per_asn(exact_rows, subnet_rows, asn_map, crowded_subnets, users_per_subnet)
     co_users = Hash.new { |h, k| h[k] = Set.new }
     exact_rows.each { |r| co_users[asn_group_for(r[:value], asn_map)] << r[:user_id] }
     subnet_rows.each { |r| co_users[asn_group_for(r[:value], asn_map)] << r[:user_id] }
-    co_users.transform_values(&:size)
+    counts = co_users.transform_values(&:size)
+    crowded_subnets.each do |subnet|
+      group = asn_group_for(subnet, asn_map)
+      counts[group] = [counts[group] || 0, users_per_subnet[subnet] - 1].max
+    end
+    counts
   end
 
   # --- scoring --------------------------------------------------------------
