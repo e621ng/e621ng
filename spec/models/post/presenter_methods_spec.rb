@@ -22,23 +22,36 @@ RSpec.describe Post do
 
     describe "#visible_comment_count" do
       let(:member) { create(:user) }
+      let(:staff) { create(:janitor_user) }
+      let(:post) { create(:post) }
 
-      it "returns the comment_count when comments are not disabled" do
-        post = create(:post)
-        post.update_columns(comment_count: 5)
-        expect(post.visible_comment_count(member)).to eq(5)
+      before { post.update_columns(comment_count: 5, public_comment_count: 3) }
+
+      it "returns the public count for non-staff" do
+        expect(post.visible_comment_count(member)).to eq(3)
+      end
+
+      it "returns the full count for staff" do
+        expect(post.visible_comment_count(staff)).to eq(5)
+      end
+
+      it "returns the public count for anonymous users" do
+        expect(post.visible_comment_count(User.anonymous)).to eq(3)
       end
 
       it "returns 0 when comments are disabled and the user is not staff" do
-        post = create(:post)
-        post.update_columns(comment_count: 5, is_comment_disabled: true)
+        post.update_columns(is_comment_disabled: true)
         expect(post.visible_comment_count(member)).to eq(0)
       end
 
-      it "returns the comment_count when comments are disabled but the user is staff" do
-        post = create(:post)
-        post.update_columns(comment_count: 5, is_comment_disabled: true)
-        expect(post.visible_comment_count(CurrentUser.user)).to eq(5)
+      it "falls back to comment_count before the row is backfilled" do
+        post.update_columns(public_comment_count: nil)
+        expect(post.visible_comment_count(member)).to eq(5)
+      end
+
+      it "returns the full count when comments are disabled but the user is staff" do
+        post.update_columns(is_comment_disabled: true)
+        expect(post.visible_comment_count(staff)).to eq(5)
       end
     end
 

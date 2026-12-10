@@ -114,11 +114,6 @@ module PostIndex
       relation.find_in_batches(batch_size: batch_size) do |batch|
         post_ids = batch.map(&:id).join(",")
 
-        comments_sql = <<-SQL
-          SELECT post_id, count(*) FROM comments
-          WHERE post_id IN (#{post_ids})
-          GROUP BY post_id
-        SQL
         pools_sql = <<-SQL
           SELECT post_id, ( SELECT COALESCE(array_agg(id), '{}'::int[]) FROM pools WHERE post_ids @> ('{}'::int[] || post_id) )
           FROM (SELECT unnest('{#{post_ids}}'::int[])) as input_list(post_id);
@@ -196,7 +191,6 @@ module PostIndex
         flag_reasons     = flags.values.map { |p, fid, fr, fn, fca| [p, fr] }.to_h
         flag_notes       = flags.values.map { |p, fid, fr, fn, fca| [p, fn] }.to_h
         flag_dates       = flags.values.map { |p, fid, fr, fn, fca| [p, fca] }.to_h
-        comment_counts   = conn.execute(comments_sql).values.to_h
         pool_ids         = conn.execute(pools_sql).values.map(&array_parse).to_h
         set_ids          = conn.execute(sets_sql).values.map(&array_parse).to_h
         fave_ids         = conn.execute(faves_sql).values.map(&array_parse).to_h
@@ -222,7 +216,6 @@ module PostIndex
         empty = []
         batch.map! do |p|
           index_options = {
-            comment_count:            comment_counts[p.id] || 0,
             pools:                    pool_ids[p.id]       || empty,
             sets:                     set_ids[p.id]        || empty,
             faves:                    fave_ids[p.id]       || empty,
@@ -323,7 +316,7 @@ module PostIndex
       tag_count_invalid:        tag_count_invalid,
       tag_count_lore:           tag_count_lore,
 
-      comment_count:            options[:comment_count] || comment_count,
+      comment_count:            is_comment_disabled? ? 0 : public_comment_count,
       file_size:                file_size,
       parent:                   parent_id,
       pools:                    options[:pools]      || ::Pool.where("post_ids @> ARRAY[?]::int[]", id).pluck(:id),

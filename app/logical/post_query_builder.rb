@@ -99,7 +99,8 @@ class PostQueryBuilder
     relation = add_array_range_relation(relation, q[:post_tag_count], "posts.tag_count")
 
     TagQuery::COUNT_METATAGS.each do |column|
-      relation = add_array_range_relation(relation, q[column.to_sym], "posts.#{column}")
+      field = column == "comment_count" ? "COALESCE(posts.public_comment_count, posts.comment_count)" : "posts.#{column}"
+      relation = add_array_range_relation(relation, q[column.to_sym], field)
     end
 
     if q[:md5]

@@ -178,7 +178,7 @@
     </div>
 
     <% mobile_tabs = [{ key: "tags", label: "Tags", panel: "post-show-tags" }] %>
-    <% mobile_tabs << { key: "comments", label: "Comments (#{@post.comment_count})", panel: "post-show-comments" } unless CurrentUser.hide_comments? %>
+    <% mobile_tabs << { key: "comments", label: "Comments (#{@post.visible_comment_count(CurrentUser.user)})", panel: "post-show-comments" } unless CurrentUser.hide_comments? %>
     <%= render MobileTabsComponent.new(
       id: "mobile-tabs",
       html_class: "tabs",
