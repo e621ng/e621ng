@@ -560,14 +560,20 @@ class PostSet < ApplicationRecord
       case params[:order]
       when "name"
         q = q.order(:name, id: :desc)
+      when "name_desc"
+        q = q.order(name: :desc, id: :desc)
       when "shortname"
         q = q.order(:shortname, id: :desc)
       when "postcount", "post_count"
         q = q.order(post_count: :desc, id: :desc)
-      when "created_at"
+      when "post_count_asc"
+        q = q.order(post_count: :asc, id: :desc)
+      when "created_at", "id_asc"
         q = q.order(:id)
       when "update", "updated_at"
         q = q.order(updated_at: :desc)
+      when "updated_at_asc"
+        q = q.order(updated_at: :asc)
       else
         q = q.order(id: :desc)
       end
