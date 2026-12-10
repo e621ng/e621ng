@@ -74,6 +74,17 @@ RSpec.describe Comment do
       expect(Comment.search(body_matches: "stored")).to contain_exactly(comment_alpha)
       expect(Comment.search(body_matches: "alpha")).not_to include(comment_alpha)
     end
+
+    it "strips punctuation from stopword searches and keeps them off the trigram index" do
+      match = make_comment(body: "is it her? yes")
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("LIKE") }
+      result = ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        Comment.search(body_matches: "her?").to_a
+      end
+      expect(result).to include(match)
+      expect(queries).to all(include("lower(body || '') LIKE"))
+    end
   end
 
   # -------------------------------------------------------------------------

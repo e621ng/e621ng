@@ -75,6 +75,24 @@ RSpec.describe CommentsController do
       end
     end
 
+    describe "body_matches timeout" do
+      it "returns 422 without logging an exception" do
+        allow(Comment).to receive(:search).and_raise(ActiveRecord::QueryCanceled)
+        expect do
+          get comments_path(format: :json, search: { body_matches: "her" })
+        end.not_to change(ExceptionLog, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "still logs timeouts for other searches" do
+        allow(Comment).to receive(:search).and_raise(ActiveRecord::QueryCanceled)
+        expect do
+          get comments_path(format: :json, search: { post_id: "1" })
+        end.to change(ExceptionLog, :count).by(1)
+        expect(response).to have_http_status(:internal_server_error)
+      end
+    end
+
     describe "is_hidden search param" do
       it "returns 403 for anonymous — param is not permitted" do
         get comments_path(format: :json, search: { is_hidden: "true" })

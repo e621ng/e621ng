@@ -4,6 +4,7 @@ class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true
 
   TSQUERY_FUNCTIONS = { plain: "plainto_tsquery", websearch: "websearch_to_tsquery" }.freeze
+  TSQUERY_FALLBACK_MAX_WORDS = 3
 
   concerning :SearchMethods do
     class_methods do
@@ -112,18 +113,33 @@ class ApplicationRecord < ActiveRecord::Base
 
       # Full-text search on column, falling back to a substring match when
       # Postgres rejects the query for having no lexemes (stopwords like
-      # "myself", or only punctuation/emoji), since that would never match.
+      # "myself"), since that would never match.
       # vector_column: a stored to_tsvector('english', column), matched instead of parsing column per row
-      def tsquery_matches(column, value, mode: :plain, vector_column: nil)
+      # fallback_index: false keeps the substring fallback off trigram indexes, whose
+      #   candidate sets for stopwords are huge; use it when the caller orders by an indexed column
+      def tsquery_matches(column, value, mode: :plain, vector_column: nil, fallback_index: true)
         return none if value.blank?
 
         function = TSQUERY_FUNCTIONS.fetch(mode)
-        if tsquery_rejected?(value, mode: mode)
-          where("lower(#{column}) LIKE :value ESCAPE E'\\\\'", value: "*#{value}*".downcase.to_escaped_for_sql_like)
-        else
+        unless tsquery_rejected?(value, mode: mode)
           vector = vector_column || "to_tsvector('english', #{column})"
-          where("#{vector} @@ #{function}('english', :value)", value: value)
+          return where("#{vector} @@ #{function}('english', :value)", value: value)
         end
+
+        words = tsquery_fallback_words(value)
+        return none if words.nil?
+
+        target = fallback_index ? "lower(#{column})" : "lower(#{column} || '')"
+        where("#{target} LIKE :value", value: "%#{words}%")
+      end
+
+      # Letters and digits only, so the fallback is a plain word substring.
+      # nil when nothing is left (punctuation/emoji) or the phrase is long enough to be slow and rarely useful.
+      def tsquery_fallback_words(value)
+        words = value.downcase.gsub(/[^\p{L}\p{N}]+/, " ").split
+        return nil if words.empty? || words.size > TSQUERY_FALLBACK_MAX_WORDS
+
+        words.join(" ")
       end
 
       def tsquery_rejected?(value, mode: :plain)
