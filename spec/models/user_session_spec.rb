@@ -53,6 +53,12 @@ RSpec.describe UserSession do
       expect(record.user_agent).to be_valid_encoding
     end
 
+    it "stores a non-UTF-8 user agent without its invalid bytes" do
+      latin1 = instance_double(ActionDispatch::Request, remote_ip: "203.0.113.9", user_agent: "P\xF6rr\xF6bot 2.0.0".b)
+      record, = described_class.mint!(user, request: latin1, remember: false)
+      expect(record.reload.user_agent).to eq("Prrbot 2.0.0")
+    end
+
     it "revokes the least recently used touched rows beyond the cap, leaving untouched rows alone" do
       stub_const("UserSession::MAX_ACTIVE", 2)
       oldest = create(:user_session, user: user, created_at: 3.days.ago, last_seen_at: 2.days.ago)
