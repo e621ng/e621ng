@@ -84,7 +84,8 @@ class SearchTrendHourly < ApplicationRecord
     now = Time.now.utc
     processed_tags = []
 
-    grouped.each do |(tag, hour_time), items|
+    # Sorted so concurrent upserts lock rows in the same order and can't deadlock
+    grouped.sort_by(&:first).each do |(tag, hour_time), items|
       next if tag.blank?
       next unless valid_tag?(tag)
       next if SearchTrendBlacklist.blacklisted?(tag)
