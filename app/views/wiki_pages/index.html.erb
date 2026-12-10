@@ -6,24 +6,29 @@
       <h1>Wiki</h1>
 
       <%= render "search" %>
-      <table class="striped">
-        <thead>
-          <tr>
-            <th>Title</th>
-            <th>Last edited</th>
-            <th>History</th>
-          </tr>
-        </thead>
-        <tbody>
+      <div class="index-list index-list-fit wiki-list">
+        <nav class="index-list-header" aria-label="Sort wiki pages">
+          <span class="index-list-sort-by">Sort by</span>
+          <%= wiki_page_sort_link(:id, "ID", "wl-id") %>
+          <%= wiki_page_sort_link(:title, "Title", "wl-title") %>
+          <%= wiki_page_sort_link(:post_count, "Posts", "wl-posts") %>
+          <%= wiki_page_sort_link(:updated_at, "Last edited", "wl-edited") %>
+          <span class="wl-history index-list-actions index-list-column-label">History</span>
+        </nav>
+
+        <ul class="index-list-items">
           <% @wiki_pages.each do |wiki_page| %>
-            <tr>
-              <td class="category-<%= wiki_page.category_id %>"><%= link_to wiki_page.pretty_title, wiki_page_path(wiki_page) %></td>
-              <td><%= compact_time wiki_page.updated_at %> by <%= link_to_user wiki_page.updater %></td>
-              <td><%= link_to "History", wiki_page_versions_path(search: { wiki_page_id: wiki_page.id }) %></td>
-            </tr>
+            <% post_count = wiki_page.tag&.post_count.to_i %>
+            <li id="wiki-page-<%= wiki_page.id %>" class="index-list-item wiki-list-item">
+              <div class="wl-id index-list-muted index-list-number"><span class="index-list-label">#</span><%= wiki_page.id %></div>
+              <div class="wl-title category-<%= wiki_page.category_id %>"><%= link_to wiki_page.pretty_title, wiki_page_path(wiki_page) %></div>
+              <div class="wl-posts index-list-number"><%= number_with_delimiter(post_count) %><span class="index-list-label"> <%= "post".pluralize(post_count) %></span></div>
+              <div class="wl-edited index-list-muted"><%= compact_time wiki_page.updated_at %> by <%= link_to_user wiki_page.updater %></div>
+              <div class="wl-history index-list-actions"><%= link_to "History", wiki_page_versions_path(search: { wiki_page_id: wiki_page.id }) %></div>
+            </li>
           <% end %>
-        </tbody>
-      </table>
+        </ul>
+      </div>
 
       <%= render PaginatorComponent.new(records: @wiki_pages) %>
     </section>
