@@ -200,6 +200,22 @@ RSpec.describe EmailBlacklist do
         expect(EmailBlacklist.is_banned?("user@safe.org")).to be false
       end
 
+      it "skips the MX lookup for a domain that is not a valid hostname" do
+        create(:email_blacklist, domain: "spam.example.com")
+        allow(EmailBlacklist).to receive(:get_mx_records).and_return([])
+
+        expect(EmailBlacklist.is_banned?("user@ex\u00E4mple.com")).to be false
+        expect(EmailBlacklist.is_banned?("user@#{'a' * 64}.com")).to be false
+        expect(EmailBlacklist).not_to have_received(:get_mx_records)
+      end
+
+      it "still matches a blacklisted non-ASCII domain directly" do
+        create(:email_blacklist, domain: "spam.example.com")
+        EmailBlacklist.where(domain: "spam.example.com").update_all(domain: "sp\u00E4m.example.com")
+
+        expect(EmailBlacklist.is_banned?("user@sp\u00E4m.example.com")).to be true
+      end
+
       it "does not match an MX host that only shares trailing characters" do
         create(:email_blacklist, domain: "tmail.com")
         stub_mx("safe.org", ["mx.hotmail.com"])
