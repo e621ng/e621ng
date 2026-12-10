@@ -30,6 +30,8 @@ class EmailBlacklist < ApplicationRecord
     return false if banned_domains.empty?
 
     return true if domain_matches?(banned_domains, email_domain)
+    # Resolv crashes on non-ASCII names, and invalid domains have no MX records anyway
+    return false if EmailAddressValidator.validation_error_domain_part(email_domain)
     get_mx_records(email_domain).any? { |mx_domain| domain_matches?(banned_domains, mx_domain) }
   end
 
