@@ -3,51 +3,55 @@
     <h1>Users</h1>
 
     <%= render "search" %>
-    <table class="striped">
-      <thead>
-        <tr>
-          <th></th>
-          <th>Name</th>
-          <th>Posts</th>
-          <th>Deleted</th>
-          <% if CurrentUser.is_admin? %>
-            <th>Email</th>
-            <th>Last IP</th>
-          <% end %>
-          <th>Notes</th>
-          <th>Edits</th>
-          <th>Level</th>
-          <th>Joined</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @users.each do |user| %>
-          <tr>
-            <td>
-              <% if CurrentUser.is_admin? %>
-                <%= link_to "Edit", edit_staff_user_path(user) %>
-              <% end %>
-            </td>
-            <td>
-              <%= link_to_user user %>
-            </td>
-            <td><%= link_to user.post_upload_count, posts_path(:tags => "user:#{user.name}") %></td>
-            <td><%= user.post_deleted_count %></td>
-            <% if CurrentUser.is_admin? %>
-              <td>
-                <%= user.email %>
-                <%= email_domain_search(user.email) %>
-              </td>
-              <td><%= link_to_ip(user.last_ip_addr) %></td>
-            <% end %>
-            <td><%= link_to user.note_version_count, note_versions_path(:search => {:updater_id => user.id}) %></td>
-            <td><%= link_to user.post_update_count, post_versions_path(:search => {:updater_id => user.id}) %></td>
-            <td><%= "(Unactivated)" unless user.is_verified? %> <%= user.level_string %></td>
-            <td><%= compact_time user.created_at %></td>
-          </tr>
+    <% admin = CurrentUser.is_admin? %>
+    <%= tag.div(class: ["index-list", "index-list-fit", "user-list", ("index-list-wide user-list-admin" if admin)]) do %>
+      <nav class="index-list-header" aria-label="Sort users">
+        <span class="index-list-sort-by">Sort by</span>
+        <% if admin %>
+          <span class="ul-edit index-list-column-label"></span>
         <% end %>
-      </tbody>
-    </table>
+        <span class="ul-name index-list-column-label">Name</span>
+        <% if admin %>
+          <span class="ul-email index-list-column-label">Email</span>
+          <span class="ul-ip index-list-column-label">Last IP</span>
+        <% end %>
+        <span class="ul-posts index-list-column-label">Posts</span>
+        <span class="ul-deleted index-list-column-label">Deleted</span>
+        <span class="ul-notes index-list-column-label">Notes</span>
+        <span class="ul-edits index-list-column-label">Edits</span>
+        <span class="ul-level index-list-column-label">Level</span>
+        <%= user_sort_link(:created_at, "Joined", "ul-joined") %>
+      </nav>
+
+      <ul class="index-list-items">
+        <% @users.each do |user| %>
+          <li id="user-<%= user.id %>" class="index-list-item user-list-item">
+            <div class="ul-name"><%= link_to_user user %></div>
+            <% if admin %>
+              <%# On a card, the email and the IP share a line, as do the join date and the edit link below %>
+              <div class="ul-contact">
+                <div class="ul-email index-list-muted">
+                  <%= user.email %>
+                  <%= email_domain_search(user.email) %>
+                </div>
+                <div class="ul-ip index-list-muted"><%= link_to_ip(user.last_ip_addr) %></div>
+              </div>
+            <% end %>
+            <div class="ul-posts index-list-number"><%= link_to user.post_upload_count, posts_path(:tags => "user:#{user.name}") %><span class="index-list-label"> <%= "post".pluralize(user.post_upload_count) %></span></div>
+            <div class="ul-deleted index-list-number index-list-muted"><%= user.post_deleted_count %><span class="index-list-label"> deleted</span></div>
+            <div class="ul-notes index-list-number"><%= link_to user.note_version_count, note_versions_path(:search => {:updater_id => user.id}) %><span class="index-list-label"> <%= "note".pluralize(user.note_version_count) %></span></div>
+            <div class="ul-edits index-list-number"><%= link_to user.post_update_count, post_versions_path(:search => {:updater_id => user.id}) %><span class="index-list-label"> <%= "edit".pluralize(user.post_update_count) %></span></div>
+            <div class="ul-level"><%= "(Unactivated)" unless user.is_verified? %> <%= user.level_string %></div>
+            <div class="ul-footer">
+              <div class="ul-joined index-list-muted"><span class="index-list-label">joined </span><%= compact_time user.created_at %></div>
+              <% if admin %>
+                <div class="ul-edit"><%= link_to "Edit", edit_staff_user_path(user) %></div>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
 
     <%= render PaginatorComponent.new(records: @users) %>
 

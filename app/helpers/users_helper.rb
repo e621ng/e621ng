@@ -45,6 +45,19 @@ module UsersHelper
     end
   end
 
+  # Sortable columns of the user index, see IndexSortHelper. Only the join date sorts from the list: the other
+  # orders read every user (or join their statuses) on a table of millions, so they stay in the search form.
+  USER_INDEX_SORTS = {
+    created_at: { "id_desc" => "descending", "id_asc" => "ascending" },
+  }.freeze
+
+  # The user index defaults to the newest users; no column sorts by the search form's other orders.
+  def user_sort_link(column, label, classes)
+    aliases = %w[name post_upload_count note_count post_update_count upload_karma].index_with { nil }
+    current = current_index_order(USER_INDEX_SORTS, default: "id_desc", aliases: aliases)
+    index_sort_link(USER_INDEX_SORTS, column, label, classes, current: current)
+  end
+
   def email_sig(user, purpose, expires = nil)
     EmailLinkValidator.generate(user.id.to_s, purpose, expires)
   end

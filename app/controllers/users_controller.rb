@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class UsersController < ApplicationController
+  include ConditionalSearchCount
+
   respond_to :html, :json
   skip_before_action :api_check
   before_action :logged_in_only, only: %i[edit upload_limit update avatar_menu upload_tags]
@@ -14,7 +16,11 @@ class UsersController < ApplicationController
     if params[:name].present?
       redirect_to user_path(id: params[:name])
     else
-      @users = User.search(search_params).includes(:user_status).paginate(params[:page], limit: params[:limit], search_count: params[:search])
+      # Only enable COUNT for searches that actually narrow results, so sorting alone doesn't count every user
+      search_params_for_count = search_count_params(
+        narrowing: %i[id created_at updated_at level about_me avatar_id email_matches name_matches min_level max_level ip_addr can_approve_posts can_upload_free can_karma_free],
+      )
+      @users = User.search(search_params).includes(:user_status).paginate(params[:page], limit: params[:limit], search_count: search_params_for_count)
       respond_with(@users) do |format|
         format.json do
           render json: UserBlueprint.render_as_hash(@users)
