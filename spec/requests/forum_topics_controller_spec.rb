@@ -38,6 +38,20 @@ RSpec.describe ForumTopicsController do
       assert_select "a.forum-post-link", text: forum_topic.title
     end
 
+    it "batches the hidden post counts for Accept: */* requests" do
+      CurrentUser.scoped(user) { create(:forum_topic) }
+      sign_in_as user
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("COUNT(*)") && payload[:sql].include?("forum_posts") }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        get forum_topics_path, headers: { "Accept" => "*/*" }
+      end
+
+      expect(response).to have_http_status(:success)
+      expect(queries).to contain_exactly(a_string_including("GROUP BY"))
+    end
+
     it "lists all visible topics (JSON)" do
       sign_in_as user
       get forum_topics_path(format: :json)

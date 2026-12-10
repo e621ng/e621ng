@@ -23,7 +23,8 @@ class ForumTopicsController < ApplicationController
     @forum_topics = @query
                     .includes(:creator, :updater)
                     .paginate(params[:page], limit: per_page, search_count: params[:search])
-    ForumTopic.preload_hidden_post_counts(@forum_topics, CurrentUser.user) if request.format.html?
+    # Not html?: an Accept: */* request has a bare */* format but still renders HTML.
+    ForumTopic.preload_hidden_post_counts(@forum_topics, CurrentUser.user) unless request.format.json?
 
     respond_with(@forum_topics)
   end
