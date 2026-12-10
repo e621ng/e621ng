@@ -95,6 +95,7 @@ class User < ApplicationRecord
   validate :validate_email_address_allowed, on: %i[create update], if: ->(rec) { (rec.new_record? && rec.email.present?) || (rec.email.present? && rec.email_changed?) }
 
   normalizes :profile_about, :profile_artinfo, with: ->(value) { value.gsub("\r\n", "\n") }
+  normalizes :blacklisted_tags, with: ->(value) { value.gsub(/\r\n?/, "\n") }
   validates :name, presence: true, if: -> { new_record? || name_changed? } # NOTE: validation order is important here. See UserNameValidator for details.
   validates :name, user_name: true, on: :create
   validates :default_image_size, inclusion: { in: %w[large fit fitv original] }
@@ -107,11 +108,12 @@ class User < ApplicationRecord
   validates :password_confirmation, presence: { if: ->(rec) { rec.new_record? || rec.old_password.present? } }
   validate :validate_ip_addr_is_not_banned, on: :create
   validate :validate_sock_puppets, on: :create, if: -> { Danbooru.config.enable_sock_puppet_validation? }
-  before_validation :normalize_blacklisted_tags, if: ->(rec) { rec.blacklisted_tags_changed? }
+  before_validation :normalize_blacklist
   before_validation :normalize_favorite_tags, if: ->(rec) { rec.favorite_tags_changed? }
   before_validation :staff_cant_disable_dmail
   before_validation :blank_out_nonexistent_avatars
   validates :blacklisted_tags, length: { maximum: 150_000 }
+  validate :validate_blacklist_rules, if: ->(rec) { rec.blacklist_rules_changed? || rec.blacklist_rules_assigned? }
   validate :validate_favorite_tags_count
   validates :custom_style, length: { maximum: 500_000 }
   validates :custom_title, length: { maximum: 100 }, allow_blank: true
@@ -127,6 +129,7 @@ class User < ApplicationRecord
   after_update :revoke_sessions_on_credential_change, if: :saved_change_to_bcrypt_password_hash?
   after_save :update_cache
   after_save :clear_cropped_avatar_on_avatar_change
+  after_save :clear_blacklist_rules_assigned
 
   after_create_commit :enqueue_automod_user_check
   after_update_commit :enqueue_automod_user_update_check,
@@ -564,8 +567,125 @@ class User < ApplicationRecord
   end
 
   module BlacklistMethods
-    def normalize_blacklisted_tags
-      self.blacklisted_tags = TagAlias.to_aliased_query(blacklisted_tags, comments: true) if blacklisted_tags.present?
+    extend ActiveSupport::Concern
+
+    VALID_BLACKLIST_RULE_TYPES = %w[normal protected].freeze
+
+    module ClassMethods
+      def blacklist_rules_from_legacy(text)
+        text.to_s.split(/\r?\n/).filter_map do |line|
+          cleaned = line.strip
+          next if cleaned.empty?
+
+          {
+            "name"  => "",
+            "lines" => [cleaned],
+            "type"  => "normal",
+          }
+        end
+      end
+
+      def legacy_blacklist_from_rules(rules)
+        Array(rules).flat_map { |rule| Array(rule["lines"]) }.uniq.join("\n")
+      end
+
+      def extract_blacklist_tag_names(lines)
+        category_pattern = TagCategory::MAPPING.keys.sort_by { |x| -x.size }.join("|")
+        lines.flat_map do |line|
+          cleaned = line.to_s.dup
+          cleaned.gsub!(/(^| )(-)?(#{category_pattern}):(\S)/i, "\\1\\2\\4")
+          cleaned.gsub!(/, (-)?(#{category_pattern}):(\S)/i, ", \\1\\3")
+          cleaned = cleaned.downcase.sub(/(?: |^)#.*/, "")
+          cleaned.split.filter_map do |token|
+            tag = token.gsub(/\A[-~]+/, "")
+            tag unless tag.empty?
+          end
+        end.uniq
+      end
+
+      def rewrite_blacklists!(tag_pattern, overrides: nil)
+        User.without_timeout do
+          User.where_ilike(:blacklisted_tags, "*#{tag_pattern}*").find_in_batches(batch_size: 50) do |users|
+            all_lines = users.flat_map do |user|
+              if user.blacklist_rules.present?
+                user.blacklist_rules.flat_map { |rule| Array(rule["lines"]) }
+              else
+                user.blacklisted_tags.to_s.split("\n")
+              end
+            end
+            TagAlias.with_preloaded(extract_blacklist_tag_names(all_lines)) do
+              users.each do |user|
+                user.rewrite_blacklist!(overrides: overrides)
+              end
+            end
+          end
+        end
+      end
+    end
+
+    def blacklist_rules=(value)
+      @blacklist_rules_assigned = true
+      super
+    end
+
+    def blacklist_rules_assigned?
+      @blacklist_rules_assigned == true
+    end
+
+    def effective_blacklist_rules
+      return blacklist_rules if blacklist_rules.present?
+      return [] if blacklisted_tags.blank?
+
+      User.blacklist_rules_from_legacy(blacklisted_tags)
+    end
+
+    def normalize_blacklist
+      if blacklist_rules_assigned?
+        normalize_blacklist_rules
+      elsif blacklisted_tags_changed?
+        normalize_legacy_blacklist
+      end
+    end
+
+    def validate_blacklist_rules
+      if @blacklist_rule_errors.present?
+        @blacklist_rule_errors.each { |message| errors.add(:blacklist_rules, message) }
+        return
+      end
+
+      return unless blacklist_rules_changed?
+
+      rule_errors, = process_blacklist_rules(blacklist_rules, alias_lines: false)
+      rule_errors.each { |message| errors.add(:blacklist_rules, message) }
+    end
+
+    def rewrite_blacklist!(overrides: nil)
+      if blacklist_rules.present?
+        fixed_rules = blacklist_rules.filter_map do |rule|
+          rewritten = TagAlias.to_aliased_query(
+            Array(rule["lines"]).join("\n"),
+            overrides: overrides,
+            comments: true,
+          )
+          lines = rewritten.split("\n").map(&:strip).compact_blank.uniq
+          next if lines.empty?
+
+          {
+            "name"  => rule["name"].to_s.strip,
+            "lines" => lines,
+            "type"  => rule["type"],
+          }
+        end
+        fixed_legacy = User.legacy_blacklist_from_rules(fixed_rules)
+        return if fixed_rules == blacklist_rules && fixed_legacy == blacklisted_tags
+
+        update_columns(blacklist_rules: fixed_rules, blacklisted_tags: fixed_legacy)
+      else
+        fixed_legacy = TagAlias.to_aliased_query(blacklisted_tags, overrides: overrides, comments: true)
+        return if fixed_legacy == blacklisted_tags
+
+        update_column(:blacklisted_tags, fixed_legacy)
+      end
     end
 
     def normalize_favorite_tags
@@ -585,6 +705,120 @@ class User < ApplicationRecord
       bltags = blacklisted_tags.split("\n").map(&:downcase)
       strings = %W[user:#{user.name.downcase} user:!#{user.id} username:#{user.name.downcase} userid:#{user.id}]
       strings.any? { |str| bltags.include?(str) }
+    end
+
+    private
+
+    def clear_blacklist_rules_assigned
+      @blacklist_rules_assigned = false
+    end
+
+    def normalize_legacy_blacklist
+      @blacklist_rule_errors = []
+      if blacklisted_tags.present?
+        normalized_lines = TagAlias.to_aliased_query(blacklisted_tags, comments: true)
+                                   .split("\n")
+                                   .map(&:strip)
+                                   .compact_blank
+                                   .uniq
+        normalized_text = normalized_lines.join("\n")
+        self[:blacklisted_tags] = normalized_text
+        self[:blacklist_rules] = User.blacklist_rules_from_legacy(normalized_text)
+      else
+        self[:blacklisted_tags] = blacklisted_tags.nil? ? nil : ""
+        self[:blacklist_rules] = []
+      end
+    end
+
+    def normalize_blacklist_rules
+      @blacklist_rule_errors, normalized = process_blacklist_rules(blacklist_rules, alias_lines: true)
+      return unless @blacklist_rule_errors.empty?
+
+      self[:blacklist_rules] = normalized
+      self[:blacklisted_tags] = User.legacy_blacklist_from_rules(normalized)
+    end
+
+    def process_blacklist_rules(rules, alias_lines:)
+      unless rules.is_a?(Array)
+        return [["must be an array"], nil]
+      end
+
+      rule_errors = []
+      prepared = rules.each_with_index.filter_map do |raw_rule, index|
+        prepare_blacklist_rule(raw_rule, index, rule_errors)
+      end
+
+      return [rule_errors, nil] unless rule_errors.empty?
+      return [[], prepared.map { |rule| rule.slice("name", "lines", "type") }] unless alias_lines
+
+      alias_blacklist_rules(prepared, rule_errors)
+    end
+
+    def prepare_blacklist_rule(raw_rule, index, rule_errors)
+      unless raw_rule.is_a?(Hash)
+        rule_errors << "entry at index #{index} must be an object"
+        return nil
+      end
+
+      rule = raw_rule.stringify_keys
+      raw_name = rule["name"]
+      if !raw_name.nil? && !raw_name.is_a?(String)
+        rule_errors << "entry at index #{index} name must be a string"
+      end
+
+      rule_type = rule["type"]
+      unless rule_type.is_a?(String) && VALID_BLACKLIST_RULE_TYPES.include?(rule_type)
+        rule_errors << "entry at index #{index} has an invalid type"
+      end
+
+      raw_lines = rule["lines"]
+      if !raw_lines.is_a?(Array)
+        rule_errors << "entry at index #{index} lines must be an array"
+        return nil
+      elsif raw_lines.any? { |line| !line.is_a?(String) }
+        rule_errors << "entry at index #{index} lines must contain only strings"
+        return nil
+      end
+
+      cleaned_lines = raw_lines.flat_map { |line| line.split(/\r?\n/) }.map(&:strip).compact_blank
+      if cleaned_lines.empty?
+        rule_errors << "entry at index #{index} must contain at least one non-empty line"
+        return nil
+      end
+
+      {
+        "index" => index,
+        "name"  => raw_name.to_s.strip,
+        "lines" => cleaned_lines,
+        "type"  => rule_type,
+      }
+    end
+
+    def alias_blacklist_rules(prepared, rule_errors)
+      all_lines = prepared.flat_map { |rule| rule["lines"] }
+      normalized = []
+
+      TagAlias.with_preloaded(User.extract_blacklist_tag_names(all_lines)) do
+        prepared.each do |rule|
+          rewritten = TagAlias.to_aliased_query(rule["lines"].join("\n"), comments: true)
+          aliased_lines = rewritten.split("\n").map(&:strip).compact_blank.uniq
+          if aliased_lines.empty?
+            rule_index = rule["index"]
+            rule_errors << "entry at index #{rule_index} must contain at least one valid line"
+            next
+          end
+
+          normalized << {
+            "name"  => rule["name"],
+            "lines" => aliased_lines,
+            "type"  => rule["type"],
+          }
+        end
+      end
+
+      return [rule_errors, nil] unless rule_errors.empty?
+
+      [rule_errors, normalized]
     end
   end
 
@@ -1335,6 +1569,8 @@ class User < ApplicationRecord
     @upload_slots_pieces = nil
     @feedback_pieces = nil
     @is_artist = nil
+    @blacklist_rules_assigned = false
+    @blacklist_rule_errors = nil
     self
   end
 

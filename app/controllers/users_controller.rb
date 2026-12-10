@@ -359,7 +359,51 @@ class UsersController < ApplicationController
     permitted_params += %i[enable_compact_uploader] if context != :create && CurrentUser.post_upload_count >= 10
     permitted_params += %i[name email] if context == :create
 
-    params.require(:user).permit(permitted_params)
+    user_input = params.require(:user)
+    permitted = user_input.except(:blacklist_rules).permit(permitted_params).to_h
+    if user_input.key?(:blacklist_rules)
+      permitted["blacklist_rules"] = extract_blacklist_rules_param(user_input[:blacklist_rules])
+    end
+    permitted
+  end
+
+  def extract_blacklist_rules_param(raw)
+    if raw.is_a?(String)
+      begin
+        raw = JSON.parse(raw)
+      rescue JSON::ParserError
+        return raw
+      end
+    end
+
+    return raw unless raw.is_a?(Array)
+
+    raw.map { |entry| extract_blacklist_rule_entry(entry) }
+  end
+
+  def extract_blacklist_rule_entry(entry)
+    return entry.slice("name", "type", "lines") if entry.is_a?(Hash)
+    return entry unless entry.is_a?(ActionController::Parameters)
+
+    non_scalar_keys = %i[name type lines].select do |key|
+      next false unless entry.key?(key)
+
+      val = entry[key]
+      key == :lines ? (!val.is_a?(Array) || val.any? { |line| !line.is_a?(String) }) : !(val.nil? || val.is_a?(String))
+    end
+
+    hash = entry.except(*non_scalar_keys).permit(:name, :type, lines: []).to_h
+    non_scalar_keys.each do |key|
+      val = entry[key]
+      hash[key.to_s] = if val.is_a?(ActionController::Parameters)
+                         {}
+                       elsif val.is_a?(Array)
+                         val.map { |item| item.is_a?(ActionController::Parameters) ? {} : item }
+                       else
+                         val
+                       end
+    end
+    hash
   end
 
   def search_params

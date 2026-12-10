@@ -15,6 +15,7 @@
   <meta name="blacklisted-tags" content="[]">
   <meta name="blacklist-users" content="false">
 <% end %>
+<meta name="blacklist-rules" content="<%= CurrentUser.user.blacklist_rules.to_json %>">
 
 <%# Data for autocomplete %>
 <meta name="metatags" content="<%= TagQuery::METATAGS.to_json %>">

@@ -517,12 +517,7 @@ class TagAlias < TagRelationship
   end
 
   def update_blacklists
-    User.without_timeout do
-      User.where_ilike(:blacklisted_tags, "*#{antecedent_name}*").find_each(batch_size: 50) do |user|
-        fixed_blacklist = TagAlias.to_aliased_query(user.blacklisted_tags, comments: true)
-        user.update_column(:blacklisted_tags, fixed_blacklist)
-      end
-    end
+    User.rewrite_blacklists!(antecedent_name)
   end
 
   # Not reversed by undo: subscribers stay on the consequent.

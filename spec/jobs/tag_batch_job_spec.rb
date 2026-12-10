@@ -111,6 +111,27 @@ RSpec.describe TagBatchJob do
         expect(user_without.reload.blacklisted_tags).to include("unrelated_tag")
       end
     end
+
+    context "when users have structured blacklist_rules" do
+      let!(:user_with_rules) do
+        create(
+          :user,
+          blacklist_rules: [
+            { "name" => "Keep", "lines" => ["old_tag -solo", "other_tag"], "type" => "protected" },
+          ],
+        )
+      end
+
+      before { job.migrate_blacklists("old_tag", "new_tag") }
+
+      it "rewrites the tag inside rules while keeping names and protection" do
+        user_with_rules.reload
+        expect(user_with_rules.blacklist_rules).to eq([
+          { "name" => "Keep", "lines" => ["new_tag -solo", "other_tag"], "type" => "protected" },
+        ])
+        expect(user_with_rules.blacklisted_tags).to eq("new_tag -solo\nother_tag")
+      end
+    end
   end
 
   describe "index reconciliation" do

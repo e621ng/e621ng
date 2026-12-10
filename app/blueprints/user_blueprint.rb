@@ -37,7 +37,7 @@ class UserBlueprint < Blueprinter::Base
     oauth_applications_beta
     updated_at email last_forum_read_at
     recent_tags comment_threshold default_image_size
-    favorite_tags blacklisted_tags time_zone per_page
+    favorite_tags blacklisted_tags blacklist_rules time_zone per_page
     custom_style favorite_count
     api_regen_multiplier api_burst_limit remaining_api_limit
     statement_timeout favorite_limit tag_query_limit unread_dmail_count

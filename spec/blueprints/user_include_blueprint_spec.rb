@@ -8,7 +8,7 @@ RSpec.describe UserIncludeBlueprint do
   let(:user) { create(:user) }
 
   it "includes the expected top-level keys" do
-    expect(result.keys).to match_array(%i[id name level level_string is can settings blacklist])
+    expect(result.keys).to match_array(%i[id name level level_string is can settings blacklist blacklist_rules])
   end
 
   it "serializes basic attributes" do
@@ -74,6 +74,25 @@ RSpec.describe UserIncludeBlueprint do
 
       it "returns an empty array" do
         expect(result[:blacklist]).to eq([])
+      end
+    end
+  end
+
+  describe "blacklist_rules field" do
+    context "when the user has blacklist rules" do
+      let(:rules) { [{ "name" => "Test", "lines" => ["tag1"], "type" => "protected" }] }
+      let(:user) { create(:user, blacklist_rules: rules) }
+
+      it "returns them as an array of rule hashes" do
+        expect(result[:blacklist_rules]).to eq(rules)
+      end
+    end
+
+    context "when the user has no blacklist rules" do
+      let(:user) { create(:user, blacklist_rules: []) }
+
+      it "returns an empty array" do
+        expect(result[:blacklist_rules]).to eq([])
       end
     end
   end

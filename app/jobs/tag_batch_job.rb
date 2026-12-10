@@ -60,11 +60,6 @@ class TagBatchJob < ApplicationJob
   end
 
   def migrate_blacklists(from, to)
-    User.without_timeout do
-      User.where_ilike(:blacklisted_tags, "*#{from}*").find_each(batch_size: 50) do |user|
-        fixed_blacklist = TagAlias.to_aliased_query(user.blacklisted_tags, overrides: { from => to }, comments: true)
-        user.update_column(:blacklisted_tags, fixed_blacklist)
-      end
-    end
+    User.rewrite_blacklists!(from, overrides: { from => to })
   end
 end

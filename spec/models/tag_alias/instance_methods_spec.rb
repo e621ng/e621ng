@@ -272,6 +272,29 @@ RSpec.describe TagAlias do
 
       expect(user.reload.blacklisted_tags).to include(ta.consequent_name)
       expect(user.reload.blacklisted_tags).not_to include(ta.antecedent_name)
+      expect(user.blacklist_rules).to eq([])
+    end
+
+    it "updates blacklist_rules while preserving rule names and protection" do
+      ta = create(:tag_alias,
+                  antecedent_name: "bl_rule_ant_#{SecureRandom.hex(4)}",
+                  consequent_name: "bl_rule_con_#{SecureRandom.hex(4)}")
+      ta.update_columns(status: "processing")
+
+      user = create(
+        :user,
+        blacklist_rules: [
+          { "name" => "Protected", "lines" => ["#{ta.antecedent_name} -solo", ta.consequent_name], "type" => "protected" },
+        ],
+      )
+
+      ta.update_blacklists
+
+      user.reload
+      expect(user.blacklist_rules).to eq([
+        { "name" => "Protected", "lines" => ["#{ta.consequent_name} -solo", ta.consequent_name], "type" => "protected" },
+      ])
+      expect(user.blacklisted_tags).to eq("#{ta.consequent_name} -solo\n#{ta.consequent_name}")
     end
   end
 

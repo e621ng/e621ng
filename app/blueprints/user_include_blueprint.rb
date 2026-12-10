@@ -40,4 +40,6 @@ class UserIncludeBlueprint < Blueprinter::Base
   field :blacklist do |user|
     user.blacklisted_tags.to_s.split("\n")
   end
+
+  field :blacklist_rules
 end

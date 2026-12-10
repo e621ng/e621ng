@@ -28,12 +28,14 @@ RSpec.describe UserDeletion do
       end
 
       it "clears email, tags, profile fields, and resets level to MEMBER" do
+        user.update!(blacklist_rules: [{ "name" => "Keep", "lines" => ["fox"], "type" => "protected" }])
         deletion.delete!
         user.reload
         expect(user.email).to eq("")
         expect(user.recent_tags).to eq("")
         expect(user.favorite_tags).to eq("")
         expect(user.blacklisted_tags).to eq("")
+        expect(user.blacklist_rules).to eq([])
         expect(user.profile_about).to eq("")
         expect(user.profile_artinfo).to eq("")
         expect(user.custom_style).to eq("")

@@ -3323,7 +3323,8 @@ furry -rating:s'::text,
     profile_about text DEFAULT ''::text NOT NULL,
     profile_artinfo text DEFAULT ''::text NOT NULL,
     avatar_id integer,
-    custom_title character varying DEFAULT ''::character varying NOT NULL
+    custom_title character varying DEFAULT ''::character varying NOT NULL,
+    blacklist_rules jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 
@@ -7064,6 +7065,7 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261210120000'),
 ('20261209215018'),
 ('20261209185515'),
 ('20261208214450'),

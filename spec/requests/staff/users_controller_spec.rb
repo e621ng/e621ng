@@ -362,6 +362,25 @@ RSpec.describe Staff::UsersController do
         expect(response).to redirect_to(edit_blacklist_staff_user_path(user))
         expect(flash[:notice]).to eq("Blacklist updated")
       end
+
+      it "rebuilds blacklist_rules as unnamed normal rules when blacklisted_tags changes" do
+        user.update!(blacklist_rules: [{ "name" => "Keep", "lines" => ["tag1"], "type" => "protected" }])
+        post update_blacklist_staff_user_path(user), params: { user: { blacklisted_tags: "tag1\r\ntag2" } }
+
+        expect(user.reload.blacklist_rules).to eq([
+          { "name" => "", "lines" => ["tag1"], "type" => "normal" },
+          { "name" => "", "lines" => ["tag2"], "type" => "normal" },
+        ])
+      end
+
+      it "preserves rule names and protection when the submitted text is unchanged modulo CRLF" do
+        rules = [{ "name" => "Keep", "lines" => %w[tag1 tag2], "type" => "protected" }]
+        user.update!(blacklist_rules: rules)
+
+        post update_blacklist_staff_user_path(user), params: { user: { blacklisted_tags: "tag1\r\ntag2" } }
+
+        expect(user.reload.blacklist_rules).to eq(rules)
+      end
     end
   end
 

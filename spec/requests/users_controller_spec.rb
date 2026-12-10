@@ -634,6 +634,74 @@ RSpec.describe UsersController do
         expect(flash[:notice]).to be_nil
         expect(user.reload.per_page).not_to eq(5000)
       end
+
+      it "saves valid blacklist_rules and syncs blacklisted_tags" do
+        rules = [
+          { name: "No Males", lines: ["male solo", "male -female"], type: "normal" },
+          { name: "Safe Guard", lines: ["young -rating:s"], type: "protected" },
+        ]
+
+        patch user_path(user, format: :json), params: { user: { blacklist_rules: rules } }, as: :json
+
+        expect(response).to have_http_status(:no_content)
+        user.reload
+        expect(user.blacklist_rules).to eq([
+          { "name" => "No Males", "lines" => ["male solo", "male -female"], "type" => "normal" },
+          { "name" => "Safe Guard", "lines" => ["young -rating:s"], "type" => "protected" },
+        ])
+        expect(user.blacklisted_tags).to eq("male solo\nmale -female\nyoung -rating:s")
+      end
+
+      it "accepts blacklist_rules serialized as a JSON string" do
+        rules_json = [{ name: "From Form", lines: ["fox"], type: "protected" }].to_json
+
+        patch user_path(user, format: :json), params: { user: { blacklist_rules: rules_json } }
+
+        expect(response).to have_http_status(:no_content)
+        user.reload
+        expect(user.blacklist_rules).to eq([{ "name" => "From Form", "lines" => ["fox"], "type" => "protected" }])
+        expect(user.blacklisted_tags).to eq("fox")
+      end
+
+      it "clears blacklist_rules and blacklisted_tags when given an empty array" do
+        user.update!(blacklist_rules: [{ "name" => "Old", "lines" => ["fox"], "type" => "protected" }])
+
+        patch user_path(user, format: :json), params: { user: { blacklist_rules: [] } }, as: :json
+
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.blacklist_rules).to eq([])
+        expect(user.blacklisted_tags).to eq("")
+      end
+
+      it "prefers blacklist_rules when both blacklist_rules and blacklisted_tags are sent" do
+        rules = [{ name: "JSON Wins", lines: ["wolf"], type: "protected" }]
+
+        patch user_path(user, format: :json),
+              params: { user: { blacklisted_tags: "legacy_only", blacklist_rules: rules } },
+              as: :json
+
+        expect(response).to have_http_status(:no_content)
+        expect(user.reload.blacklist_rules).to eq([{ "name" => "JSON Wins", "lines" => ["wolf"], "type" => "protected" }])
+        expect(user.blacklisted_tags).to eq("wolf")
+      end
+
+      it "returns 422 without overwriting existing rules on invalid blacklist_rules payloads" do
+        existing = [{ "name" => "Keep", "lines" => ["fox"], "type" => "protected" }]
+        user.update!(blacklist_rules: existing)
+
+        [
+          { user: { blacklist_rules: [{ name: "Bad", lines: [], type: "normal" }] } },
+          { user: { blacklist_rules: [{ name: "Bad", lines: ["wolf"], type: "unknown" }] } },
+          { user: { blacklist_rules: [{ name: "Bad", lines: "wolf", type: "normal" }] } },
+          { user: { blacklist_rules: ["wolf"] } },
+          { user: { blacklist_rules: "not valid json" } },
+        ].each do |payload|
+          patch user_path(user, format: :json), params: payload, as: :json
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.parsed_body["errors"]).to include("blacklist_rules")
+          expect(user.reload.blacklist_rules).to eq(existing)
+        end
+      end
     end
 
     context "when changing the password" do

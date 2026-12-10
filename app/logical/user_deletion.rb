@@ -76,6 +76,7 @@ class UserDeletion
       recent_tags: "",
       favorite_tags: "",
       blacklisted_tags: "",
+      blacklist_rules: [],
       time_zone: "Eastern Time (US & Canada)",
       email: "",
       email_verification_key: User.generate_email_verification_key,

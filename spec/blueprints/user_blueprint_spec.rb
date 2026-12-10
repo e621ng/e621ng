@@ -24,12 +24,12 @@ RSpec.describe UserBlueprint do
     end
 
     it "shows account settings only to the user themselves" do
-      expect(render(user, viewer: create(:user))).not_to include(:email, :blacklisted_tags, :has_mail)
-      expect(render(user, viewer: user)).to include(email: user.email, has_mail: user.has_mail?)
+      expect(render(user, viewer: create(:user))).not_to include(:email, :blacklisted_tags, :blacklist_rules, :has_mail)
+      expect(render(user, viewer: user)).to include(email: user.email, blacklist_rules: user.blacklist_rules, has_mail: user.has_mail?)
     end
 
     it "does not treat an unsaved user as the anonymous viewer's own record" do
-      expect(render(User.new, viewer: User.anonymous)).not_to include(:email, :blacklisted_tags, :last_logged_in_at)
+      expect(render(User.new, viewer: User.anonymous)).not_to include(:email, :blacklisted_tags, :blacklist_rules, :last_logged_in_at)
       expect(render(User.anonymous, viewer: User.anonymous, view: :full)).not_to include(:email, :flag_count)
     end
 
