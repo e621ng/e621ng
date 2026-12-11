@@ -89,7 +89,7 @@ class PostSetMaintainer < ApplicationRecord
     save
   end
 
-  module ValidaitonMethods
+  module ValidationMethods
     def ensure_not_set_owner
       if post_set.creator_id == user_id
         errors.add(:user, "owns this set and can't be added as a maintainer")
@@ -99,7 +99,7 @@ class PostSetMaintainer < ApplicationRecord
 
     def ensure_maintainer_count
       if PostSetMaintainer.where(post_set_id: post_set_id).count >= 75
-        errors.add(:post_set, "current have too many maintainers")
+        errors.add(:post_set, "currently has too many maintainers")
         false
       end
     end
@@ -139,5 +139,5 @@ class PostSetMaintainer < ApplicationRecord
     where(status: 'pending')
   end
 
-  include ValidaitonMethods
+  include ValidationMethods
 end
