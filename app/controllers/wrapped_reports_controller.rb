@@ -19,7 +19,9 @@ class WrappedReportsController < ApplicationController
       return render_status(404, "not_available", available_at: WrappedReport.available_at(year).utc.iso8601)
     end
 
-    report = WrappedReport.create_or_find_by!(user_id: CurrentUser.id, year: year)
+    # Look up first: create_or_find_by! alone fails an INSERT on every poll, which APM reports as an error.
+    report = WrappedReport.find_by(user_id: CurrentUser.id, year: year) ||
+             WrappedReport.create_or_find_by!(user_id: CurrentUser.id, year: year)
     return render(json: report.data, status: 200) if report.fresh?
 
     # Polling must not rerun an expensive failed build back to back.

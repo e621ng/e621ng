@@ -37,6 +37,15 @@ RSpec.describe WrappedReportsController do
       expect(WrappedReportJob).not_to have_enqueued_sidekiq_job(user.id, 2025)
     end
 
+    it "does not attempt an insert when the report already exists" do
+      WrappedReport.create!(user: user, year: 2025, status: "pending")
+      allow(WrappedReport).to receive(:create_or_find_by!).and_call_original
+      get_report(2025)
+      expect(WrappedReport).not_to have_received(:create_or_find_by!)
+      expect(response).to have_http_status(:accepted)
+      expect(WrappedReport.where(user_id: user.id, year: 2025).count).to eq(1)
+    end
+
     it "never regenerates a final report" do
       WrappedReport.create!(user: user, year: 2025, status: "ready", final: true, data: { "year" => 2025 },
                             schema_version: Wrapped::ReportBuilder::SCHEMA_VERSION, generated_at: 60.days.ago)
