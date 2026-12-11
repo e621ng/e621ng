@@ -55,22 +55,6 @@ RSpec.describe PostSetCleanupJob do
       end
     end
 
-    context "with type :set (legacy jobs enqueued before the pool_string removal)" do
-      let(:set_id) { 42 }
-      let!(:post_in_set) { create(:post).tap { |p| Post.where(id: p.id).update_all(pool_string: "set:#{set_id}") } }
-
-      before { create(:post) } # a post without the token, to prove scoping
-
-      it "enqueues a reindex for posts that carried the set token" do
-        expect { perform(:set, set_id) }
-          .to enqueue_sidekiq_job(BulkIndexUpdateJob).with("Post", [post_in_set.id])
-      end
-
-      it "does not enqueue anything when no posts carry the token" do
-        expect { perform(:set, 999_999) }.not_to enqueue_sidekiq_job(BulkIndexUpdateJob)
-      end
-    end
-
     context "when type is passed as a string" do
       let(:pool_id) { 42 }
       let!(:post_in_pool) { create(:post).tap { |p| p.update_columns(pool_ids: [pool_id]) } }

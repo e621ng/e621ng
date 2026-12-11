@@ -97,18 +97,16 @@ RSpec.describe Post do
     end
 
     describe "#pool_ids" do
-      it "returns the raw column value when present" do
-        post = build(:post, pool_ids: [42])
-        expect(post.pool_ids).to eq([42])
-      end
-
-      it "returns an empty array when the column is NULL" do
+      it "defaults to an empty array" do
         post = create(:post)
-        post.update_columns(pool_ids: nil)
-        post.reload
-        expect(post.pool_ids).to eq([])
+        expect(post.reload.pool_ids).to eq([])
         expect(post.pools).to be_empty
         expect(post.has_active_pools?).to be false
+      end
+
+      it "cannot be NULL" do
+        post = create(:post)
+        expect { post.update_columns(pool_ids: nil) }.to raise_error(ActiveRecord::NotNullViolation)
       end
     end
 

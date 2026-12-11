@@ -17,12 +17,6 @@ RSpec.describe PostQueryBuilder do
         expect(run("pool:none")).to include(post)
       end
 
-      it "includes posts whose pool_ids is NULL" do
-        post = create(:post)
-        post.update_columns(pool_ids: nil)
-        expect(run("pool:none")).to include(post)
-      end
-
       it "includes posts that only belong to a set" do
         set = create(:post_set)
         post = create(:post)

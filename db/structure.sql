@@ -2077,7 +2077,6 @@ CREATE TABLE public.posts (
     uploader_id integer NOT NULL,
     uploader_ip_addr inet NOT NULL,
     approver_id integer,
-    pool_string text DEFAULT ''::text NOT NULL,
     last_noted_at timestamp without time zone,
     last_comment_bumped_at timestamp without time zone,
     fav_count integer DEFAULT 0 NOT NULL,
@@ -2111,7 +2110,7 @@ CREATE TABLE public.posts (
     tag_count_contributor integer DEFAULT 0 NOT NULL,
     video_samples jsonb DEFAULT '{}'::jsonb NOT NULL,
     hotness double precision DEFAULT 0.0 NOT NULL,
-    pool_ids integer[] DEFAULT '{}'::integer[],
+    pool_ids integer[] DEFAULT '{}'::integer[] NOT NULL,
     public_comment_count integer DEFAULT 0
 );
 
@@ -5961,13 +5960,6 @@ CREATE INDEX index_posts_on_pool_ids ON public.posts USING gin (pool_ids);
 
 
 --
--- Name: index_posts_on_pool_string_tokens; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_posts_on_pool_string_tokens ON public.posts USING gin (string_to_array(pool_string, ' '::text));
-
-
---
 -- Name: index_posts_on_string_to_array_tag_string; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7065,6 +7057,8 @@ ALTER TABLE ONLY public.post_deletions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261211180551'),
+('20261211180547'),
 ('20261210204710'),
 ('20261209215018'),
 ('20261209185515'),
