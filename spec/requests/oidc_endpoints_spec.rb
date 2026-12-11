@@ -120,6 +120,33 @@ RSpec.describe "OIDC endpoints" do
       expect(response.body).to include("See your email address")
     end
 
+    describe "consent page avatar" do
+      let(:initial) { %(<span class="oauth-consent-logo-initial">#{user.name.first.upcase}</span>) }
+
+      it "renders the avatar post's preview" do
+        post = CurrentUser.scoped(user) { create(:post) }
+        user.update_columns(avatar_id: post.id)
+        get authorize_url(scope: "openid profile")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(post.preview_file_url(:preview_jpg))
+      end
+
+      it "falls back to the initial when the avatar post no longer exists" do
+        user.update_columns(avatar_id: Post.maximum(:id).to_i + 1000)
+        get authorize_url(scope: "openid profile")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(initial)
+      end
+
+      it "falls back to the initial when the avatar post is deleted" do
+        post = CurrentUser.scoped(user) { create(:post, is_deleted: true) }
+        user.update_columns(avatar_id: post.id)
+        get authorize_url(scope: "openid profile")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(initial)
+      end
+    end
+
     it "auto-skips consent when a token with a superset of scopes already exists" do
       Doorkeeper::AccessToken.create!(
         application: oauth_app,
