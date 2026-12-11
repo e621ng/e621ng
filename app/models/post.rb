@@ -26,10 +26,6 @@ class Post < ApplicationRecord
     :last_comment_bumped_at, :last_commented_at, :is_comment_disabled, :is_comment_locked, # comments
   ].freeze
 
-  # Replaced by pool_ids for pools; sets keep no post-side state (queried via
-  # post_sets.post_ids). Dropped in a follow-up migration after the rollback window.
-  self.ignored_columns += %w[pool_string]
-
   before_validation :reset_tag_caches
   before_validation :initialize_uploader, :on => :create
   before_validation :record_submitted_tags, if: :should_process_tags?
@@ -1449,12 +1445,8 @@ class Post < ApplicationRecord
   end
 
   module PoolMethods
-    # Denormalizes pools.post_ids, which remains the source of truth
-    # (db/fixes/141 reconciles). NULL-safe until the column gains NOT NULL.
-    def pool_ids
-      self[:pool_ids] || []
-    end
-
+    # posts.pool_ids denormalizes pools.post_ids, which remains the source of
+    # truth (db/fixes/141 reconciles).
     def pools
       @pools ||= begin
         return Pool.none if pool_ids.empty?

@@ -8,12 +8,6 @@ class PostSetCleanupJob < ApplicationJob
     case type.to_sym
     when :pool
       cleanup_pool(obj_id)
-    when :set
-      # Legacy: sets no longer keep post-side DB state; PostSet#enqueue_destroy_cleanup
-      # now reindexes members directly. This branch only serves jobs that were already
-      # enqueued when that change was deployed.
-      # TODO: delete this branch (and rename the job) when pool_string is dropped.
-      reindex_legacy_set_members(obj_id)
     else
       raise ArgumentError, "Invalid type: #{type.inspect}"
     end
@@ -38,13 +32,5 @@ class PostSetCleanupJob < ApplicationJob
         end
       end
     end
-  end
-
-  # The pool_string column still exists in the DB during the transition (it is
-  # merely ignored by ActiveRecord), so its token index can still locate the
-  # destroyed set's members for reindexing.
-  def reindex_legacy_set_members(set_id)
-    ids = Post.where("string_to_array(pool_string, ' ') @> ARRAY[?]::text[]", "set:#{set_id}").pluck(:id)
-    ids.each_slice(5_000) { |slice| BulkIndexUpdateJob.perform_async("Post", slice) }
   end
 end
