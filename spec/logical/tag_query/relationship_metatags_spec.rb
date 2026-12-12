@@ -96,6 +96,23 @@ RSpec.describe TagQuery, type: :model do
         expect(tq[:set_ids]).to include(55)
       end
     end
+
+    context "with a set the current user cannot view" do
+      let(:hidden_set) { instance_double(PostSet, id: 56, can_view?: false) }
+
+      before do
+        allow(PostSet).to receive(:name_to_id).with("hidden_set").and_return(56)
+        allow(PostSet).to receive(:find_by).with(id: 56).and_return(hidden_set)
+      end
+
+      %w[set -set ~set].each do |metatag|
+        it "rejects #{metatag}:hidden_set before applying the prefix" do
+          expect do
+            TagQuery.new("#{metatag}:hidden_set")
+          end.to raise_error(User::PrivilegeError)
+        end
+      end
+    end
   end
 
   describe "parent: metatag" do
